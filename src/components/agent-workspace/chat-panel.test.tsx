@@ -1,0 +1,139 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import type { ConversationMessageItem } from '../../actions/conversations';
+import type { ProviderKeySummary } from '../../keys/read-provider-keys';
+import { agentMessages } from '../../messages';
+import { ChatPanel } from './chat-panel';
+
+const sampleKeys: ProviderKeySummary[] = [
+  {
+    id: 'key-1',
+    provider: 'anthropic',
+    last4: '4321',
+    defaultModel: 'claude-sonnet-4-5',
+    defaultModelName: 'Claude Sonnet 4.5',
+    keyMismatch: false,
+    updatedAt: '2026-11-29T04:00:00.000Z',
+  },
+  {
+    id: 'key-2',
+    provider: 'openai',
+    last4: '9876',
+    defaultModel: 'gpt-4.1',
+    defaultModelName: 'GPT-4.1',
+    keyMismatch: false,
+    updatedAt: '2026-11-29T03:00:00.000Z',
+  },
+];
+
+const sampleMessages: ConversationMessageItem[] = [
+  {
+    id: 'msg-1',
+    role: 'user',
+    content: 'How many users signed up today?',
+    toolTrace: [],
+    createdAt: '2026-11-29T05:00:00.000Z',
+  },
+  {
+    id: 'msg-2',
+    role: 'assistant',
+    content: 'There are 12 active users in total.',
+    toolTrace: [
+      { toolCallId: 'call-1', toolName: 'get_users_summary', ok: true },
+      { toolCallId: 'call-2', toolName: 'get_system_logs', ok: false },
+    ],
+    createdAt: '2026-11-29T05:00:05.000Z',
+  },
+];
+
+describe('ChatPanel', () => {
+  it.each(['en', 'es'] as const)(
+    'renders the empty chat state, provider selector, and composer in %s',
+    (locale) => {
+      const html = renderToStaticMarkup(
+        <ChatPanel
+          locale={locale}
+          gatewayReady
+          keys={sampleKeys}
+          conversationId={null}
+          messages={[]}
+          onConversationUpsert={vi.fn()}
+          onMessagesChange={vi.fn()}
+        />,
+      );
+      const copy = agentMessages[locale];
+
+      expect(html).toContain(copy.workspace.newChat);
+      expect(html).toContain(copy.chat.emptyTitle);
+      expect(html).toContain(copy.chat.emptyDescription);
+      expect(html).toContain(copy.chat.inputPlaceholder);
+      expect(html).toContain(copy.chat.sendButton);
+      expect(html).toContain(copy.chat.providerLabel);
+    },
+  );
+
+  it('renders conversation history with user and assistant messages plus read-only tool pills', () => {
+    const html = renderToStaticMarkup(
+      <ChatPanel
+        locale="en"
+        gatewayReady
+        keys={sampleKeys}
+        conversationId="conv-1"
+        conversationTitle="Daily signup check"
+        conversationProvider="openai"
+        messages={sampleMessages}
+        onConversationUpsert={vi.fn()}
+        onMessagesChange={vi.fn()}
+      />,
+    );
+    const { chat } = agentMessages.en;
+
+    expect(html).toContain('Daily signup check');
+    expect(html).toContain('How many users signed up today?');
+    expect(html).toContain('There are 12 active users in total.');
+    expect(html).toContain(chat.userLabel);
+    expect(html).toContain(chat.assistantLabel);
+    expect(html).toContain(chat.toolDone.replace('{tool}', 'get_users_summary'));
+    expect(html).toContain(chat.toolError.replace('{tool}', 'get_system_logs'));
+  });
+
+  it('shows notices and link to /dashboard/extensions/agent when gateway is down or no keys are connected', () => {
+    const html = renderToStaticMarkup(
+      <ChatPanel
+        locale="es"
+        gatewayReady={false}
+        keys={[]}
+        conversationId={null}
+        messages={[]}
+        loadError={agentMessages.es.errors.conversationNotFound}
+        onConversationUpsert={vi.fn()}
+        onMessagesChange={vi.fn()}
+      />,
+    );
+    const copy = agentMessages.es;
+
+    expect(html).toContain(copy.workspace.gatewayUnavailableTitle);
+    expect(html).toContain(copy.workspace.noKeysTitle);
+    expect(html).toContain(copy.workspace.noKeysAction);
+    expect(html).toContain('/dashboard/extensions/agent');
+    expect(html).toContain(copy.errors.conversationNotFound);
+    expect(html).toContain('disabled=""');
+  });
+
+  it('shows a loading indicator while a saved conversation is being fetched', () => {
+    const html = renderToStaticMarkup(
+      <ChatPanel
+        locale="en"
+        gatewayReady
+        keys={sampleKeys}
+        conversationId="conv-1"
+        messages={[]}
+        isLoadingConversation
+        onConversationUpsert={vi.fn()}
+        onMessagesChange={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain(agentMessages.en.chat.loadingConversation);
+  });
+});

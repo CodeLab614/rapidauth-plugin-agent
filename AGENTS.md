@@ -6,10 +6,13 @@ Guidelines for engineers and AI coding agents working in
 ## Plugin identity & compatibility
 
 - **Plugin ID**: `agent` (declared in [`plugin.json`](plugin.json))
-- **Current version**: `0.1.0`
+- **Current version**: `0.2.0`
 - **Host compatibility (`coreRange`)**: `since: "2.12.0"`, `before: "3.0.0"`
 - **Installed path inside RapidAuth**: `plugins/agent/`
 - **Dashboard route**: `/dashboard/extensions/agent`
+- **Streaming chat API route**: `POST /api/extensions/agent/chat`
+- **Alternative dashboard view**: `src/dashboard-view.tsx` (`User.dashboardView`
+  = `"dashboard"` | `"agent"`)
 - **Required host environment variables**: `AGENT_GATEWAY_URL`,
   `AGENT_GATEWAY_TOKEN`, `AGENT_KEYS_PUBLIC_KEY`
 
@@ -81,17 +84,39 @@ Both repositories must keep Contract v1 strictly aligned.
   - Success `200`: `{ ok: true, models: [{ id, name }] }`
   - Error: `{ ok: false, code, message }`
 - `POST /v1/chat/stream` (Bearer-protected):
-  - Reserved for **Piece 2** (streaming chat execution).
+  - Request body: `{ provider, encryptedKey, model, system?, messages, tools? }`
+    - `messages`: ordered array of `{ role: "user", content }`,
+      `{ role: "assistant", content, toolCalls?: [{ toolCallId, toolName, input }] }`,
+      and `{ role: "tool", toolCallId, toolName, result }` entries.
+    - `tools` (optional): callable definitions `{ name, description, inputSchema }`
+      filtered strictly to `effect === 'read'` descriptors from RapidAuth's
+      `getActionCatalog(role)`.
+  - Pre-stream JSON errors (before SSE headers): `400` `INVALID_REQUEST`,
+    `401` `UNAUTHORIZED`, `422` `DECRYPT_FAILED`.
+  - Streaming response `200` (`Content-Type: text/event-stream; charset=utf-8`),
+    emitting `event: <type>\ndata: <json>\n\n` frames:
+    - `text-delta`: `{ delta }`
+    - `tool-call`: `{ toolCallId, toolName, input }`
+    - `finish`: `{ finishReason: "stop" | "tool-calls" | "length" | "other", usage: { inputTokens, outputTokens } }`
+    - `error`: `{ code, message }` (sanitized in `streamChatWithGateway` so
+      bearer tokens and ciphertexts never leak)
+  - Read-only tool loop in RapidAuth (`src/api/chat.ts`): when the gateway emits
+    `tool-call` events, RapidAuth validates inputs with each descriptor's Zod
+    schema, runs only `effect: "read"` descriptors (never writes), strips every
+    key listed in `descriptor.sensitive.output`, appends `assistant` and `tool`
+    messages, and re-invokes `POST /v1/chat/stream` for up to `5` rounds
+    (`MAX_TOOL_ROUNDS`).
 
 ## 4-piece roadmap
 
-1. **Piece 1 (`0.1.0` — current)**: Encrypted per-user AI provider keys
+1. **Piece 1 (`0.1.0` — completed)**: Encrypted per-user AI provider keys
    (`AgentProviderKey`, `AgentKeyTrial`), gateway health and key verification
    over Contract v1, and dashboard management UI at
    `/dashboard/extensions/agent`.
-2. **Piece 2**: `agent` alternative dashboard view (`dashboardView`),
-   conversation history persistence, and read-only streaming chat via
-   `POST /v1/chat/stream`.
+2. **Piece 2 (`0.2.0` — current)**: `agent` alternative dashboard view
+   (`dashboardView`), conversation history persistence (`AgentConversation`,
+   `AgentMessage`), and read-only streaming chat via `POST /v1/chat/stream` and
+   `POST /api/extensions/agent/chat`.
 3. **Piece 3**: Guided RapidAuth actions (`actions` descriptors) with extended
    user confirmations before executing mutations.
 4. **Piece 4**: Voice dictation input for the conversational agent interface.
@@ -115,8 +140,8 @@ zero warnings:
   `messages/es.json` with identical keys, loaded through `src/messages.ts`.
 - Pair every executable `.ts` / `.tsx` file with a sibling `.test.ts` /
   `.test.tsx` Vitest file aiming for 100% coverage.
-- Keep session and account-status checks inside every exported server action
-  (never rely only on page-level redirects).
+- Keep session and account-status checks inside every exported server action and
+  API route handler (never rely only on page-level redirects).
 
 ## Verify from a RapidAuth host
 
@@ -124,14 +149,15 @@ Always validate changes by installing this plugin into a disposable RapidAuth
 checkout (`>=2.12.0 <3.0.0`) following the
 [local host test procedure](README.md#test-from-a-rapidauth-host):
 
-- Run `bun run plugin:install agent@0.1.0 --dry-run` and
-  `bun run plugin:install agent@0.1.0`.
+- Run `bun run plugin:install agent@0.2.0 --dry-run` and
+  `bun run plugin:install agent@0.2.0`.
 - Run `bunx prisma validate`, `bunx prisma generate`, `bun run test plugins/agent`,
   `bun run typecheck`, `bun run lint`, `bun run i18n:validate`,
   `bun run lists:validate`, and `bun run tests:check`.
 - Verify live interoperability against a running `rapidauth-agent-gateway`
-  instance (fingerprint match, `GET /v1/health`, and RSA-OAEP decryption via
-  `POST /v1/keys/test`).
+  (`0.2.0`) instance (fingerprint match, `GET /v1/health`, RSA-OAEP decryption
+  via `POST /v1/keys/test` and `POST /v1/chat/stream`, plus negative auth and
+  key-mismatch controls).
 - For Prisma changes, verify `bun run db:deploy` on an empty PostgreSQL database
   and on an existing database with the previous schema when an upgrade path
   exists.

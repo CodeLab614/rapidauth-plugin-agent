@@ -5,15 +5,23 @@ import type { AgentKeysPageState } from '../keys/read-provider-keys';
 import { agentMessages } from '../messages';
 import { AgentKeysContent } from './agent-keys-content';
 import type { ConnectProviderKeyPanel } from './connect-provider-key-panel';
+import type { DashboardViewTogglePanel } from './dashboard-view-toggle-panel';
 import type { SavedProviderKeysPanel } from './saved-provider-keys-panel';
 
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
+  captureToggle: vi.fn<(props: ComponentProps<typeof DashboardViewTogglePanel>) => void>(),
   captureConnect: vi.fn<(props: ComponentProps<typeof ConnectProviderKeyPanel>) => void>(),
   captureSaved: vi.fn<(props: ComponentProps<typeof SavedProviderKeysPanel>) => void>(),
 }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
+vi.mock('./dashboard-view-toggle-panel', () => ({
+  DashboardViewTogglePanel: (props: ComponentProps<typeof DashboardViewTogglePanel>) => {
+    mocks.captureToggle(props);
+    return <div data-panel="view-toggle" />;
+  },
+}));
 vi.mock('./connect-provider-key-panel', () => ({
   ConnectProviderKeyPanel: (props: ComponentProps<typeof ConnectProviderKeyPanel>) => {
     mocks.captureConnect(props);
@@ -39,12 +47,19 @@ describe('AgentKeysContent', () => {
     vi.clearAllMocks();
   });
 
-  it('renders the compact ready banner with version and wires router.refresh to child callbacks', () => {
-    const html = renderToStaticMarkup(<AgentKeysContent locale="en" initialState={baseState} />);
+  it('renders the compact ready banner, view toggle panel, and wires router.refresh to child callbacks', () => {
+    const html = renderToStaticMarkup(
+      <AgentKeysContent locale="en" initialState={baseState} dashboardView="dashboard" />,
+    );
 
     expect(html).toContain(agentMessages.en.gateway.ready.title);
     expect(html).toContain(agentMessages.en.gateway.ready.description);
     expect(html).toContain('Version 1.0.0');
+    expect(html).toContain('data-panel="view-toggle"');
+    expect(mocks.captureToggle).toHaveBeenCalledWith({
+      locale: 'en',
+      currentView: 'dashboard',
+    });
     expect(mocks.captureConnect).toHaveBeenCalledWith(
       expect.objectContaining({ locale: 'en', gatewayReady: true }),
     );
@@ -61,6 +76,7 @@ describe('AgentKeysContent', () => {
     const html = renderToStaticMarkup(
       <AgentKeysContent
         locale="es"
+        dashboardView="agent"
         initialState={{
           gatewayStatus: 'not_configured',
           missingVariables: ['AGENT_GATEWAY_URL', 'AGENT_GATEWAY_TOKEN'],
@@ -72,6 +88,10 @@ describe('AgentKeysContent', () => {
 
     expect(html).toContain(agentMessages.es.gateway.notConfigured.title);
     expect(html).toContain('AGENT_GATEWAY_URL, AGENT_GATEWAY_TOKEN');
+    expect(mocks.captureToggle).toHaveBeenCalledWith({
+      locale: 'es',
+      currentView: 'agent',
+    });
     expect(mocks.captureConnect).toHaveBeenCalledWith(
       expect.objectContaining({ gatewayReady: false }),
     );
@@ -87,6 +107,7 @@ describe('AgentKeysContent', () => {
       const html = renderToStaticMarkup(
         <AgentKeysContent
           locale="en"
+          dashboardView="dashboard"
           initialState={{
             gatewayStatus,
             missingVariables: [],

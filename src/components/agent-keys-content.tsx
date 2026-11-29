@@ -7,9 +7,11 @@ import { Panel } from '@/components/panel';
 import { StatusNotice } from '@/components/status-notice';
 import { Badge } from '@/components/ui/badge';
 import type { Locale } from '@/lib/i18n/locale';
+import type { DashboardViewMode } from '../actions/conversations';
 import type { AgentKeysPageState, GatewayConnectionStatus } from '../keys/read-provider-keys';
 import { agentMessages } from '../messages';
 import { ConnectProviderKeyPanel } from './connect-provider-key-panel';
+import { DashboardViewTogglePanel } from './dashboard-view-toggle-panel';
 import { SavedProviderKeysPanel } from './saved-provider-keys-panel';
 
 // Maps snake_case gateway statuses to camelCase i18n catalog keys.
@@ -28,15 +30,18 @@ const GATEWAY_STATUS_COPY_KEY: Record<
 export interface AgentKeysContentProps {
   locale: Locale;
   initialState: AgentKeysPageState;
+  dashboardView: DashboardViewMode;
 }
 
 /**
- * Composes the gateway status banner, the provider key connection panel, and the
- * saved provider keys panel, refreshing server state after mutations.
+ * Composes the gateway status banner, the dashboard view toggle, the provider
+ * key connection panel, and the saved provider keys panel, refreshing server
+ * state after mutations.
  */
 export function AgentKeysContent({
   locale,
   initialState,
+  dashboardView,
 }: AgentKeysContentProps): React.JSX.Element {
   const router = useRouter();
   const copy = agentMessages[locale];
@@ -80,6 +85,8 @@ export function AgentKeysContent({
           description={gatewayDescription}
         />
       )}
+
+      <DashboardViewTogglePanel locale={locale} currentView={dashboardView} />
 
       <ConnectProviderKeyPanel
         locale={locale}

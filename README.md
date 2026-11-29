@@ -3,23 +3,45 @@
 An official RapidAuth plugin that lets signed-in users connect their own AI
 provider API keys (Anthropic, OpenAI, Google, and OpenRouter), verify them
 through [`CodeLab614/rapidauth-agent-gateway`](https://github.com/CodeLab614/rapidauth-agent-gateway),
-and choose default models from the RapidAuth dashboard in English and Spanish.
+switch between the standard dashboard and a conversational AI Agent dashboard
+view, and run read-only streaming chat backed by persisted conversation history
+in English and Spanish.
 
-## What `0.1.0` contributes
+## What `0.2.0` contributes
 
-Version `0.1.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`,
+Version `0.2.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`,
 `coreRange.before: "3.0.0"`) and installs under `plugins/agent/`.
 
-- **Dashboard page and navigation**: Mounts the provider keys screen at
-  `/dashboard/extensions/agent` with the navigation entry **AI Agent** (English)
-  / **Agente de IA** (Spanish).
+- **Dashboard page and navigation**: Mounts the provider keys and view settings
+  screen at `/dashboard/extensions/agent` with the navigation entry **AI Agent**
+  (English) / **Agente de IA** (Spanish), including a view toggle to switch
+  between the standard dashboard and the agent view.
+- **Alternative dashboard view (`dashboardView`)**: Contributes
+  [`src/dashboard-view.tsx`](src/dashboard-view.tsx) backed by
+  `User.dashboardView` (`"dashboard"` | `"agent"`). When `"agent"` is active,
+  signed-in users see the full conversational workspace with a conversation
+  sidebar, streaming chat panel, and an always-visible control to return to the
+  standard dashboard.
+- **Streaming chat API with read-only actions**: Contributes
+  `POST /api/extensions/agent/chat` ([`src/api/chat.ts`](src/api/chat.ts)),
+  which authenticates the user and role, persists messages, and streams
+  responses from `POST /v1/chat/stream` on `rapidauth-agent-gateway` `0.2.0`.
+  When the model requests tools, RapidAuth executes only `effect: "read"`
+  descriptors from `getActionCatalog(role)` (up to `5` rounds per turn), strips
+  every key declared in `sensitive.output`, and streams tool status updates back
+  to the client as Server-Sent Events.
 - **Localized message catalogs**: [`messages/en.json`](messages/en.json) and
   [`messages/es.json`](messages/es.json) with identical key structures accessed
   through [`src/messages.ts`](src/messages.ts).
-- **Prisma schema and migration**: Adds `AgentProviderKey` (`agent_provider_key`)
-  and `AgentKeyTrial` (`agent_key_trial`) linked to `User` with cascade delete,
-  plus the SQL migration
-  [`prisma/migrations/20261129000000_agent_provider_keys/migration.sql`](prisma/migrations/20261129000000_agent_provider_keys/migration.sql).
+- **Prisma schema and migrations**:
+  - From `0.1.0` (preserved): `AgentProviderKey` (`agent_provider_key`) and
+    `AgentKeyTrial` (`agent_key_trial`) linked to `User` with cascade delete,
+    with
+    [`prisma/migrations/20261129000000_agent_provider_keys/migration.sql`](prisma/migrations/20261129000000_agent_provider_keys/migration.sql).
+  - New in `0.2.0`: `User.dashboardView` (`@default("dashboard")`),
+    `AgentConversation` (`agent_conversation`), and `AgentMessage`
+    (`agent_message`) linked to `User` with cascade delete, with
+    [`prisma/migrations/20261129010000_agent_chat_and_view/migration.sql`](prisma/migrations/20261129010000_agent_chat_and_view/migration.sql).
 - **Host environment variables**: Declares `AGENT_GATEWAY_URL`,
   `AGENT_GATEWAY_TOKEN`, and `AGENT_KEYS_PUBLIC_KEY` in [`plugin.json`](plugin.json).
 
@@ -47,8 +69,8 @@ gateway process, which never logs, persists, or returns plaintext keys.
 ### 1. Start the companion gateway
 
 Clone [`CodeLab614/rapidauth-agent-gateway`](https://github.com/CodeLab614/rapidauth-agent-gateway)
-and generate a matching 2048-bit RSA keypair, canonical `keyFingerprint`, and
-shared bearer token:
+(`0.2.0` or later for `POST /v1/chat/stream`) and generate a matching 2048-bit
+RSA keypair, canonical `keyFingerprint`, and shared bearer token:
 
 ```bash
 bun install
@@ -72,7 +94,8 @@ bun run dev
 docker compose up --build -d
 ```
 
-Confirm the gateway is healthy and inspect its reported `keyFingerprint`:
+Confirm the gateway is healthy and inspect its reported version and
+`keyFingerprint`:
 
 ```bash
 curl http://127.0.0.1:4100/v1/health
@@ -91,11 +114,11 @@ gateway's secret store only.
 ### 2. Install `rapidauth-plugin-agent` in RapidAuth
 
 From your RapidAuth project (compatible with `>=2.12.0 <3.0.0`), preview the
-installation, apply it, install dependencies, and deploy the Prisma migration:
+installation, apply it, install dependencies, and deploy the Prisma migrations:
 
 ```bash
-bun run plugin:install agent@0.1.0 --dry-run
-bun run plugin:install agent@0.1.0
+bun run plugin:install agent@0.2.0 --dry-run
+bun run plugin:install agent@0.2.0
 bun install
 bun run db:deploy
 ```
@@ -110,27 +133,38 @@ AGENT_KEYS_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----
 ```
 
 Sign in to RapidAuth and open **AI Agent** (`/dashboard/extensions/agent`) to
-confirm the gateway status banner reports a matching encryption key, then test
-and save a provider API key with a default model.
+confirm the gateway status banner reports a matching encryption key, test and
+save a provider API key with a default model, and switch to the **AI Agent**
+dashboard view to start a conversation.
 
 ## Source files
 
-| File                                                                                                                                       | Purpose                                                                                      |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| [`plugin.json`](plugin.json)                                                                                                               | Plugin ID (`agent`), version (`0.1.0`), `coreRange`, required env vars, and contributions    |
-| [`src/page.tsx`](src/page.tsx)                                                                                                             | Server Component mounted at `/dashboard/extensions/agent`                                    |
-| [`src/messages.ts`](src/messages.ts)                                                                                                       | Typed loader for English and Spanish plugin message catalogs                                 |
-| [`messages/en.json`](messages/en.json) and [`messages/es.json`](messages/es.json)                                                          | Localized UI, navigation, status, and error copy                                             |
-| [`src/gateway/contract.ts`](src/gateway/contract.ts)                                                                                       | Closed provider enum, error codes, and Zod schemas for gateway Contract v1                   |
-| [`src/gateway/config.ts`](src/gateway/config.ts)                                                                                           | Environment variable validation, HTTPS enforcement, and public key fingerprint derivation    |
-| [`src/gateway/crypto.ts`](src/gateway/crypto.ts)                                                                                           | PEM normalization, canonical SPKI DER SHA-256 fingerprint, and RSA-OAEP SHA-256 encryption   |
-| [`src/gateway/client.ts`](src/gateway/client.ts)                                                                                           | Typed HTTP client for `GET /v1/health` and `POST /v1/keys/test`                              |
-| [`src/keys/read-provider-keys.ts`](src/keys/read-provider-keys.ts)                                                                         | Server-side page state loader combining gateway health and sanitized saved provider keys     |
-| [`src/actions/provider-keys.ts`](src/actions/provider-keys.ts)                                                                             | Server actions to test, save, refresh models, update default model, and remove provider keys |
-| [`src/actions/shared.ts`](src/actions/shared.ts)                                                                                           | Shared session checks, error mapping, and trial helpers for server actions                   |
-| [`src/components/`](src/components/)                                                                                                       | Client UI for gateway status, key verification/saving, model switching, and key removal      |
-| [`prisma/schema.prisma`](prisma/schema.prisma)                                                                                             | Prisma models `AgentProviderKey` and `AgentKeyTrial`                                         |
-| [`prisma/migrations/20261129000000_agent_provider_keys/migration.sql`](prisma/migrations/20261129000000_agent_provider_keys/migration.sql) | Initial PostgreSQL migration for provider keys and temporary verification trials             |
+| File                                                                                                                                       | Purpose                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| [`plugin.json`](plugin.json)                                                                                                               | Plugin ID (`agent`), version (`0.2.0`), `coreRange`, required env vars, and contributions                          |
+| [`src/page.tsx`](src/page.tsx)                                                                                                             | Server Component mounted at `/dashboard/extensions/agent` (provider keys and dashboard view toggle)                |
+| [`src/dashboard-view.tsx`](src/dashboard-view.tsx)                                                                                         | Alternative `dashboardView` contribution backed by `User.dashboardView` (`"dashboard"` \| `"agent"`)               |
+| [`src/api/chat.ts`](src/api/chat.ts)                                                                                                       | Streaming `POST /api/extensions/agent/chat` route handler with read-only action loop and conversation persistence  |
+| [`src/messages.ts`](src/messages.ts)                                                                                                       | Typed loader for English and Spanish plugin message catalogs                                                       |
+| [`messages/en.json`](messages/en.json) and [`messages/es.json`](messages/es.json)                                                          | Localized UI, navigation, chat workspace, status, and error copy                                                   |
+| [`src/gateway/contract.ts`](src/gateway/contract.ts)                                                                                       | Closed provider enum, error codes, and Zod schemas for gateway Contract v1                                         |
+| [`src/gateway/config.ts`](src/gateway/config.ts)                                                                                           | Environment variable validation, HTTPS enforcement, and public key fingerprint derivation                          |
+| [`src/gateway/crypto.ts`](src/gateway/crypto.ts)                                                                                           | PEM normalization, canonical SPKI DER SHA-256 fingerprint, and RSA-OAEP SHA-256 encryption                         |
+| [`src/gateway/client.ts`](src/gateway/client.ts)                                                                                           | Typed HTTP client for `GET /v1/health` and `POST /v1/keys/test`                                                    |
+| [`src/gateway/chat-stream.ts`](src/gateway/chat-stream.ts)                                                                                 | Typed SSE client for `POST /v1/chat/stream` with secret redaction and chunked frame parsing                        |
+| [`src/chat/read-only-tools.ts`](src/chat/read-only-tools.ts)                                                                               | Read-only `getActionCatalog(role)` filtering, Zod-to-JSON-Schema mapping, `sensitive.output` stripping, and runner |
+| [`src/chat/system-prompt.ts`](src/chat/system-prompt.ts)                                                                                   | Localized read-only system prompt builder parameterized by user role and locale                                    |
+| [`src/chat/read-workspace-state.ts`](src/chat/read-workspace-state.ts)                                                                     | Server-side loader for workspace state (dashboard view, gateway readiness, saved keys, recent conversations)       |
+| [`src/chat/parse-chat-sse.ts`](src/chat/parse-chat-sse.ts)                                                                                 | Client-side SSE parser for `/api/extensions/agent/chat` response streams                                           |
+| [`src/chat/map-chat-error.ts`](src/chat/map-chat-error.ts)                                                                                 | Maps structured chat and gateway error codes to localized UI copy                                                  |
+| [`src/keys/read-provider-keys.ts`](src/keys/read-provider-keys.ts)                                                                         | Server-side page state loader combining gateway health, dashboard view preference, and sanitized saved keys        |
+| [`src/actions/provider-keys.ts`](src/actions/provider-keys.ts)                                                                             | Server actions to test, save, refresh models, update default model, and remove provider keys                       |
+| [`src/actions/conversations.ts`](src/actions/conversations.ts)                                                                             | Server actions to toggle `User.dashboardView` and list, load, or delete user-owned conversations                   |
+| [`src/actions/shared.ts`](src/actions/shared.ts)                                                                                           | Shared session checks, error mapping, and trial helpers for server actions                                         |
+| [`src/components/`](src/components/)                                                                                                       | Client UI for provider keys, view toggle, and the `agent-workspace/` conversational shell and sidebar              |
+| [`prisma/schema.prisma`](prisma/schema.prisma)                                                                                             | Prisma models `AgentProviderKey`, `AgentKeyTrial`, `AgentConversation`, and `AgentMessage`                         |
+| [`prisma/migrations/20261129000000_agent_provider_keys/migration.sql`](prisma/migrations/20261129000000_agent_provider_keys/migration.sql) | Initial PostgreSQL migration (`0.1.0`) for provider keys and temporary verification trials                         |
+| [`prisma/migrations/20261129010000_agent_chat_and_view/migration.sql`](prisma/migrations/20261129010000_agent_chat_and_view/migration.sql) | PostgreSQL migration (`0.2.0`) adding `User.dashboardView`, `agent_conversation`, and `agent_message`              |
 
 ## Test from a RapidAuth host
 
@@ -144,8 +178,8 @@ publishing details:
    disposable plugin clone using the version declared in `plugin.json`.
 
    ```bash
-   git tag v0.1.0
-   git show v0.1.0:plugin.json
+   git tag v0.2.0
+   git show v0.2.0:plugin.json
    ```
 
 2. In the disposable RapidAuth checkout, add `"agent"` to
@@ -157,8 +191,8 @@ publishing details:
    and host checks:
 
    ```bash
-   bun run plugin:install agent@0.1.0 --dry-run
-   bun run plugin:install agent@0.1.0
+   bun run plugin:install agent@0.2.0 --dry-run
+   bun run plugin:install agent@0.2.0
    bun install
    bunx prisma validate
    bunx prisma generate
@@ -173,7 +207,7 @@ publishing details:
 4. Check the installed version and commit in `.setup/plugins.lock.json`. Point
    the host at a disposable PostgreSQL database, run `bun run db:deploy`, set
    `AGENT_GATEWAY_URL`, `AGENT_GATEWAY_TOKEN`, and `AGENT_KEYS_PUBLIC_KEY` to a
-   running local `rapidauth-agent-gateway`, and open
+   running local `rapidauth-agent-gateway` (`0.2.0`), and open
    `/dashboard/extensions/agent` with a test account.
 
 Some host tests exercise a pristine template and assume the plugin registry is

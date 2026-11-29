@@ -76,6 +76,57 @@
       "loading": "Removing…"
     }
   },
+  "viewToggle": {
+    "title": "Dashboard view",
+    "description": "Choose whether to open the classic dashboard or the AI Agent workspace by default.",
+    "activeDashboard": "Classic dashboard active",
+    "activeAgent": "AI Agent view active",
+    "switchToAgent": "Switch to AI Agent view",
+    "switchToDashboard": "Switch to classic dashboard",
+    "switching": "Switching view…"
+  },
+  "workspace": {
+    "title": "AI Agent",
+    "newChat": "New chat",
+    "backToDashboard": "Back to dashboard",
+    "providerKeys": "Provider keys",
+    "conversationsHeading": "Conversations",
+    "emptyConversations": "No conversations yet. Start a new chat to see your history here.",
+    "openMenu": "Open conversations menu",
+    "menuTitle": "Conversations",
+    "menuDescription": "Switch between saved chats or return to the classic dashboard.",
+    "deleteConversationAria": "Delete conversation {title}",
+    "confirmDelete": {
+      "title": "Delete conversation?",
+      "description": "This permanently removes \"{title}\" and all of its messages from your history.",
+      "confirm": "Delete conversation",
+      "cancel": "Cancel",
+      "loading": "Deleting…"
+    },
+    "noKeysTitle": "Connect a provider key to start chatting",
+    "noKeysDescription": "Add an Anthropic, OpenAI, Google, or OpenRouter key in your AI Agent settings first.",
+    "noKeysAction": "Connect provider keys",
+    "gatewayUnavailableTitle": "Agent gateway is currently unavailable",
+    "gatewayUnavailableDescription": "You can still browse saved conversations or review your gateway settings.",
+    "gatewayUnavailableAction": "Open settings"
+  },
+  "chat": {
+    "emptyTitle": "Ask anything about your workspace",
+    "emptyDescription": "Start a conversation below. The assistant can run read-only checks allowed for your account.",
+    "inputLabel": "Message",
+    "inputPlaceholder": "Write a message… (Enter to send, Shift+Enter for a new line)",
+    "sendButton": "Send",
+    "stopButton": "Stop",
+    "providerLabel": "Provider",
+    "loadingConversation": "Loading conversation…",
+    "thinking": "Thinking…",
+    "toolRunning": "Checking {tool}…",
+    "toolDone": "Checked {tool}",
+    "toolError": "Could not check {tool}",
+    "streamErrorFallback": "The response stream was interrupted. Please try again.",
+    "userLabel": "You",
+    "assistantLabel": "Assistant"
+  },
   "errors": {
     "session": "Sign in to manage your AI provider keys.",
     "inactive": "Your account must be active to manage AI provider keys.",
@@ -90,6 +141,7 @@
     "trialExpired": "This verification expired or was already used. Test the API key again.",
     "invalidModel": "Select one of the verified models returned by the provider.",
     "notFound": "No saved key was found for this provider.",
+    "conversationNotFound": "Conversation not found.",
     "unexpected": "Something went wrong while processing your request. Try again."
   },
   "success": {
@@ -97,6 +149,10 @@
     "keySaved": "Provider key saved.",
     "modelsLoaded": "Available models loaded.",
     "modelUpdated": "Default model updated.",
-    "keyDeleted": "Provider key removed."
+    "keyDeleted": "Provider key removed.",
+    "viewUpdated": "Dashboard view updated.",
+    "conversationsLoaded": "Conversations loaded.",
+    "conversationLoaded": "Conversation loaded.",
+    "conversationDeleted": "Conversation deleted."
   }
 }

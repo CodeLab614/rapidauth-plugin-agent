@@ -1,0 +1,188 @@
+'use client';
+
+import type * as React from 'react';
+import { AlertCircle, Bot, CheckCircle2, Loader2, Sparkles } from 'lucide-react';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
+import type { Locale } from '@/lib/i18n/locale';
+import type { ConversationMessageItem } from '../../actions/conversations';
+import type { ChatToolStatus } from '../../chat/parse-chat-sse';
+import type { ToolTraceEntry } from '../../chat/read-only-tools';
+import { agentMessages } from '../../messages';
+
+// Status badge descriptor for one read-only tool invocation inside a message.
+export interface LiveToolStatus {
+  toolCallId: string;
+  toolName: string;
+  status: ChatToolStatus;
+}
+
+// Ephemeral assistant state updated incrementally while an SSE stream is active.
+export interface StreamingAssistantState {
+  content: string;
+  toolStatuses: LiveToolStatus[];
+}
+
+// Props accepted by the tool status pills strip.
+interface ToolStatusPillsProps {
+  locale: Locale;
+  items: LiveToolStatus[];
+}
+
+// Props accepted by the scrollable conversation message list.
+export interface ChatMessageListProps {
+  locale: Locale;
+  messages: ConversationMessageItem[];
+  streamingAssistant: StreamingAssistantState | null;
+  isLoadingConversation: boolean;
+  scrollContainerRef: React.RefObject<HTMLDivElement | null>;
+}
+
+/**
+ * Converts persisted tool trace records into displayable tool status entries.
+ */
+function traceToToolStatuses(trace: ToolTraceEntry[]): LiveToolStatus[] {
+  return trace.map((entry) => ({
+    toolCallId: entry.toolCallId,
+    toolName: entry.toolName,
+    status: entry.ok ? 'done' : 'error',
+  }));
+}
+
+/**
+ * Renders compact read-only tool execution status pills for a saved or streaming message.
+ */
+function ToolStatusPills({ locale, items }: ToolStatusPillsProps): React.JSX.Element | null {
+  if (items.length === 0) {
+    return null;
+  }
+
+  const { chat } = agentMessages[locale];
+
+  return (
+    <ul className="flex flex-wrap gap-1.5">
+      {items.map((item) => {
+        let label = chat.toolError.replace('{tool}', item.toolName);
+        if (item.status === 'running') {
+          label = chat.toolRunning.replace('{tool}', item.toolName);
+        } else if (item.status === 'done') {
+          label = chat.toolDone.replace('{tool}', item.toolName);
+        }
+
+        return (
+          <li
+            key={item.toolCallId}
+            className="inline-flex items-center gap-1.5 rounded-full bg-piece px-2.5 py-1 text-xs text-muted-foreground"
+          >
+            {item.status === 'running' ? (
+              <Loader2 aria-hidden="true" className="size-3 shrink-0 animate-spin" />
+            ) : null}
+            {item.status === 'done' ? (
+              <CheckCircle2 aria-hidden="true" className="size-3 shrink-0 text-data-teal" />
+            ) : null}
+            {item.status === 'error' ? (
+              <AlertCircle aria-hidden="true" className="size-3 shrink-0 text-destructive" />
+            ) : null}
+            <span>{label}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * Renders the scrollable conversation history, loading and empty states, compact
+ * read-only tool status pills, and the live streaming assistant response.
+ */
+export function ChatMessageList({
+  locale,
+  messages,
+  streamingAssistant,
+  isLoadingConversation,
+  scrollContainerRef,
+}: ChatMessageListProps): React.JSX.Element {
+  const { chat } = agentMessages[locale];
+
+  return (
+    <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+        {isLoadingConversation ? (
+          <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
+            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+            <span>{chat.loadingConversation}</span>
+          </div>
+        ) : null}
+
+        {!isLoadingConversation && messages.length === 0 && !streamingAssistant ? (
+          <Empty className="py-16">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Sparkles aria-hidden="true" className="size-5" />
+              </EmptyMedia>
+              <EmptyTitle>{chat.emptyTitle}</EmptyTitle>
+              <EmptyDescription>{chat.emptyDescription}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : null}
+
+        {!isLoadingConversation
+          ? messages.map((message) => {
+              if (message.role === 'user') {
+                return (
+                  <div key={message.id} className="flex flex-col items-end gap-1">
+                    <span className="px-1 text-[11px] font-medium text-muted-foreground">
+                      {chat.userLabel}
+                    </span>
+                    <div className="max-w-[85%] rounded-[16px] bg-piece px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+                      {message.content}
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div key={message.id} className="flex flex-col items-start gap-2">
+                  <div className="flex items-center gap-1.5 px-1 text-[11px] font-medium text-muted-foreground">
+                    <Bot aria-hidden="true" className="size-3.5" />
+                    <span>{chat.assistantLabel}</span>
+                  </div>
+                  <ToolStatusPills locale={locale} items={traceToToolStatuses(message.toolTrace)} />
+                  {message.content.length > 0 ? (
+                    <div className="w-full rounded-[16px] bg-background/60 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+                      {message.content}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })
+          : null}
+
+        {streamingAssistant ? (
+          <div className="flex flex-col items-start gap-2" aria-live="polite">
+            <div className="flex items-center gap-1.5 px-1 text-[11px] font-medium text-muted-foreground">
+              <Bot aria-hidden="true" className="size-3.5" />
+              <span>{chat.assistantLabel}</span>
+            </div>
+            <ToolStatusPills locale={locale} items={streamingAssistant.toolStatuses} />
+            <div className="w-full rounded-[16px] bg-background/60 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+              {streamingAssistant.content.length > 0 ? (
+                streamingAssistant.content
+              ) : (
+                <span className="inline-flex items-center gap-2 text-muted-foreground">
+                  <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+                  {chat.thinking}
+                </span>
+              )}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
