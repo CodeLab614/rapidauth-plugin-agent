@@ -53,9 +53,7 @@ async function Shell({
 }
 
 // Alternative dashboard view contribution for the AI Agent plugin.
-const agentDashboardView: DashboardViewContribution = {
+export default {
   isActive,
   Shell,
-};
-
-export default agentDashboardView;
+} satisfies DashboardViewContribution;

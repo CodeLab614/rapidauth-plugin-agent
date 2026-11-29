@@ -1,8 +1,6 @@
-import type * as React from 'react';
 import type { ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { DashboardViewShellProps } from '@/lib/plugins/dashboard-view-types';
 import type { AgentWorkspaceState } from './chat/read-workspace-state';
 import type { AgentWorkspaceShell } from './components/agent-workspace/agent-workspace-shell';
 import agentDashboardView from './dashboard-view';
@@ -80,11 +78,7 @@ it('loads workspace state for the signed-in user and resolves supported locales'
   mocks.getSession.mockResolvedValue({ user: { id: 'user-1' } });
   mocks.readAgentWorkspaceState.mockResolvedValue(sampleWorkspaceState);
 
-  const Shell = agentDashboardView.Shell as (
-    props: DashboardViewShellProps,
-  ) => Promise<React.JSX.Element>;
-
-  const element = await Shell({
+  const element = await agentDashboardView.Shell({
     user: sampleUser,
     hasAdminAccess: false,
     locale: 'es',
@@ -107,11 +101,7 @@ it('loads workspace state for the signed-in user and resolves supported locales'
 it('falls back to empty workspace state and English locale when session is missing or locale is unsupported', async () => {
   mocks.getSession.mockResolvedValue(null);
 
-  const Shell = agentDashboardView.Shell as (
-    props: DashboardViewShellProps,
-  ) => Promise<React.JSX.Element>;
-
-  const element = await Shell({
+  const element = await agentDashboardView.Shell({
     user: sampleUser,
     hasAdminAccess: false,
     locale: 'fr',
