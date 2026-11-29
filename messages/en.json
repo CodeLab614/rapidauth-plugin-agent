@@ -90,6 +90,7 @@
     "trialExpired": "This verification expired or was already used. Test the API key again.",
     "invalidModel": "Select one of the verified models returned by the provider.",
     "notFound": "No saved key was found for this provider.",
+    "conversationNotFound": "Conversation not found.",
     "unexpected": "Something went wrong while processing your request. Try again."
   },
   "success": {
@@ -97,6 +98,10 @@
     "keySaved": "Provider key saved.",
     "modelsLoaded": "Available models loaded.",
     "modelUpdated": "Default model updated.",
-    "keyDeleted": "Provider key removed."
+    "keyDeleted": "Provider key removed.",
+    "viewUpdated": "Dashboard view updated.",
+    "conversationsLoaded": "Conversations loaded.",
+    "conversationLoaded": "Conversation loaded.",
+    "conversationDeleted": "Conversation deleted."
   }
 }

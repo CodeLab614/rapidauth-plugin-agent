@@ -90,6 +90,7 @@
     "trialExpired": "Esta verificación expiró o ya fue utilizada. Vuelve a probar la clave de API.",
     "invalidModel": "Selecciona uno de los modelos verificados devueltos por el proveedor.",
     "notFound": "No se encontró una clave guardada para este proveedor.",
+    "conversationNotFound": "No se encontró la conversación.",
     "unexpected": "Ocurrió un problema al procesar tu solicitud. Inténtalo de nuevo."
   },
   "success": {
@@ -97,6 +98,10 @@
     "keySaved": "Clave de proveedor guardada.",
     "modelsLoaded": "Modelos disponibles cargados.",
     "modelUpdated": "Modelo predeterminado actualizado.",
-    "keyDeleted": "Clave de proveedor eliminada."
+    "keyDeleted": "Clave de proveedor eliminada.",
+    "viewUpdated": "Vista del panel actualizada.",
+    "conversationsLoaded": "Conversaciones cargadas.",
+    "conversationLoaded": "Conversación cargada.",
+    "conversationDeleted": "Conversación eliminada."
   }
 }
