@@ -1,0 +1,92 @@
+import { z } from 'zod';
+
+// Closed list of LLM providers supported by the v1 gateway contract.
+export const AGENT_PROVIDERS = ['anthropic', 'openai', 'google', 'openrouter'] as const;
+
+// Closed list of error codes returned by the v1 gateway endpoints.
+export const GATEWAY_ERROR_CODES = [
+  'INVALID_REQUEST',
+  'UNAUTHORIZED',
+  'DECRYPT_FAILED',
+  'INVALID_KEY',
+  'PROVIDER_UNAVAILABLE',
+] as const;
+
+// Maximum allowed character length for a plaintext provider API key.
+export const MAX_API_KEY_LENGTH = 400;
+
+// Time-to-live for temporary key verification trials (30 minutes).
+export const KEY_TRIAL_TTL_MS = 30 * 60 * 1000;
+
+// Matches a lowercase 64-character SHA-256 hex digest.
+const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
+
+// Matches any whitespace character inside a plaintext API key.
+const WHITESPACE_PATTERN = /\s/;
+
+// Zod schema for supported LLM provider identifiers.
+export const agentProviderSchema = z.enum(AGENT_PROVIDERS);
+
+// Supported LLM provider identifier.
+export type AgentProvider = z.infer<typeof agentProviderSchema>;
+
+// Zod schema for closed gateway error codes.
+export const gatewayErrorCodeSchema = z.enum(GATEWAY_ERROR_CODES);
+
+// Closed error code returned by gateway error responses.
+export type GatewayErrorCode = z.infer<typeof gatewayErrorCodeSchema>;
+
+// Zod schema for a model descriptor returned by provider key verification.
+export const providerModelSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+});
+
+// Model descriptor returned by the gateway after verifying a provider key.
+export type ProviderModel = z.infer<typeof providerModelSchema>;
+
+// Zod schema for GET /v1/health responses.
+export const gatewayHealthSchema = z.object({
+  ok: z.literal(true),
+  version: z.string().min(1),
+  keyFingerprint: z.string().regex(SHA256_HEX_PATTERN),
+});
+
+// Validated response payload from GET /v1/health.
+export type GatewayHealthResponse = z.infer<typeof gatewayHealthSchema>;
+
+// Zod schema for successful POST /v1/keys/test responses.
+export const gatewayKeyTestSuccessSchema = z.object({
+  ok: z.literal(true),
+  models: z.array(providerModelSchema),
+});
+
+// Validated success payload from POST /v1/keys/test.
+export type GatewayKeyTestSuccessResponse = z.infer<typeof gatewayKeyTestSuccessSchema>;
+
+// Zod schema for structured error responses returned by the gateway.
+export const gatewayErrorSchema = z.object({
+  ok: z.literal(false),
+  code: gatewayErrorCodeSchema,
+  message: z.string().min(1),
+});
+
+// Validated error payload from a gateway endpoint.
+export type GatewayErrorResponse = z.infer<typeof gatewayErrorSchema>;
+
+// Zod schema for plaintext provider API keys before client-side RSA-OAEP encryption.
+export const plaintextApiKeySchema = z
+  .string()
+  .min(1, 'API key must not be empty')
+  .max(MAX_API_KEY_LENGTH, `API key must not exceed ${MAX_API_KEY_LENGTH} characters`)
+  .refine((value) => !WHITESPACE_PATTERN.test(value), {
+    message: 'API key must not contain whitespace',
+  });
+
+/**
+ * Extracts the last four characters of a provider API key for safe display
+ * without exposing the rest of the secret.
+ */
+export function extractApiKeyLast4(apiKey: string): string {
+  return apiKey.slice(-4);
+}
