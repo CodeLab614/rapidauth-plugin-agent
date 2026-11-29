@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import type { SensitiveOutputItem } from './action-tools';
 
-// Execution status reported for a read-only tool call during a chat stream.
-export type ChatToolStatus = 'running' | 'done' | 'error';
+// Execution status reported for a tool call during a chat stream.
+export type ChatToolStatus = 'running' | 'done' | 'error' | 'pending_confirmation';
 
 // Discriminated union of all SSE events emitted by POST /api/extensions/agent/chat.
 export type AgentChatSseEvent =
@@ -21,6 +22,24 @@ export type AgentChatSseEvent =
         toolCallId: string;
         toolName: string;
         status: ChatToolStatus;
+      };
+    }
+  | {
+      event: 'confirmation-required';
+      data: {
+        pendingActionId: string;
+        toolCallId: string;
+        actionName: string;
+        input: Record<string, unknown>;
+        expiresAt: string;
+      };
+    }
+  | {
+      event: 'sensitive-output';
+      data: {
+        toolCallId: string;
+        actionName: string;
+        items: SensitiveOutputItem[];
       };
     }
   | { event: 'error'; data: { code: string } }
@@ -49,7 +68,28 @@ const textDeltaDataSchema = z.object({
 const toolStatusDataSchema = z.object({
   toolCallId: z.string().min(1),
   toolName: z.string().min(1),
-  status: z.enum(['running', 'done', 'error']),
+  status: z.enum(['running', 'done', 'error', 'pending_confirmation']),
+});
+
+// Zod schema for `confirmation-required` SSE event data.
+const confirmationRequiredDataSchema = z.object({
+  pendingActionId: z.string().min(1),
+  toolCallId: z.string().min(1),
+  actionName: z.string().min(1),
+  input: z.record(z.string(), z.unknown()),
+  expiresAt: z.string().min(1),
+});
+
+// Zod schema for `sensitive-output` SSE event data.
+const sensitiveOutputDataSchema = z.object({
+  toolCallId: z.string().min(1),
+  actionName: z.string().min(1),
+  items: z.array(
+    z.object({
+      key: z.string().min(1),
+      value: z.string(),
+    }),
+  ),
 });
 
 // Zod schema for `error` SSE event data.
@@ -107,6 +147,16 @@ export function parseChatSseFrame(rawFrame: string): AgentChatSseEvent | null {
   if (eventName === 'tool-status') {
     const parsed = toolStatusDataSchema.safeParse(parsedJson);
     return parsed.success ? { event: 'tool-status', data: parsed.data } : null;
+  }
+
+  if (eventName === 'confirmation-required') {
+    const parsed = confirmationRequiredDataSchema.safeParse(parsedJson);
+    return parsed.success ? { event: 'confirmation-required', data: parsed.data } : null;
+  }
+
+  if (eventName === 'sensitive-output') {
+    const parsed = sensitiveOutputDataSchema.safeParse(parsedJson);
+    return parsed.success ? { event: 'sensitive-output', data: parsed.data } : null;
   }
 
   if (eventName === 'error') {

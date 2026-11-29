@@ -23,7 +23,7 @@ async function collectEvents(stream: ReadableStream<Uint8Array>): Promise<AgentC
 }
 
 describe('parseChatSseFrame', () => {
-  it('parses all five valid event types including multiline data and no-space data prefixes', () => {
+  it('parses all valid event types including confirmation-required, sensitive-output, and pending_confirmation status', () => {
     expect(
       parseChatSseFrame(
         'event: conversation\ndata:{"conversationId":"c1","title":"Hi","provider":"openai","model":"gpt-4.1"}',
@@ -42,11 +42,39 @@ describe('parseChatSseFrame', () => {
 
     expect(
       parseChatSseFrame(
-        'event: tool-status\ndata: {"toolCallId":"t1","toolName":"get_profile","status":"running"}',
+        'event: tool-status\ndata: {"toolCallId":"t1","toolName":"users.delete","status":"pending_confirmation"}',
       ),
     ).toEqual({
       event: 'tool-status',
-      data: { toolCallId: 't1', toolName: 'get_profile', status: 'running' },
+      data: { toolCallId: 't1', toolName: 'users.delete', status: 'pending_confirmation' },
+    });
+
+    expect(
+      parseChatSseFrame(
+        'event: confirmation-required\ndata: {"pendingActionId":"pa-1","toolCallId":"t1","actionName":"users.delete","input":{"userId":"u-1"},"expiresAt":"2026-11-29T12:15:00.000Z"}',
+      ),
+    ).toEqual({
+      event: 'confirmation-required',
+      data: {
+        pendingActionId: 'pa-1',
+        toolCallId: 't1',
+        actionName: 'users.delete',
+        input: { userId: 'u-1' },
+        expiresAt: '2026-11-29T12:15:00.000Z',
+      },
+    });
+
+    expect(
+      parseChatSseFrame(
+        'event: sensitive-output\ndata: {"toolCallId":"t2","actionName":"users.add","items":[{"key":"tempPassword","value":"Secret#1"}]}',
+      ),
+    ).toEqual({
+      event: 'sensitive-output',
+      data: {
+        toolCallId: 't2',
+        actionName: 'users.add',
+        items: [{ key: 'tempPassword', value: 'Secret#1' }],
+      },
     });
 
     expect(parseChatSseFrame('event: error\ndata: {"code":"INVALID_KEY"}')).toEqual({
@@ -75,6 +103,12 @@ describe('parseChatSseFrame', () => {
         'event: tool-status\ndata: {"toolCallId":"t1","toolName":"x","status":"unknown"}',
       ),
     ).toBeNull();
+    expect(
+      parseChatSseFrame('event: confirmation-required\ndata: {"pendingActionId":""}'),
+    ).toBeNull();
+    expect(
+      parseChatSseFrame('event: sensitive-output\ndata: {"toolCallId":"t1","items":"bad"}'),
+    ).toBeNull();
     expect(parseChatSseFrame('event: error\ndata: {"code":""}')).toBeNull();
     expect(parseChatSseFrame('event: done\ndata: {"conversationId":"c1"}')).toBeNull();
   });
@@ -91,7 +125,9 @@ describe('parseChatSseStream', () => {
       'event: conversa',
       'tion\ndata: {"conversationId":"conv-1","title":"Check","provider":"anthropic","model":"claude-sonnet-4-5"}\n',
       '\nevent: tool-status\r\ndata: {"toolCallId":"call-1","toolName":"list_users","status":"running"}\r\n\r',
-      '\nevent: tool-status\ndata: {"toolCallId":"call-1","toolName":"list_users","status":"done"}\n\n',
+      '\nevent: confirmation-required\ndata: {"pendingActionId":"pa-1","toolCallId":"call-1","actionName":"users.delete","input":{"id":"1"},"expiresAt":"2026-11-29T12:15:00.000Z"}\n\n',
+      'event: tool-status\ndata: {"toolCallId":"call-1","toolName":"list_users","status":"pending_confirmation"}\n\n',
+      'event: sensitive-output\ndata: {"toolCallId":"call-2","actionName":"users.add","items":[{"key":"code","value":"1234"}]}\n\n',
       emojiFrame.slice(0, splitIndex),
       emojiFrame.slice(splitIndex),
       'event: error\ndata: {"code":"PROVIDER_UNAVAILABLE"}\n\n',
@@ -115,8 +151,26 @@ describe('parseChatSseStream', () => {
         data: { toolCallId: 'call-1', toolName: 'list_users', status: 'running' },
       },
       {
+        event: 'confirmation-required',
+        data: {
+          pendingActionId: 'pa-1',
+          toolCallId: 'call-1',
+          actionName: 'users.delete',
+          input: { id: '1' },
+          expiresAt: '2026-11-29T12:15:00.000Z',
+        },
+      },
+      {
         event: 'tool-status',
-        data: { toolCallId: 'call-1', toolName: 'list_users', status: 'done' },
+        data: { toolCallId: 'call-1', toolName: 'list_users', status: 'pending_confirmation' },
+      },
+      {
+        event: 'sensitive-output',
+        data: {
+          toolCallId: 'call-2',
+          actionName: 'users.add',
+          items: [{ key: 'code', value: '1234' }],
+        },
       },
       {
         event: 'text-delta',

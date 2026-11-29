@@ -5,10 +5,11 @@ import { getRequestLocale } from '@/lib/i18n/server';
 import { prisma } from '@/lib/prisma';
 import { reportError } from '@/lib/report-error';
 import {
-  executeReadOnlyTool,
-  getReadOnlyToolCatalog,
-  MAX_TOOL_ROUNDS,
-} from '../chat/read-only-tools';
+  getAgentToolCatalog,
+  PENDING_ACTION_TTL_MS,
+  prepareOrExecuteToolCall,
+} from '../chat/action-tools';
+import { MAX_TOOL_ROUNDS } from '../chat/read-only-tools';
 import type { ToolTraceEntry } from '../chat/read-only-tools';
 import { buildAgentSystemPrompt } from '../chat/system-prompt';
 import { streamChatWithGateway } from '../gateway/chat-stream';
@@ -296,7 +297,7 @@ export async function POST(request: Request): Promise<Response> {
     });
 
     const locale = await getRequestLocale();
-    const toolCatalog = getReadOnlyToolCatalog(role);
+    const toolCatalog = getAgentToolCatalog(role);
     const systemPrompt = buildAgentSystemPrompt({
       locale,
       role,
@@ -371,23 +372,77 @@ export async function POST(request: Request): Promise<Response> {
                 toolName: call.toolName,
                 status: 'running',
               });
-              const outcome = await executeReadOnlyTool(toolCatalog.byName, call);
-              toolTrace.push({
-                toolCallId: call.toolCallId,
-                toolName: call.toolName,
-                ok: outcome.ok,
-              });
-              emit('tool-status', {
-                toolCallId: call.toolCallId,
-                toolName: call.toolName,
-                status: outcome.ok ? 'done' : 'error',
-              });
-              turnMessages.push({
-                role: 'tool',
-                toolCallId: call.toolCallId,
-                toolName: call.toolName,
-                result: outcome.result,
-              });
+              const outcome = await prepareOrExecuteToolCall(toolCatalog.byName, call);
+              if (outcome.kind === 'confirmation_required') {
+                const now = new Date();
+                const expiresAt = new Date(now.getTime() + PENDING_ACTION_TTL_MS);
+                await prisma.agentPendingAction.deleteMany({
+                  where: {
+                    userId: session.user.id,
+                    status: 'pending',
+                    expiresAt: { lte: now },
+                  },
+                });
+                const pending = await prisma.agentPendingAction.create({
+                  data: {
+                    userId: session.user.id,
+                    conversationId: conversation.id,
+                    toolCallId: call.toolCallId,
+                    actionName: outcome.actionName,
+                    inputJson: JSON.stringify(outcome.validatedInput),
+                    status: 'pending',
+                    expiresAt,
+                  },
+                  select: { id: true, expiresAt: true },
+                });
+                emit('confirmation-required', {
+                  pendingActionId: pending.id,
+                  toolCallId: call.toolCallId,
+                  actionName: outcome.actionName,
+                  input: outcome.validatedInput,
+                  expiresAt: pending.expiresAt.toISOString(),
+                });
+                toolTrace.push({
+                  toolCallId: call.toolCallId,
+                  toolName: call.toolName,
+                  ok: true,
+                });
+                emit('tool-status', {
+                  toolCallId: call.toolCallId,
+                  toolName: call.toolName,
+                  status: 'pending_confirmation',
+                });
+                turnMessages.push({
+                  role: 'tool',
+                  toolCallId: call.toolCallId,
+                  toolName: call.toolName,
+                  result: { status: 'confirmation_required', actionName: outcome.actionName },
+                });
+              } else {
+                if (outcome.sensitiveOutputs.length > 0) {
+                  emit('sensitive-output', {
+                    toolCallId: call.toolCallId,
+                    actionName: call.toolName,
+                    items: outcome.sensitiveOutputs,
+                  });
+                }
+                toolTrace.push({
+                  toolCallId: call.toolCallId,
+                  toolName: call.toolName,
+                  ok: outcome.ok,
+                });
+                emit('tool-status', {
+                  toolCallId: call.toolCallId,
+                  toolName: call.toolName,
+                  status: outcome.ok ? 'done' : 'error',
+                });
+                turnMessages.push({
+                  role: 'tool',
+                  toolCallId: call.toolCallId,
+                  toolName: call.toolName,
+                  result: outcome.result,
+                });
+              }
             }
           }
 

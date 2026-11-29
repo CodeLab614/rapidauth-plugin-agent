@@ -142,6 +142,9 @@
     "invalidModel": "Selecciona uno de los modelos verificados devueltos por el proveedor.",
     "notFound": "No se encontró una clave guardada para este proveedor.",
     "conversationNotFound": "No se encontró la conversación.",
+    "pendingActionExpired": "Esta solicitud de confirmación expiró o ya fue resuelta.",
+    "actionForbidden": "Ya no tienes permiso para ejecutar esta acción.",
+    "actionFailed": "No se pudo completar la acción. Revisa los detalles e inténtalo de nuevo.",
     "unexpected": "Ocurrió un problema al procesar tu solicitud. Inténtalo de nuevo."
   },
   "success": {
@@ -153,6 +156,8 @@
     "viewUpdated": "Vista del panel actualizada.",
     "conversationsLoaded": "Conversaciones cargadas.",
     "conversationLoaded": "Conversación cargada.",
-    "conversationDeleted": "Conversación eliminada."
+    "conversationDeleted": "Conversación eliminada.",
+    "actionConfirmed": "Acción confirmada y completada.",
+    "actionCancelled": "Acción cancelada."
   }
 }

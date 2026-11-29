@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma';
 import { reportError } from '@/lib/report-error';
 import type { ToolTraceEntry } from '../chat/read-only-tools';
 import { agentMessages } from '../messages';
+import type { PendingActionSummary } from './pending-actions';
 import { actionFailure, actionSuccess, requireActiveUser } from './shared';
 import type { ActionResult } from './shared';
 
@@ -15,6 +16,9 @@ const MAX_CONVERSATIONS_LIST = 50;
 
 // Maximum number of messages returned for a single conversation.
 const MAX_CONVERSATION_MESSAGES = 200;
+
+// Maximum number of active pending confirmation cards returned for a conversation.
+const MAX_PENDING_ACTIONS = 20;
 
 // Maximum allowed character length for a conversation identifier.
 const MAX_CONVERSATION_ID_LENGTH = 200;
@@ -48,9 +52,10 @@ export interface ConversationMessageItem {
   createdAt: string;
 }
 
-// Full conversation payload including its bounded ordered messages.
+// Full conversation payload including its bounded ordered messages and pending actions.
 export interface ConversationDetail extends ConversationSummary {
   messages: ConversationMessageItem[];
+  pendingActions: PendingActionSummary[];
 }
 
 // Safe payload returned after deleting an owned conversation.
@@ -99,6 +104,21 @@ function parseToolTrace(toolTraceJson: string | null): ToolTraceEntry[] {
 
   const parsed = storedToolTraceSchema.safeParse(raw);
   return parsed.success ? parsed.data : [];
+}
+
+/**
+ * Safely parses serialized JSON input on an AgentPendingAction row into a plain record.
+ */
+function parsePendingActionInput(inputJson: string): Record<string, unknown> {
+  try {
+    const raw: unknown = JSON.parse(inputJson);
+    if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
+      return raw as Record<string, unknown>;
+    }
+  } catch {
+    // Fall back to an empty object when stored JSON is malformed.
+  }
+  return {};
 }
 
 /**
@@ -216,18 +236,37 @@ export async function getConversationAction(
       return actionFailure(messages.errors.conversationNotFound);
     }
 
-    const messageRows = await prisma.agentMessage.findMany({
-      where: { conversationId: conversation.id },
-      select: {
-        id: true,
-        role: true,
-        content: true,
-        toolTraceJson: true,
-        createdAt: true,
-      },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      take: MAX_CONVERSATION_MESSAGES,
-    });
+    const [messageRows, pendingActionRows] = await Promise.all([
+      prisma.agentMessage.findMany({
+        where: { conversationId: conversation.id },
+        select: {
+          id: true,
+          role: true,
+          content: true,
+          toolTraceJson: true,
+          createdAt: true,
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: MAX_CONVERSATION_MESSAGES,
+      }),
+      prisma.agentPendingAction.findMany({
+        where: {
+          conversationId: conversation.id,
+          userId: authCheck.userId,
+          status: 'pending',
+          expiresAt: { gt: new Date() },
+        },
+        select: {
+          id: true,
+          toolCallId: true,
+          actionName: true,
+          inputJson: true,
+          expiresAt: true,
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: MAX_PENDING_ACTIONS,
+      }),
+    ]);
 
     return actionSuccess(messages.success.conversationLoaded, {
       id: conversation.id,
@@ -241,6 +280,14 @@ export async function getConversationAction(
         content: row.content,
         toolTrace: parseToolTrace(row.toolTraceJson),
         createdAt: row.createdAt.toISOString(),
+      })),
+      pendingActions: pendingActionRows.map((row) => ({
+        id: row.id,
+        toolCallId: row.toolCallId,
+        actionName: row.actionName,
+        input: parsePendingActionInput(row.inputJson),
+        status: 'pending' as const,
+        expiresAt: row.expiresAt.toISOString(),
       })),
     });
   } catch (error) {

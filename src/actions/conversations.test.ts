@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   findFirstConversation: vi.fn(),
   deleteManyConversations: vi.fn(),
   findManyMessages: vi.fn(),
+  findManyPendingActions: vi.fn(),
 }));
 
 vi.mock('@/lib/auth', () => ({ getSession: mocks.getSession }));
@@ -36,6 +37,9 @@ vi.mock('@/lib/prisma', () => ({
     },
     agentMessage: {
       findMany: mocks.findManyMessages,
+    },
+    agentPendingAction: {
+      findMany: mocks.findManyPendingActions,
     },
   },
 }));
@@ -176,6 +180,30 @@ describe('actions/conversations', () => {
         model: 'gpt-4.1',
         updatedAt,
       });
+      const pendingExpires = new Date('2026-11-29T06:30:00.000Z');
+      mocks.findManyPendingActions.mockResolvedValue([
+        {
+          id: 'pa-1',
+          toolCallId: 'tc-9',
+          actionName: 'users.delete',
+          inputJson: JSON.stringify({ userId: 'u-9' }),
+          expiresAt: pendingExpires,
+        },
+        {
+          id: 'pa-2',
+          toolCallId: 'tc-10',
+          actionName: 'users.update',
+          inputJson: '{invalid-json',
+          expiresAt: pendingExpires,
+        },
+        {
+          id: 'pa-3',
+          toolCallId: 'tc-11',
+          actionName: 'users.reset',
+          inputJson: JSON.stringify(['not-an-object']),
+          expiresAt: pendingExpires,
+        },
+      ]);
       mocks.findManyMessages.mockResolvedValue([
         {
           id: 'msg-1',
@@ -248,6 +276,32 @@ describe('actions/conversations', () => {
               createdAt: createdAt4.toISOString(),
             },
           ],
+          pendingActions: [
+            {
+              id: 'pa-1',
+              toolCallId: 'tc-9',
+              actionName: 'users.delete',
+              input: { userId: 'u-9' },
+              status: 'pending',
+              expiresAt: pendingExpires.toISOString(),
+            },
+            {
+              id: 'pa-2',
+              toolCallId: 'tc-10',
+              actionName: 'users.update',
+              input: {},
+              status: 'pending',
+              expiresAt: pendingExpires.toISOString(),
+            },
+            {
+              id: 'pa-3',
+              toolCallId: 'tc-11',
+              actionName: 'users.reset',
+              input: {},
+              status: 'pending',
+              expiresAt: pendingExpires.toISOString(),
+            },
+          ],
         },
       });
       expect(mocks.findFirstConversation).toHaveBeenCalledWith({
@@ -259,6 +313,23 @@ describe('actions/conversations', () => {
         select: { id: true, role: true, content: true, toolTraceJson: true, createdAt: true },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         take: 200,
+      });
+      expect(mocks.findManyPendingActions).toHaveBeenCalledWith({
+        where: {
+          conversationId: 'conv-1',
+          userId: 'user-1',
+          status: 'pending',
+          expiresAt: { gt: expect.any(Date) },
+        },
+        select: {
+          id: true,
+          toolCallId: true,
+          actionName: true,
+          inputJson: true,
+          expiresAt: true,
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: 20,
       });
     });
 
