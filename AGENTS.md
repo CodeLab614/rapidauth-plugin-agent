@@ -1,86 +1,154 @@
-# RapidAuth plugin starter instructions
+# AGENTS.md - RapidAuth AI Agent plugin
 
-## First step for a new plugin
+Guidelines for engineers and AI coding agents working in
+`CodeLab614/rapidauth-plugin-agent`.
 
-In a repository created from this template, open [`plugin.json`](plugin.json)
-and replace `starter` in `id` with the plugin's stable ID before adapting the
-example or testing installation. Start the ID with a lowercase letter. Use
-lowercase letters and digits, with single hyphens between groups if needed.
+## Plugin identity & compatibility
 
-Use the same ID in the RapidAuth source catalog and in installation commands.
-RapidAuth installs the code under `plugins/<id>/` and mounts the example
-dashboard page at `/dashboard/extensions/<id>`. For example, the Organizations
-plugin uses `organizations` as its ID.
+- **Plugin ID**: `agent` (declared in [`plugin.json`](plugin.json))
+- **Current version**: `0.1.0`
+- **Host compatibility (`coreRange`)**: `since: "2.12.0"`, `before: "3.0.0"`
+- **Installed path inside RapidAuth**: `plugins/agent/`
+- **Dashboard route**: `/dashboard/extensions/agent`
+- **Required host environment variables**: `AGENT_GATEWAY_URL`,
+  `AGENT_GATEWAY_TOKEN`, `AGENT_KEYS_PUBLIC_KEY`
 
-## Second step for a new plugin
+Within a major version, RapidAuth only adds plugin extension points without
+breaking existing ones. Keep `coreRange.since` at the minimum RapidAuth release
+that supplies every extension point used by this plugin (`2.12.0` for agent
+action descriptors and alternative dashboard views) and `coreRange.before` at
+`3.0.0`.
 
-Update [`README.md`](README.md) with the plugin's name, what it currently
-contributes, and how to try it. Use the ID from `plugin.json` in the dashboard
-route, installation commands, and test path. Match the version in the local
-tag and installation commands to the version declared in `plugin.json`.
+## Contract v1 with `CodeLab614/rapidauth-agent-gateway`
+
+This plugin communicates over HTTP with the companion service
+[`CodeLab614/rapidauth-agent-gateway`](https://github.com/CodeLab614/rapidauth-agent-gateway).
+Both repositories must keep Contract v1 strictly aligned.
+
+### Strict security boundaries
+
+- **`AGENT_KEYS_PRIVATE_KEY` NEVER enters this repository** (not in code, tests,
+  env declarations, scripts, or docs examples for RapidAuth). Only the companion
+  gateway holds the private decryption key.
+- **AI provider SDKs NEVER enter this repository** (no Anthropic, OpenAI,
+  Google, or OpenRouter SDK packages or direct provider HTTP calls). All
+  outbound provider traffic goes exclusively through `rapidauth-agent-gateway`.
+- **Never log or return secrets to the client**: Plaintext API keys, encrypted
+  ciphertexts (`encryptedKey`), and `AGENT_GATEWAY_TOKEN` must never appear in
+  logs, server action return values, error messages, or client props. Only
+  sanitized metadata (`last4`, `keyFingerprint`, `provider`, `defaultModel`,
+  `defaultModelName`) may reach client components.
+
+### Encryption & canonical `keyFingerprint`
+
+- **Algorithm**: **RSA-OAEP with SHA-256** (`RSA_PKCS1_OAEP_PADDING`,
+  `oaepHash: 'sha256'`) using the 2048-bit RSA public key in
+  `AGENT_KEYS_PUBLIC_KEY`. Ciphertext is encoded as standard base64
+  (`encryptedKey`).
+- **Plaintext key constraints**: Non-empty, no whitespace, maximum `400`
+  characters.
+- **PEM normalization**: Literal `\n` and `\r\n` escape sequences from `.env`
+  files are normalized to Unix newlines before parsing.
+- **Canonical `keyFingerprint`**: Export the validated RSA public key as
+  canonical **SPKI DER** (`key.export({ type: 'spki', format: 'der' })`) and
+  compute its lowercase 64-character **SHA-256 hex digest**. This guarantees a
+  byte-for-byte match with the gateway regardless of PEM formatting or line
+  endings without exposing key material.
+
+### Transport & authentication
+
+- **Transport security**: `AGENT_GATEWAY_URL` must use `https://` for all remote
+  hosts. Plain `http://` is accepted **only** for `localhost`, `127.0.0.1`, and
+  `host.docker.internal`. Embedded credentials (`user:pass@`), query strings
+  (`?`), and URL fragments (`#`) are rejected.
+- **Authentication**: Protected gateway endpoints require
+  `Authorization: Bearer <AGENT_GATEWAY_TOKEN>` (minimum `16` characters after
+  trimming; verified with constant-time comparison on the gateway).
+
+### Closed enums
+
+- **Providers** (`AGENT_PROVIDERS`): `anthropic | openai | google | openrouter`
+- **Gateway error codes** (`GATEWAY_ERROR_CODES`):
+  `INVALID_REQUEST | UNAUTHORIZED | DECRYPT_FAILED | INVALID_KEY | PROVIDER_UNAVAILABLE`
+
+### Endpoints
+
+- `GET /v1/health` (public, no Bearer token):
+  - Response `200`: `{ ok: true, version, keyFingerprint }`
+  - Used to check gateway reachability and detect public/private key mismatch.
+- `POST /v1/keys/test` (Bearer-protected):
+  - Request body: `{ provider, encryptedKey }`
+  - Success `200`: `{ ok: true, models: [{ id, name }] }`
+  - Error: `{ ok: false, code, message }`
+- `POST /v1/chat/stream` (Bearer-protected):
+  - Reserved for **Piece 2** (streaming chat execution).
+
+## 4-piece roadmap
+
+1. **Piece 1 (`0.1.0` — current)**: Encrypted per-user AI provider keys
+   (`AgentProviderKey`, `AgentKeyTrial`), gateway health and key verification
+   over Contract v1, and dashboard management UI at
+   `/dashboard/extensions/agent`.
+2. **Piece 2**: `agent` alternative dashboard view (`dashboardView`),
+   conversation history persistence, and read-only streaming chat via
+   `POST /v1/chat/stream`.
+3. **Piece 3**: Guided RapidAuth actions (`actions` descriptors) with extended
+   user confirmations before executing mutations.
+4. **Piece 4**: Voice dictation input for the conversational agent interface.
+
+## Code & quality standards
+
+All code in this plugin is installed directly into a RapidAuth host under
+`plugins/agent/` and must pass the host's quality gates with zero errors and
+zero warnings:
+
+- Write all code, identifiers, kebab-case file names, comments, and JSDoc in
+  English.
+- Add a concise JSDoc (`/** ... */`) on every exported component, function, and
+  hook, and a `//` comment above every constant and type/interface.
+- Keep one responsibility per file and stay well under `500` lines of code per
+  file (excluding blank lines and comments).
+- Never use `any` or leave unused imports; follow RapidAuth's ESLint 9 +
+  Airbnb + Prettier rules (`singleQuote: true`, `trailingComma: 'all'`,
+  `printWidth: 100`, `semi: true`).
+- Put every user-facing UI string in both `messages/en.json` and
+  `messages/es.json` with identical keys, loaded through `src/messages.ts`.
+- Pair every executable `.ts` / `.tsx` file with a sibling `.test.ts` /
+  `.test.tsx` Vitest file aiming for 100% coverage.
+- Keep session and account-status checks inside every exported server action
+  (never rely only on page-level redirects).
 
 ## Verify from a RapidAuth host
 
-Use the [local test procedure](README.md#test-from-a-rapidauth-host) on a
-compatible RapidAuth checkout. Set the plugin version and `coreRange` in
-`plugin.json`: set `since` to the first RapidAuth release that provides what
-the plugin uses and `before` to the next major version (such as `3.0.0`),
-because RapidAuth only adds plugin extension points within a major version.
-Run the installed plugin's own tests, TypeScript, lint and any applicable
-integration checks. For Prisma contributions, verify deployment on an empty
-database and on a database with the prior plugin schema when an upgrade path
-exists.
+Always validate changes by installing this plugin into a disposable RapidAuth
+checkout (`>=2.12.0 <3.0.0`) following the
+[local host test procedure](README.md#test-from-a-rapidauth-host):
 
-A Better Auth factory is loaded by the generated plugin registry when the
-host resolves navigation or configures authentication. Keep database
-initialization and queries inside the actions, endpoints or hooks that use
-them. A write split across Prisma and Better Auth must use the same database
-transaction when the operation must succeed or roll back as a unit.
+- Run `bun run plugin:install agent@0.1.0 --dry-run` and
+  `bun run plugin:install agent@0.1.0`.
+- Run `bunx prisma validate`, `bunx prisma generate`, `bun run test plugins/agent`,
+  `bun run typecheck`, `bun run lint`, `bun run i18n:validate`,
+  `bun run lists:validate`, and `bun run tests:check`.
+- Verify live interoperability against a running `rapidauth-agent-gateway`
+  instance (fingerprint match, `GET /v1/health`, and RSA-OAEP decryption via
+  `POST /v1/keys/test`).
+- For Prisma changes, verify `bun run db:deploy` on an empty PostgreSQL database
+  and on an existing database with the previous schema when an upgrade path
+  exists.
 
 ## Provide a live RapidAuth preview
 
-For each plugin milestone ready for developer review, prepare a working
-local RapidAuth checkout with that exact plugin revision installed through
-the host's plugin CLI. Verify the contributed route or workflow after signing
-in as the intended test role. Use local test data and a local inbox when the
-flow sends email.
+For each plugin milestone ready for developer review, prepare a working local
+RapidAuth checkout with that exact plugin revision installed through the host's
+plugin CLI and connected to a local `rapidauth-agent-gateway`. Follow
+[the live review procedure](docs/vista-local.md), verify the contributed route
+after signing in as the intended test role, and shut down any temporary
+processes before handing off the preview.
 
-Leave the prepared checkout available and provide one foreground start
-command, the local URL and menu path, the test account and role, how to get
-its password, and the first action that demonstrates the change. Include the
-location of the installed code, the plugin revision, and how to stop every
-service started for the preview. Shut down the services you used to verify
-the preview so the developer can start it in their own terminal.
+## Keep shared templates current
 
-Follow the [live review procedure](docs/vista-local.md). If multiple plugins
-are being developed at once, use a separate checkout, test database and free
-ports for each preview.
-
-## Contribute actions and views only when they fit
-
-When a plugin adds server actions that can be used outside their forms, it
-should contribute `actions` descriptors following the
-[RapidAuth guide](https://github.com/CodeLab614/rapidauth/blob/main/docs/en/21-plugin-development.md#contribute-actions-for-agents).
-Reuse the schema and the roles of each action, and never expose credentials,
-two-factor steps or deleting one's own account. A descriptor does not grant
-permissions, so keep the session and role checks inside the action.
-
-Contribute a `dashboardView` only in a plugin whose purpose is to replace the
-dashboard. It replaces the dashboard for every user it is active for, so the
-starter keeps it out. See
-[the guide](https://github.com/CodeLab614/rapidauth/blob/main/docs/en/21-plugin-development.md#offer-an-alternative-dashboard-view)
-and always offer a way back to the dashboard.
-
-## Keep the shared templates current
-
-When plugin work reveals a reusable setup or verification step, update
-[the plugin template](https://github.com/CodeLab614/rapidauth-plugin-template)
-with the example or instructions. Put changes to the installer, generated
-files, host hooks or host authoring guide in
-[the RapidAuth template](https://github.com/CodeLab614/rapidauth). Follow each
-repo's review workflow and link the change so people working on other plugins
-can apply it. Plugin-specific behavior belongs in that plugin's repository.
-
-GitHub copies the template when a plugin repo is created. For a plugin
-already in development, review the current template on GitHub and apply the
-relevant changes to the plugin's own files.
+When plugin work reveals a reusable installer, host hook, or template
+improvement, contribute it back to
+[`CodeLab614/rapidauth-plugin-template`](https://github.com/CodeLab614/rapidauth-plugin-template)
+or [`CodeLab614/rapidauth`](https://github.com/CodeLab614/rapidauth) as
+appropriate. Keep agent-specific behavior inside this repository.

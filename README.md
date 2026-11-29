@@ -1,113 +1,194 @@
-# RapidAuth starter plugin
+# RapidAuth AI Agent plugin
 
-Use this directory as the root of a RapidAuth plugin repository. It
-contributes a dashboard page and a navigation label in English and Spanish.
+An official RapidAuth plugin that lets signed-in users connect their own AI
+provider API keys (Anthropic, OpenAI, Google, and OpenRouter), verify them
+through [`CodeLab614/rapidauth-agent-gateway`](https://github.com/CodeLab614/rapidauth-agent-gateway),
+and choose default models from the RapidAuth dashboard in English and Spanish.
 
-## First step after using this template
+## What `0.1.0` contributes
 
-In your new repository, open [`plugin.json`](plugin.json) and replace the `id`
-value `starter` with your plugin's stable ID. For example, the Organizations
-plugin uses `organizations`. See [the plugin ID rules](AGENTS.md#first-step-for-a-new-plugin).
+Version `0.1.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`,
+`coreRange.before: "3.0.0"`) and installs under `plugins/agent/`.
 
-## Second step after using this template
+- **Dashboard page and navigation**: Mounts the provider keys screen at
+  `/dashboard/extensions/agent` with the navigation entry **AI Agent** (English)
+  / **Agente de IA** (Spanish).
+- **Localized message catalogs**: [`messages/en.json`](messages/en.json) and
+  [`messages/es.json`](messages/es.json) with identical key structures accessed
+  through [`src/messages.ts`](src/messages.ts).
+- **Prisma schema and migration**: Adds `AgentProviderKey` (`agent_provider_key`)
+  and `AgentKeyTrial` (`agent_key_trial`) linked to `User` with cascade delete,
+  plus the SQL migration
+  [`prisma/migrations/20261129000000_agent_provider_keys/migration.sql`](prisma/migrations/20261129000000_agent_provider_keys/migration.sql).
+- **Host environment variables**: Declares `AGENT_GATEWAY_URL`,
+  `AGENT_GATEWAY_TOKEN`, and `AGENT_KEYS_PUBLIC_KEY` in [`plugin.json`](plugin.json).
 
-Update the new repository's README with the plugin's name and what it
-contributes. Use the new ID in the dashboard route, installation commands,
-and test path. See [the README checklist](AGENTS.md#second-step-for-a-new-plugin).
+## Security boundary & environment variables
 
-| File | Purpose |
-| --- | --- |
-| [`plugin.json`](plugin.json) | Plugin ID, version, compatible releases and contributions |
-| [`src/page.tsx`](src/page.tsx) | Page rendered at `/dashboard/extensions/starter` when the plugin is installed |
-| [`messages/en.json`](messages/en.json) and [`messages/es.json`](messages/es.json) | Localized navigation and page titles |
-| [`src/page.test.tsx`](src/page.test.tsx) | Vitest check for both page titles in a RapidAuth host |
+Provider API keys are protected with asymmetric encryption (**RSA-OAEP with
+SHA-256**) across two separate runtimes:
 
-After updating the README, confirm `coreRange` in `plugin.json` and update
-both message catalogs. The starter declares `0.1.0` for RapidAuth `2.11.0`
-through `2.x` (`before: "3.0.0"`). Within a major version, RapidAuth only adds
-plugin extension points without breaking existing ones, so set `since` to the
-release that introduces what the plugin uses and `before` to the next major
-version (`3.0.0`). Review the license before publishing. The release tag must
-match the manifest version, such as `v0.1.0` for `0.1.0`.
+| Variable                 | Where it lives           | Purpose                                                                                                                                                       |
+| ------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AGENT_GATEWAY_URL`      | RapidAuth host           | Base URL of `rapidauth-agent-gateway` (`https://...` in production; `http://` is only accepted for `localhost`, `127.0.0.1`, and `host.docker.internal`).     |
+| `AGENT_GATEWAY_TOKEN`    | RapidAuth host + gateway | Shared bearer token (at least 16 characters after trimming) sent as `Authorization: Bearer <token>`.                                                          |
+| `AGENT_KEYS_PUBLIC_KEY`  | RapidAuth host           | 2048-bit RSA public key in SPKI PEM format used by RapidAuth to encrypt user API keys before storing ciphertext and to verify the gateway's `keyFingerprint`. |
+| `AGENT_KEYS_PRIVATE_KEY` | **Gateway only**         | Matching 2048-bit RSA private key kept strictly inside `CodeLab614/rapidauth-agent-gateway`.                                                                  |
+
+**Why `AGENT_KEYS_PRIVATE_KEY` never enters RapidAuth:** RapidAuth only holds
+the public key (`AGENT_KEYS_PUBLIC_KEY`), so it can encrypt keys and store
+ciphertext in PostgreSQL, but it can never decrypt stored provider keys.
+Compromising the web app or database alone does not expose user API keys. All
+decryption and outbound calls to AI providers happen inside the standalone
+gateway process, which never logs, persists, or returns plaintext keys.
+
+## Install and configure with `rapidauth-agent-gateway`
+
+### 1. Start the companion gateway
+
+Clone [`CodeLab614/rapidauth-agent-gateway`](https://github.com/CodeLab614/rapidauth-agent-gateway)
+and generate a matching 2048-bit RSA keypair, canonical `keyFingerprint`, and
+shared bearer token:
+
+```bash
+bun install
+bun run keys:generate
+```
+
+The script prints two `.env` blocks: one for `rapidauth-agent-gateway`
+(`AGENT_GATEWAY_TOKEN` and `AGENT_KEYS_PRIVATE_KEY`) and one for your RapidAuth
+host (`AGENT_GATEWAY_URL`, `AGENT_GATEWAY_TOKEN`, and `AGENT_KEYS_PUBLIC_KEY`).
+
+#### Local development
+
+Copy the gateway block into the gateway's `.env` file, then start the service
+with either Bun or Docker Compose:
+
+```bash
+# Option A: Bun watch mode (listens on http://localhost:4100 by default)
+bun run dev
+
+# Option B: Docker Compose
+docker compose up --build -d
+```
+
+Confirm the gateway is healthy and inspect its reported `keyFingerprint`:
+
+```bash
+curl http://127.0.0.1:4100/v1/health
+```
+
+#### Production deployment
+
+Deploy `rapidauth-agent-gateway` as an isolated service (Docker image or Node.js
+24 LTS bundle) behind a TLS-terminating reverse proxy or platform edge so
+RapidAuth reaches it over **HTTPS** (for example
+`https://agent-gateway.example.com`). Never use plain `http://` for remote
+hosts — `rapidauth-plugin-agent` rejects non-HTTPS URLs outside `localhost`,
+`127.0.0.1`, and `host.docker.internal`. Keep `AGENT_KEYS_PRIVATE_KEY` in the
+gateway's secret store only.
+
+### 2. Install `rapidauth-plugin-agent` in RapidAuth
+
+From your RapidAuth project (compatible with `>=2.12.0 <3.0.0`), preview the
+installation, apply it, install dependencies, and deploy the Prisma migration:
+
+```bash
+bun run plugin:install agent@0.1.0 --dry-run
+bun run plugin:install agent@0.1.0
+bun install
+bun run db:deploy
+```
+
+Add the companion `.env` block printed by `bun run keys:generate` to your
+RapidAuth host environment:
+
+```env
+AGENT_GATEWAY_URL="http://localhost:4100"
+AGENT_GATEWAY_TOKEN="<matching-token>"
+AGENT_KEYS_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----"
+```
+
+Sign in to RapidAuth and open **AI Agent** (`/dashboard/extensions/agent`) to
+confirm the gateway status banner reports a matching encryption key, then test
+and save a provider API key with a default model.
+
+## Source files
+
+| File                                                                                                                                       | Purpose                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| [`plugin.json`](plugin.json)                                                                                                               | Plugin ID (`agent`), version (`0.1.0`), `coreRange`, required env vars, and contributions    |
+| [`src/page.tsx`](src/page.tsx)                                                                                                             | Server Component mounted at `/dashboard/extensions/agent`                                    |
+| [`src/messages.ts`](src/messages.ts)                                                                                                       | Typed loader for English and Spanish plugin message catalogs                                 |
+| [`messages/en.json`](messages/en.json) and [`messages/es.json`](messages/es.json)                                                          | Localized UI, navigation, status, and error copy                                             |
+| [`src/gateway/contract.ts`](src/gateway/contract.ts)                                                                                       | Closed provider enum, error codes, and Zod schemas for gateway Contract v1                   |
+| [`src/gateway/config.ts`](src/gateway/config.ts)                                                                                           | Environment variable validation, HTTPS enforcement, and public key fingerprint derivation    |
+| [`src/gateway/crypto.ts`](src/gateway/crypto.ts)                                                                                           | PEM normalization, canonical SPKI DER SHA-256 fingerprint, and RSA-OAEP SHA-256 encryption   |
+| [`src/gateway/client.ts`](src/gateway/client.ts)                                                                                           | Typed HTTP client for `GET /v1/health` and `POST /v1/keys/test`                              |
+| [`src/keys/read-provider-keys.ts`](src/keys/read-provider-keys.ts)                                                                         | Server-side page state loader combining gateway health and sanitized saved provider keys     |
+| [`src/actions/provider-keys.ts`](src/actions/provider-keys.ts)                                                                             | Server actions to test, save, refresh models, update default model, and remove provider keys |
+| [`src/actions/shared.ts`](src/actions/shared.ts)                                                                                           | Shared session checks, error mapping, and trial helpers for server actions                   |
+| [`src/components/`](src/components/)                                                                                                       | Client UI for gateway status, key verification/saving, model switching, and key removal      |
+| [`prisma/schema.prisma`](prisma/schema.prisma)                                                                                             | Prisma models `AgentProviderKey` and `AgentKeyTrial`                                         |
+| [`prisma/migrations/20261129000000_agent_provider_keys/migration.sql`](prisma/migrations/20261129000000_agent_provider_keys/migration.sql) | Initial PostgreSQL migration for provider keys and temporary verification trials             |
 
 ## Test from a RapidAuth host
 
-Use a disposable plugin clone and a compatible RapidAuth checkout. The
-[RapidAuth development guide](https://github.com/CodeLab614/rapidauth/blob/main/docs/en/21-plugin-development.md)
-explains how to initialize the host and publish the plugin.
-[Guía en español](https://github.com/CodeLab614/rapidauth/blob/main/docs/es/21-desarrollo-de-plugins.md)
+Use a disposable plugin clone and a compatible RapidAuth checkout (`>=2.12.0
+<3.0.0`). See the RapidAuth plugin development guide for full host setup and
+publishing details:
+[English](https://github.com/CodeLab614/rapidauth/blob/main/docs/en/21-plugin-development.md) ·
+[Español](https://github.com/CodeLab614/rapidauth/blob/main/docs/es/21-desarrollo-de-plugins.md).
 
 1. Commit the revision you want to test and tag that commit locally in the
-   disposable plugin clone. Use the version declared in `plugin.json`.
+   disposable plugin clone using the version declared in `plugin.json`.
 
    ```bash
    git tag v0.1.0
    git show v0.1.0:plugin.json
    ```
 
-2. In the disposable RapidAuth checkout, add the plugin's ID to
-   `scripts/plugins/official-sources.json`. Use the absolute `file://` URL of
-   the tagged clone and keep the other catalog entries. For example, map
-   `"starter"` to `"file:///absolute/path/to/plugin-clone"`.
-3. From that checkout, preview the installation, apply it and install the
-   resulting dependencies. Replace `starter` and `0.1.0` with your plugin's
-   ID and version.
+2. In the disposable RapidAuth checkout, add `"agent"` to
+   `scripts/plugins/official-sources.json` pointing to the absolute `file://`
+   URL of the tagged clone while keeping the other catalog entries. For example:
+   `"agent": "file:///absolute/path/to/rapidauth-plugin-agent-clone"`.
+
+3. From that checkout, preview and apply the installation, then run the plugin
+   and host checks:
 
    ```bash
-   bun run plugin:install starter@0.1.0 --dry-run
-   bun run plugin:install starter@0.1.0
+   bun run plugin:install agent@0.1.0 --dry-run
+   bun run plugin:install agent@0.1.0
    bun install
-   bun run test plugins/starter
+   bunx prisma validate
+   bunx prisma generate
+   bun run test plugins/agent
    bun run typecheck
    bun run lint
+   bun run i18n:validate
+   bun run lists:validate
+   bun run tests:check
    ```
 
-4. Check the installed version and commit in `.setup/plugins.lock.json`.
-   Open the contributed route with a test account. The starter mounts at
-   `/dashboard/extensions/starter`. For plugins with their own data, point
-   the host at a disposable database and run `bun run db:deploy`. If you
-   support an upgrade from a previous plugin version, repeat the deployment
-   with a database that has the previous schema and representative records.
+4. Check the installed version and commit in `.setup/plugins.lock.json`. Point
+   the host at a disposable PostgreSQL database, run `bun run db:deploy`, set
+   `AGENT_GATEWAY_URL`, `AGENT_GATEWAY_TOKEN`, and `AGENT_KEYS_PUBLIC_KEY` to a
+   running local `rapidauth-agent-gateway`, and open
+   `/dashboard/extensions/agent` with a test account.
 
-Some host tests exercise a pristine template and assume the plugin registry
-is empty. If those tests fail in the installed checkout, compare the same
-tests on a clean checkout of the same host commit and record the result
-alongside the plugin-specific checks.
-
-## Optional contributions for agents and alternative views
-
-The starter does not enable these contributions on purpose. A plugin can
-declare `actions` descriptors so a consumer such as an agent can offer its
-server actions, and a `dashboardView` that replaces the dashboard shell.
-An active `dashboardView` would replace the dashboard for every plugin created
-from this template, so add it only when that is the purpose of your plugin.
-Both need `coreRange.since` set to `2.12.0` or later (with `before` at `3.0.0`).
-
-- Actions for agents · [English](https://github.com/CodeLab614/rapidauth/blob/main/docs/en/21-plugin-development.md#contribute-actions-for-agents) · [Español](https://github.com/CodeLab614/rapidauth/blob/main/docs/es/21-desarrollo-de-plugins.md#aportar-acciones-para-agentes)
-- Alternative dashboard view · [English](https://github.com/CodeLab614/rapidauth/blob/main/docs/en/21-plugin-development.md#offer-an-alternative-dashboard-view) · [Español](https://github.com/CodeLab614/rapidauth/blob/main/docs/es/21-desarrollo-de-plugins.md#ofrecer-una-vista-alternativa-del-panel)
+Some host tests exercise a pristine template and assume the plugin registry is
+empty. If those tests fail in the installed checkout, compare the same tests on
+a clean checkout of the same host commit and record the result alongside the
+plugin-specific checks.
 
 ## Review the plugin live
 
-For developer review, use a prepared local RapidAuth checkout with the
-current plugin revision installed. Run the supplied start command in your
-terminal and open the exact URL from the handoff. It includes a test
-account and role, a first interaction to try, and the path to the installed
-code under `plugins/<id>/`.
+For developer review, use a prepared local RapidAuth checkout with the current
+plugin revision installed alongside a local `rapidauth-agent-gateway`. Run the
+supplied start command in your terminal and open `/dashboard/extensions/agent`.
+The handoff includes a test account and role, a first interaction to try, and
+the path to the installed code under `plugins/agent/`.
 
-The walkthrough covers unpublished revisions, isolated databases and email,
-and what the developer needs to start and stop a live preview.
-[Ver un plugin en RapidAuth en local](docs/vista-local.md)
-
-## Apply improvements to an existing plugin
-
-GitHub creates a copy of the starter when you use the template. To pick up
-later improvements, fetch and review the current files from your plugin
-repository. Fetching updates `FETCH_HEAD` and leaves your files in place.
-
-```bash
-git fetch https://github.com/CodeLab614/rapidauth-plugin-template.git main
-git diff HEAD FETCH_HEAD -- AGENTS.md README.md plugin.json docs/vista-local.md
-```
-
-Apply the reusable instructions and examples while keeping your plugin's ID,
-version and contributions.
+The walkthrough covers unpublished revisions, isolated databases, and what the
+developer needs to start and stop a live preview:
+[Ver un plugin en RapidAuth en local](docs/vista-local.md).
