@@ -1,7 +1,7 @@
 'use client';
 
 import type * as React from 'react';
-import { AlertCircle, Bot, CheckCircle2, Loader2, Sparkles } from 'lucide-react';
+import { AlertCircle, Bot, CheckCircle2, Loader2, ShieldAlert, Sparkles } from 'lucide-react';
 import {
   Empty,
   EmptyDescription,
@@ -41,6 +41,7 @@ export interface ChatMessageListProps {
   streamingAssistant: StreamingAssistantState | null;
   isLoadingConversation: boolean;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
+  children?: React.ReactNode;
 }
 
 /**
@@ -72,18 +73,25 @@ function ToolStatusPills({ locale, items }: ToolStatusPillsProps): React.JSX.Ele
           label = chat.toolRunning.replace('{tool}', item.toolName);
         } else if (item.status === 'done') {
           label = chat.toolDone.replace('{tool}', item.toolName);
+        } else if (item.status === 'pending_confirmation') {
+          label = chat.toolPendingConfirmation.replace('{tool}', item.toolName);
         }
 
+        const pillClass =
+          item.status === 'pending_confirmation'
+            ? 'inline-flex items-center gap-1.5 rounded-full bg-warning/12 px-2.5 py-1 text-xs text-foreground'
+            : 'inline-flex items-center gap-1.5 rounded-full bg-piece px-2.5 py-1 text-xs text-muted-foreground';
+
         return (
-          <li
-            key={item.toolCallId}
-            className="inline-flex items-center gap-1.5 rounded-full bg-piece px-2.5 py-1 text-xs text-muted-foreground"
-          >
+          <li key={item.toolCallId} className={pillClass}>
             {item.status === 'running' ? (
               <Loader2 aria-hidden="true" className="size-3 shrink-0 animate-spin" />
             ) : null}
             {item.status === 'done' ? (
               <CheckCircle2 aria-hidden="true" className="size-3 shrink-0 text-data-teal" />
+            ) : null}
+            {item.status === 'pending_confirmation' ? (
+              <ShieldAlert aria-hidden="true" className="size-3 shrink-0 text-warning" />
             ) : null}
             {item.status === 'error' ? (
               <AlertCircle aria-hidden="true" className="size-3 shrink-0 text-destructive" />
@@ -106,8 +114,10 @@ export function ChatMessageList({
   streamingAssistant,
   isLoadingConversation,
   scrollContainerRef,
+  children,
 }: ChatMessageListProps): React.JSX.Element {
   const { chat } = agentMessages[locale];
+  const hasFooterContent = Boolean(children);
 
   return (
     <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
@@ -119,7 +129,10 @@ export function ChatMessageList({
           </div>
         ) : null}
 
-        {!isLoadingConversation && messages.length === 0 && !streamingAssistant ? (
+        {!isLoadingConversation &&
+        messages.length === 0 &&
+        !streamingAssistant &&
+        !hasFooterContent ? (
           <Empty className="py-16">
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -182,6 +195,8 @@ export function ChatMessageList({
             </div>
           </div>
         ) : null}
+
+        {!isLoadingConversation ? children : null}
       </div>
     </div>
   );

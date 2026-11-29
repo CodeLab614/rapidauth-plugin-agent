@@ -1,9 +1,18 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ConversationMessageItem } from '../../actions/conversations';
+import type { PendingActionSummary } from '../../actions/pending-actions';
 import type { ProviderKeySummary } from '../../keys/read-provider-keys';
 import { agentMessages } from '../../messages';
 import { ChatPanel } from './chat-panel';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
+vi.mock('../../actions/pending-actions', () => ({
+  resolvePendingActionAction: vi.fn(),
+}));
 
 const sampleKeys: ProviderKeySummary[] = [
   {
@@ -135,5 +144,37 @@ describe('ChatPanel', () => {
     );
 
     expect(html).toContain(agentMessages.en.chat.loadingConversation);
+  });
+
+  it('renders pending confirmation cards loaded with the conversation', () => {
+    const pendingActions: PendingActionSummary[] = [
+      {
+        id: 'pending-1',
+        toolCallId: 'call-9',
+        actionName: 'users.resetPassword',
+        input: { userId: 'user-7' },
+        status: 'pending',
+        expiresAt: '2026-11-29T18:45:00.000Z',
+      },
+    ];
+    const html = renderToStaticMarkup(
+      <ChatPanel
+        locale="es"
+        gatewayReady
+        keys={sampleKeys}
+        conversationId="conv-1"
+        messages={sampleMessages}
+        initialPendingActions={pendingActions}
+        onConversationUpsert={vi.fn()}
+        onMessagesChange={vi.fn()}
+      />,
+    );
+    const { chat } = agentMessages.es;
+
+    expect(html).toContain(chat.confirmationTitle);
+    expect(html).toContain('users.resetPassword');
+    expect(html).toContain('user-7');
+    expect(html).toContain(chat.confirmButton);
+    expect(html).toContain(chat.cancelActionButton);
   });
 });
