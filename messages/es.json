@@ -5,5 +5,98 @@
   "page": {
     "title": "Agente de IA",
     "description": "Conecta las claves de tus proveedores de IA y elige los modelos predeterminados."
+  },
+  "providers": {
+    "anthropic": "Anthropic",
+    "openai": "OpenAI",
+    "google": "Google",
+    "openrouter": "OpenRouter"
+  },
+  "gateway": {
+    "ready": {
+      "title": "Gateway conectado",
+      "description": "Las claves de proveedor se cifran con la clave pública del gateway antes de guardarse."
+    },
+    "notConfigured": {
+      "title": "El gateway del agente no está configurado",
+      "description": "Define las variables de entorno requeridas para conectar claves de proveedor: {variables}."
+    },
+    "invalidConfig": {
+      "title": "Configuración del gateway inválida",
+      "description": "Revisa la URL del gateway, el token bearer y la clave pública RSA en tu configuración de entorno."
+    },
+    "unreachable": {
+      "title": "No se puede conectar con el gateway del agente",
+      "description": "No se pudo contactar al gateway configurado en este momento. Verifica que el servicio esté activo e inténtalo de nuevo."
+    },
+    "keyMismatch": {
+      "title": "Desajuste en la clave de cifrado",
+      "description": "La clave pública configurada en RapidAuth no coincide con la del gateway activo. Actualiza la configuración y vuelve a guardar tus claves."
+    },
+    "version": "Versión {version}"
+  },
+  "connect": {
+    "title": "Conectar clave de proveedor",
+    "description": "Prueba una clave de API con el gateway y luego elige un modelo predeterminado para guardarla.",
+    "providerLabel": "Proveedor",
+    "providerPlaceholder": "Selecciona un proveedor",
+    "apiKeyLabel": "Clave de API",
+    "apiKeyPlaceholder": "Pega la clave de API de tu proveedor",
+    "apiKeyHint": "Se cifra en el servidor antes de verificarse. La clave nunca vuelve a mostrarse.",
+    "testButton": "Probar conexión",
+    "testingButton": "Probando conexión…",
+    "verifiedTitle": "Clave verificada",
+    "verifiedDescription": "La clave {masked} es válida para {provider}. Elige un modelo predeterminado para guardarla.",
+    "modelLabel": "Modelo predeterminado",
+    "modelPlaceholder": "Selecciona un modelo",
+    "saveButton": "Guardar clave",
+    "savingButton": "Guardando…",
+    "cancelButton": "Cancelar"
+  },
+  "saved": {
+    "title": "Proveedores conectados",
+    "description": "Administra tus proveedores de IA guardados y sus modelos predeterminados.",
+    "emptyTitle": "No hay claves de proveedor conectadas",
+    "emptyDescription": "Prueba y guarda una clave de API arriba para conectar tu primer proveedor de IA.",
+    "maskedPrefix": "••••",
+    "activeModelLabel": "Modelo predeterminado",
+    "keyMismatchBadge": "Clave desfasada",
+    "changeModelButton": "Cambiar modelo",
+    "loadingModelsButton": "Cargando modelos…",
+    "modelSelectLabel": "Modelo predeterminado",
+    "saveModelButton": "Guardar modelo",
+    "savingModelButton": "Guardando…",
+    "cancelButton": "Cancelar",
+    "removeButton": "Eliminar",
+    "confirmRemove": {
+      "title": "¿Eliminar la clave de {provider}?",
+      "description": "Esto eliminará de tu cuenta la clave de API terminada en {last4} y su modelo predeterminado.",
+      "confirm": "Eliminar clave",
+      "cancel": "Cancelar",
+      "loading": "Eliminando…"
+    }
+  },
+  "errors": {
+    "session": "Inicia sesión para administrar las claves de tus proveedores de IA.",
+    "inactive": "Tu cuenta debe estar activa para administrar claves de proveedores de IA.",
+    "invalid": "Revisa los datos ingresados e inténtalo de nuevo.",
+    "gatewayNotConfigured": "El gateway del agente no está configurado.",
+    "invalidKey": "El proveedor rechazó esta clave de API. Verifica que esté activa y tenga los permisos necesarios.",
+    "decryptFailed": "El gateway no pudo descifrar la clave. Verifica que RapidAuth y el gateway compartan el mismo par de claves.",
+    "unauthorized": "RapidAuth no pudo autenticarse con el gateway del agente. Revisa el token del gateway.",
+    "providerUnavailable": "El proveedor de IA no está disponible temporalmente. Inténtalo de nuevo en un momento.",
+    "gatewayUnreachable": "No se pudo conectar con el gateway del agente. Inténtalo más tarde.",
+    "noModels": "El proveedor no devolvió modelos disponibles para esta clave de API.",
+    "trialExpired": "Esta verificación expiró o ya fue utilizada. Vuelve a probar la clave de API.",
+    "invalidModel": "Selecciona uno de los modelos verificados devueltos por el proveedor.",
+    "notFound": "No se encontró una clave guardada para este proveedor.",
+    "unexpected": "Ocurrió un problema al procesar tu solicitud. Inténtalo de nuevo."
+  },
+  "success": {
+    "keyTested": "Clave de API verificada. Selecciona un modelo predeterminado para guardarla.",
+    "keySaved": "Clave de proveedor guardada.",
+    "modelsLoaded": "Modelos disponibles cargados.",
+    "modelUpdated": "Modelo predeterminado actualizado.",
+    "keyDeleted": "Clave de proveedor eliminada."
   }
 }
