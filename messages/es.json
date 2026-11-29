@@ -4,7 +4,7 @@
   },
   "page": {
     "title": "Agente de IA",
-    "description": "Conecta las claves de tus proveedores de IA y elige los modelos predeterminados."
+    "description": "Conecta las claves de tus proveedores de IA y activa el espacio del Agente de IA."
   },
   "providers": {
     "anthropic": "Anthropic",
@@ -37,7 +37,7 @@
   },
   "connect": {
     "title": "Conectar clave de proveedor",
-    "description": "Prueba una clave de API con el gateway y luego elige un modelo predeterminado para guardarla.",
+    "description": "Pega tu clave de API para verificarla y guardarla. El modelo y el nivel de razonamiento los eliges directo en el chat.",
     "providerLabel": "Proveedor",
     "providerPlaceholder": "Selecciona un proveedor",
     "apiKeyLabel": "Clave de API",
@@ -45,8 +45,8 @@
     "apiKeyHint": "Se cifra en el servidor antes de verificarse. La clave nunca vuelve a mostrarse.",
     "showKey": "Mostrar clave de API",
     "hideKey": "Ocultar clave de API",
-    "testButton": "Probar conexión",
-    "testingButton": "Probando conexión…",
+    "testButton": "Conectar clave",
+    "testingButton": "Conectando…",
     "verifiedTitle": "Clave verificada",
     "verifiedDescription": "La clave {masked} es válida para {provider}. Elige un modelo predeterminado para guardarla.",
     "modelLabel": "Modelo predeterminado",
@@ -57,9 +57,10 @@
   },
   "saved": {
     "title": "Proveedores conectados",
-    "description": "Administra tus proveedores de IA guardados y sus modelos predeterminados.",
+    "description": "Claves de API activas disponibles para usar en el chat del Agente de IA.",
     "emptyTitle": "No hay claves de proveedor conectadas",
-    "emptyDescription": "Prueba y guarda una clave de API arriba para conectar tu primer proveedor de IA.",
+    "emptyDescription": "Conecta una clave de API para desbloquear el espacio del Agente de IA.",
+    "connectedBadge": "Conectado",
     "maskedPrefix": "••••",
     "activeModelLabel": "Modelo predeterminado",
     "keyMismatchBadge": "Clave desfasada",
@@ -137,6 +138,15 @@
     "sendButton": "Enviar",
     "stopButton": "Detener",
     "providerLabel": "Proveedor",
+    "modelLabel": "Modelo",
+    "loadingModels": "Cargando modelos…",
+    "reasoningLabel": "Razonamiento",
+    "reasoningOptions": {
+      "auto": "Automático",
+      "low": "Bajo",
+      "medium": "Medio",
+      "high": "Alto"
+    },
     "loadingConversation": "Cargando conversación…",
     "thinking": "Pensando…",
     "toolRunning": "Consultando {tool}…",

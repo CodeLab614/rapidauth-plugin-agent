@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { GatewayConfig } from './config';
 import { gatewayErrorCodeSchema, gatewayErrorSchema } from './contract';
-import type { AgentProvider, GatewayErrorCode } from './contract';
+import type { AgentProvider, GatewayErrorCode, ReasoningEffort } from './contract';
 
 // One tool invocation requested by the model during a streaming turn.
 export interface ChatToolCall {
@@ -28,6 +28,7 @@ export interface ChatStreamRequest {
   provider: AgentProvider;
   encryptedKey: string;
   model: string;
+  reasoningEffort?: ReasoningEffort;
   system?: string;
   messages: ChatMessage[];
   tools?: ChatToolDefinition[];

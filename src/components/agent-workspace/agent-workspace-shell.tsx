@@ -259,7 +259,7 @@ export function AgentWorkspaceShell({
 
           <Link
             href={DASHBOARD_ROOT_PATH}
-            className="flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1 text-sm font-medium text-foreground transition-colors hover:bg-row-hover"
+            className="flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1 text-sm font-medium text-foreground transition-colors hover:bg-row-hover md:hidden"
           >
             <Sparkles aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0" />
             <span className="truncate">{copy.workspace.title}</span>
@@ -344,6 +344,7 @@ export function AgentWorkspaceShell({
               conversationId={activeConversationId}
               conversationTitle={activeConversation?.title ?? null}
               conversationProvider={activeConversation?.provider ?? null}
+              conversationModel={activeConversation?.model ?? null}
               messages={messages}
               initialPendingActions={pendingActions}
               isLoadingConversation={isLoadingConversation}

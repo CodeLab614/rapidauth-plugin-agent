@@ -65,7 +65,7 @@ describe('AgentKeysContent', () => {
       expect.objectContaining({ locale: 'en', gatewayReady: true }),
     );
     expect(mocks.captureSaved).toHaveBeenCalledWith(
-      expect.objectContaining({ locale: 'en', gatewayReady: true, keys: [] }),
+      expect.objectContaining({ locale: 'en', keys: [] }),
     );
 
     mocks.captureConnect.mock.calls[0][0].onSaved();

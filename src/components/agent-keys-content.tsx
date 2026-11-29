@@ -80,7 +80,6 @@ export function AgentKeysContent({
 
         <SavedProviderKeysPanel
           locale={locale}
-          gatewayReady={gatewayReady}
           keys={initialState.keys}
           onChanged={handleRefresh}
         />

@@ -8,14 +8,6 @@ import { ArrowUp, KeyRound, Sparkles, Square } from 'lucide-react';
 import { Panel } from '@/components/panel';
 import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import type { Locale } from '@/lib/i18n/locale';
 import type { ConversationMessageItem, ConversationSummary } from '../../actions/conversations';
@@ -27,17 +19,19 @@ import type { SensitiveOutputItem } from '../../chat/action-tools';
 import { mapChatErrorMessage } from '../../chat/map-chat-error';
 import { parseChatSseStream } from '../../chat/parse-chat-sse';
 import { appendDictatedText } from '../../chat/voice-recognition';
-import type { AgentProvider } from '../../gateway/contract';
+import type { AgentProvider, ReasoningEffort } from '../../gateway/contract';
 import type { ProviderKeySummary } from '../../keys/read-provider-keys';
 import { agentMessages } from '../../messages';
 import { ChatMessageList } from './chat-message-list';
 import type { LiveToolStatus, StreamingAssistantState } from './chat-message-list';
+import { ChatModelControls } from './chat-model-controls';
 import {
   mergeSensitiveOutputs,
   readHttpErrorCode,
   resolveInitialProvider,
   upsertLiveToolStatus,
 } from './chat-panel-helpers';
+import { useProviderModels } from './hooks/use-provider-models';
 import { useVoiceDictation } from './hooks/use-voice-dictation';
 import { PendingActionCard } from './pending-action-card';
 import { SensitiveOutputBanner } from './sensitive-output-banner';
@@ -60,6 +54,7 @@ export interface ChatPanelProps {
   conversationId: string | null;
   conversationTitle?: string | null;
   conversationProvider?: string | null;
+  conversationModel?: string | null;
   messages: ConversationMessageItem[];
   initialPendingActions?: PendingActionSummary[];
   isLoadingConversation?: boolean;
@@ -70,9 +65,8 @@ export interface ChatPanelProps {
 
 /**
  * Renders the borderless conversational AI Agent panel following RapidAuth's
- * layered surface design (ADR 0016), with provider selection, scrollable history,
- * live SSE streaming, inline confirmation cards, sensitive output display, and
- * voice-assisted composition.
+ * layered surface design (ADR 0016), with live Provider, Model, and Reasoning
+ * selectors, scrollable history, SSE streaming, confirmation cards, and voice.
  */
 export function ChatPanel({
   locale,
@@ -81,6 +75,7 @@ export function ChatPanel({
   conversationId,
   conversationTitle,
   conversationProvider,
+  conversationModel,
   messages,
   initialPendingActions = EMPTY_PENDING_ACTIONS,
   isLoadingConversation = false,
@@ -93,6 +88,8 @@ export function ChatPanel({
   const [selectedProvider, setSelectedProvider] = useState<AgentProvider | ''>(() =>
     resolveInitialProvider(keys, conversationProvider),
   );
+  const [selectedModel, setSelectedModel] = useState<string>(() => conversationModel ?? '');
+  const [reasoningEffort, setReasoningEffort] = useState<ReasoningEffort>('auto');
   const [draft, setDraft] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingAssistant, setStreamingAssistant] = useState<StreamingAssistantState | null>(
@@ -116,6 +113,16 @@ export function ChatPanel({
   const activeProvider: AgentProvider | '' = keys.some((item) => item.provider === selectedProvider)
     ? selectedProvider
     : resolveInitialProvider(keys, conversationProvider);
+  const { models: providerModels, isLoading: isLoadingModels } = useProviderModels(
+    activeProvider,
+    keys,
+    gatewayReady,
+  );
+  const activeKey = keys.find((item) => item.provider === activeProvider);
+  const activeModel: string = providerModels.some((model) => model.id === selectedModel)
+    ? selectedModel
+    : (providerModels[0]?.id ?? activeKey?.defaultModel ?? '');
+
   const canCompose = gatewayReady && keys.length > 0 && !isLoadingConversation;
   const visibleError = loadError ?? streamError;
   const visiblePendingActions = [
@@ -139,6 +146,13 @@ export function ChatPanel({
       container.scrollTop = container.scrollHeight;
     }
   }, [messages, streamingAssistant, visiblePendingActions.length, sensitiveOutputs.length]);
+
+  const handleProviderChange = (value: string) => {
+    const nextProvider = value as AgentProvider;
+    setSelectedProvider(nextProvider);
+    const nextKey = keys.find((item) => item.provider === nextProvider);
+    setSelectedModel(nextKey?.defaultModel ?? '');
+  };
 
   const handleStop = () => {
     voice.stop();
@@ -208,6 +222,8 @@ export function ChatPanel({
         body: JSON.stringify({
           ...(conversationId ? { conversationId } : {}),
           ...(activeProvider ? { provider: activeProvider } : {}),
+          ...(activeModel ? { model: activeModel } : {}),
+          ...(reasoningEffort !== 'auto' ? { reasoningEffort } : {}),
           message: trimmed,
         }),
         signal: controller.signal,
@@ -236,16 +252,10 @@ export function ChatPanel({
           onConversationUpsert(latestConversation);
         } else if (sseEvent.event === 'text-delta') {
           accumulatedText += sseEvent.data.delta;
-          setStreamingAssistant({
-            content: accumulatedText,
-            toolStatuses: liveTools,
-          });
+          setStreamingAssistant({ content: accumulatedText, toolStatuses: liveTools });
         } else if (sseEvent.event === 'tool-status') {
           liveTools = upsertLiveToolStatus(liveTools, sseEvent.data);
-          setStreamingAssistant({
-            content: accumulatedText,
-            toolStatuses: liveTools,
-          });
+          setStreamingAssistant({ content: accumulatedText, toolStatuses: liveTools });
         } else if (sseEvent.event === 'confirmation-required') {
           const nextPending: PendingActionSummary = {
             id: sseEvent.data.pendingActionId,
@@ -344,32 +354,19 @@ export function ChatPanel({
           <h1 className="truncate text-sm font-medium">{headerTitle}</h1>
         </div>
 
-        {keys.length > 0 ? (
-          <div className="flex items-center gap-2">
-            <span className="sr-only">{copy.chat.providerLabel}</span>
-            <Select
-              value={activeProvider}
-              onValueChange={(value) => setSelectedProvider(value as AgentProvider)}
-              disabled={isStreaming}
-            >
-              <SelectTrigger
-                aria-label={copy.chat.providerLabel}
-                className="h-9 min-w-[210px] rounded-xl border-0 bg-piece px-3 text-xs shadow-none"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {keys.map((item) => (
-                    <SelectItem key={item.id} value={item.provider}>
-                      {`${copy.providers[item.provider]} · ${item.defaultModelName}`}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-        ) : null}
+        <ChatModelControls
+          locale={locale}
+          keys={keys}
+          activeProvider={activeProvider}
+          models={providerModels}
+          activeModel={activeModel}
+          isLoadingModels={isLoadingModels}
+          reasoningEffort={reasoningEffort}
+          disabled={isStreaming}
+          onProviderChange={handleProviderChange}
+          onModelChange={setSelectedModel}
+          onReasoningChange={setReasoningEffort}
+        />
       </div>
 
       {!gatewayReady || keys.length === 0 ? (

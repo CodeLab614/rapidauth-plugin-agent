@@ -15,7 +15,7 @@ import { buildAgentSystemPrompt } from '../chat/system-prompt';
 import { streamChatWithGateway } from '../gateway/chat-stream';
 import type { ChatMessage, ChatToolCall } from '../gateway/chat-stream';
 import { readGatewayConfig } from '../gateway/config';
-import { agentProviderSchema } from '../gateway/contract';
+import { agentProviderSchema, reasoningEffortSchema } from '../gateway/contract';
 import type { AgentProvider } from '../gateway/contract';
 
 // Maximum allowed character length for a trimmed user chat message.
@@ -39,6 +39,7 @@ const chatRequestBodySchema = z
     conversationId: z.string().trim().min(1).max(MAX_IDENTIFIER_LENGTH).optional(),
     provider: agentProviderSchema.optional(),
     model: z.string().trim().min(1).max(MAX_IDENTIFIER_LENGTH).optional(),
+    reasoningEffort: reasoningEffortSchema.optional(),
     message: z.string().trim().min(1).max(MAX_USER_MESSAGE_LENGTH),
   })
   .strict();
@@ -337,6 +338,9 @@ export async function POST(request: Request): Promise<Response> {
                 provider,
                 encryptedKey: providerKey.encryptedKey,
                 model,
+                ...(parsedBody.data.reasoningEffort
+                  ? { reasoningEffort: parsedBody.data.reasoningEffort }
+                  : {}),
                 system: systemPrompt,
                 messages: turnMessages,
                 tools: toolCatalog.definitions.length > 0 ? toolCatalog.definitions : undefined,

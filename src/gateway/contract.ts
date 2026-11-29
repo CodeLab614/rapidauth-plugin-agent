@@ -3,6 +3,15 @@ import { z } from 'zod';
 // Closed list of LLM providers supported by the v1 gateway contract.
 export const AGENT_PROVIDERS = ['anthropic', 'openai', 'google', 'openrouter'] as const;
 
+// Closed list of unified reasoning effort levels supported across providers.
+export const REASONING_EFFORTS = ['auto', 'low', 'medium', 'high'] as const;
+
+// Zod schema for unified reasoning effort levels.
+export const reasoningEffortSchema = z.enum(REASONING_EFFORTS);
+
+// Unified reasoning effort level forwarded to the gateway.
+export type ReasoningEffort = z.infer<typeof reasoningEffortSchema>;
+
 // Closed list of error codes returned by the v1 gateway endpoints.
 export const GATEWAY_ERROR_CODES = [
   'INVALID_REQUEST',

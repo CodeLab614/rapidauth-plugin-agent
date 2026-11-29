@@ -4,7 +4,7 @@
   },
   "page": {
     "title": "AI Agent",
-    "description": "Connect your AI provider keys and choose default models."
+    "description": "Connect your AI provider keys and activate the AI Agent workspace."
   },
   "providers": {
     "anthropic": "Anthropic",
@@ -37,7 +37,7 @@
   },
   "connect": {
     "title": "Connect provider key",
-    "description": "Test an API key with the gateway, then select a default model to save it.",
+    "description": "Paste your API key to verify and save it. You can choose the model and reasoning level directly in the chat.",
     "providerLabel": "Provider",
     "providerPlaceholder": "Select a provider",
     "apiKeyLabel": "API key",
@@ -45,8 +45,8 @@
     "apiKeyHint": "Encrypted on the server before verification. The key is never shown again.",
     "showKey": "Show API key",
     "hideKey": "Hide API key",
-    "testButton": "Test connection",
-    "testingButton": "Testing connection…",
+    "testButton": "Connect key",
+    "testingButton": "Connecting…",
     "verifiedTitle": "Key verified",
     "verifiedDescription": "Key {masked} is valid for {provider}. Choose a default model to save.",
     "modelLabel": "Default model",
@@ -57,9 +57,10 @@
   },
   "saved": {
     "title": "Connected providers",
-    "description": "Manage your saved AI providers and default models.",
+    "description": "Active API keys available in the AI Agent chat.",
     "emptyTitle": "No provider keys connected",
-    "emptyDescription": "Test and save an API key above to connect your first AI provider.",
+    "emptyDescription": "Connect an API key on the left to unlock the AI Agent workspace.",
+    "connectedBadge": "Connected",
     "maskedPrefix": "••••",
     "activeModelLabel": "Default model",
     "keyMismatchBadge": "Key mismatch",
@@ -137,6 +138,15 @@
     "sendButton": "Send",
     "stopButton": "Stop",
     "providerLabel": "Provider",
+    "modelLabel": "Model",
+    "loadingModels": "Loading models…",
+    "reasoningLabel": "Reasoning",
+    "reasoningOptions": {
+      "auto": "Auto",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
     "loadingConversation": "Loading conversation…",
     "thinking": "Thinking…",
     "toolRunning": "Checking {tool}…",

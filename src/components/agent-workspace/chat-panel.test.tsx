@@ -28,6 +28,10 @@ vi.mock('../../actions/pending-actions', () => ({
   resolvePendingActionAction: vi.fn(),
 }));
 
+vi.mock('../../actions/provider-keys', () => ({
+  listSavedProviderModelsAction: vi.fn(),
+}));
+
 vi.mock('./hooks/use-voice-dictation', () => ({
   useVoiceDictation: () => voiceMock.state,
 }));
