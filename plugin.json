@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "agent",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "coreRange": {
     "since": "2.12.0",
     "before": "3.0.0"
@@ -15,9 +15,19 @@
       "source": "src/page.tsx"
     },
     {
+      "kind": "api",
+      "path": "chat",
+      "methods": ["POST"],
+      "source": "src/api/chat.ts"
+    },
+    {
       "kind": "navigation",
       "path": "",
       "labelKey": "navigation.title"
+    },
+    {
+      "kind": "dashboardView",
+      "source": "src/dashboard-view.tsx"
     },
     {
       "kind": "messages",
@@ -30,6 +40,11 @@
       "additions": [
         {
           "model": "User",
+          "after": "temporaryPasswordExpiresAt DateTime?",
+          "field": "dashboardView String @default(\"dashboard\")"
+        },
+        {
+          "model": "User",
           "after": "listPreferences ListPreference[]",
           "field": "agentProviderKeys AgentProviderKey[]"
         },
@@ -37,9 +52,17 @@
           "model": "User",
           "after": "agentProviderKeys AgentProviderKey[]",
           "field": "agentKeyTrials AgentKeyTrial[]"
+        },
+        {
+          "model": "User",
+          "after": "agentKeyTrials AgentKeyTrial[]",
+          "field": "agentConversations AgentConversation[]"
         }
       ],
-      "migrations": ["prisma/migrations/20261129000000_agent_provider_keys/migration.sql"]
+      "migrations": [
+        "prisma/migrations/20261129000000_agent_provider_keys/migration.sql",
+        "prisma/migrations/20261129010000_agent_chat_and_view/migration.sql"
+      ]
     }
   ]
 }
