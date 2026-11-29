@@ -159,7 +159,10 @@ describe('readAgentKeysPageState', () => {
       },
     ]);
 
-    const state = await readAgentKeysPageState('user-1', { env: validEnv, fetchFn });
+    const state = await readAgentKeysPageState('user-1', {
+      env: validEnv,
+      fetchFn,
+    });
 
     expect(state).toEqual({
       gatewayStatus: 'ready',
@@ -210,7 +213,10 @@ describe('readAgentKeysPageState', () => {
       },
     ]);
 
-    const state = await readAgentKeysPageState('user-1', { env: validEnv, fetchFn });
+    const state = await readAgentKeysPageState('user-1', {
+      env: validEnv,
+      fetchFn,
+    });
 
     expect(state).toEqual({
       gatewayStatus: 'key_mismatch',
@@ -233,7 +239,10 @@ describe('readAgentKeysPageState', () => {
   it('returns unreachable when the gateway health check fails', async () => {
     const fetchFn = vi.fn<typeof fetch>().mockRejectedValue(new Error('network error'));
 
-    const state = await readAgentKeysPageState('user-1', { env: validEnv, fetchFn });
+    const state = await readAgentKeysPageState('user-1', {
+      env: validEnv,
+      fetchFn,
+    });
 
     expect(state).toEqual({
       gatewayStatus: 'unreachable',

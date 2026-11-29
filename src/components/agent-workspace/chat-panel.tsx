@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -31,6 +32,12 @@ import type { ProviderKeySummary } from '../../keys/read-provider-keys';
 import { agentMessages } from '../../messages';
 import { ChatMessageList } from './chat-message-list';
 import type { LiveToolStatus, StreamingAssistantState } from './chat-message-list';
+import {
+  mergeSensitiveOutputs,
+  readHttpErrorCode,
+  resolveInitialProvider,
+  upsertLiveToolStatus,
+} from './chat-panel-helpers';
 import { useVoiceDictation } from './hooks/use-voice-dictation';
 import { PendingActionCard } from './pending-action-card';
 import { SensitiveOutputBanner } from './sensitive-output-banner';
@@ -62,81 +69,10 @@ export interface ChatPanelProps {
 }
 
 /**
- * Picks the best available connected provider, preferring the active conversation's
- * provider when still connected and otherwise falling back to the first saved key.
- */
-function resolveInitialProvider(
-  keys: ProviderKeySummary[],
-  conversationProvider?: string | null,
-): AgentProvider | '' {
-  if (conversationProvider) {
-    const matched = keys.find((item) => item.provider === conversationProvider);
-    if (matched) {
-      return matched.provider;
-    }
-  }
-  return keys[0]?.provider ?? '';
-}
-
-/**
- * Updates an existing tool status entry in-place or appends a newly started tool call.
- */
-function upsertLiveToolStatus(items: LiveToolStatus[], next: LiveToolStatus): LiveToolStatus[] {
-  const index = items.findIndex((item) => item.toolCallId === next.toolCallId);
-  if (index === -1) {
-    return [...items, next];
-  }
-  const updated = [...items];
-  updated[index] = next;
-  return updated;
-}
-
-/**
- * Reads an optional closed error code from a non-200 chat JSON error response.
- */
-async function readHttpErrorCode(response: Response): Promise<string | null> {
-  try {
-    const body: unknown = await response.json();
-    if (
-      typeof body === 'object' &&
-      body !== null &&
-      'code' in body &&
-      typeof body.code === 'string'
-    ) {
-      return body.code;
-    }
-  } catch {
-    // Non-JSON responses fall back to the generic localized stream error message.
-  }
-  return null;
-}
-
-/**
- * Appends newly received browser-only sensitive output entries while skipping exact duplicates.
- */
-function mergeSensitiveOutputs(
-  previous: SensitiveOutputItem[],
-  incoming: SensitiveOutputItem[],
-): SensitiveOutputItem[] {
-  if (incoming.length === 0) {
-    return previous;
-  }
-  const seen = new Set(previous.map((item) => `${item.key}:${item.value}`));
-  const next = [...previous];
-  for (const item of incoming) {
-    const id = `${item.key}:${item.value}`;
-    if (!seen.has(id)) {
-      seen.add(id);
-      next.push(item);
-    }
-  }
-  return next;
-}
-
-/**
- * Renders the conversational AI Agent panel with provider selection, scrollable
- * message history, live SSE streaming with tool status pills, inline confirmation
- * cards, temporary sensitive output display, and an abortable composer.
+ * Renders the borderless conversational AI Agent panel following RapidAuth's
+ * layered surface design (ADR 0016), with provider selection, scrollable history,
+ * live SSE streaming, inline confirmation cards, sensitive output display, and
+ * voice-assisted composition.
  */
 export function ChatPanel({
   locale,
@@ -300,10 +236,16 @@ export function ChatPanel({
           onConversationUpsert(latestConversation);
         } else if (sseEvent.event === 'text-delta') {
           accumulatedText += sseEvent.data.delta;
-          setStreamingAssistant({ content: accumulatedText, toolStatuses: liveTools });
+          setStreamingAssistant({
+            content: accumulatedText,
+            toolStatuses: liveTools,
+          });
         } else if (sseEvent.event === 'tool-status') {
           liveTools = upsertLiveToolStatus(liveTools, sseEvent.data);
-          setStreamingAssistant({ content: accumulatedText, toolStatuses: liveTools });
+          setStreamingAssistant({
+            content: accumulatedText,
+            toolStatuses: liveTools,
+          });
         } else if (sseEvent.event === 'confirmation-required') {
           const nextPending: PendingActionSummary = {
             id: sseEvent.data.pendingActionId,
@@ -392,9 +334,13 @@ export function ChatPanel({
 
   return (
     <Panel className="flex h-full min-h-0 flex-1 flex-col overflow-hidden p-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-3 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-2 sm:px-6">
         <div className="flex min-w-0 items-center gap-2">
-          <Sparkles aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <Sparkles
+            aria-hidden="true"
+            strokeWidth={1.5}
+            className="size-4 shrink-0 text-muted-foreground"
+          />
           <h1 className="truncate text-sm font-medium">{headerTitle}</h1>
         </div>
 
@@ -408,16 +354,18 @@ export function ChatPanel({
             >
               <SelectTrigger
                 aria-label={copy.chat.providerLabel}
-                className="h-8 min-w-[200px] rounded-xl border-0 bg-piece text-xs"
+                className="h-9 min-w-[210px] rounded-xl border-0 bg-piece px-3 text-xs shadow-none"
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {keys.map((item) => (
-                  <SelectItem key={item.id} value={item.provider}>
-                    {`${copy.providers[item.provider]} · ${item.defaultModelName}`}
-                  </SelectItem>
-                ))}
+                <SelectGroup>
+                  {keys.map((item) => (
+                    <SelectItem key={item.id} value={item.provider}>
+                      {`${copy.providers[item.provider]} · ${item.defaultModelName}`}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
           </div>
@@ -425,7 +373,7 @@ export function ChatPanel({
       </div>
 
       {!gatewayReady || keys.length === 0 ? (
-        <div className="flex flex-col gap-2.5 border-b border-border/60 px-4 py-3 sm:px-6">
+        <div className="flex flex-col gap-2.5 px-5 py-2 sm:px-6">
           {!gatewayReady ? (
             <StatusNotice
               tone="error"
@@ -449,7 +397,7 @@ export function ChatPanel({
               <div>
                 <Button asChild size="sm">
                   <Link href={AGENT_SETTINGS_PATH}>
-                    <KeyRound aria-hidden="true" className="size-3.5" />
+                    <KeyRound aria-hidden="true" strokeWidth={1.5} className="size-3.5" />
                     {copy.workspace.noKeysAction}
                   </Link>
                 </Button>
@@ -465,6 +413,7 @@ export function ChatPanel({
         streamingAssistant={streamingAssistant}
         isLoadingConversation={isLoadingConversation}
         scrollContainerRef={scrollContainerRef}
+        onSuggestionSelect={canCompose ? (suggestion) => setDraft(suggestion) : undefined}
       >
         {sensitiveOutputs.length > 0 || visiblePendingActions.length > 0 ? (
           <>
@@ -485,7 +434,7 @@ export function ChatPanel({
         ) : null}
       </ChatMessageList>
 
-      <div className="border-t border-border/60 px-4 py-3 sm:px-6">
+      <div className="px-5 pt-2 pb-4 sm:px-6">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-2.5">
           {visibleError ? <StatusNotice tone="error" title={visibleError} /> : null}
           {voice.error ? (
@@ -494,7 +443,7 @@ export function ChatPanel({
           {voice.isListening ? (
             <div
               aria-live="polite"
-              className="flex items-center gap-2 rounded-xl bg-piece px-3 py-1.5 text-xs text-muted-foreground"
+              className="flex items-center gap-2 rounded-xl bg-piece px-3 py-2 text-xs text-muted-foreground"
             >
               <span
                 aria-hidden="true"
@@ -509,7 +458,7 @@ export function ChatPanel({
 
           <form
             onSubmit={handleSubmit}
-            className="flex items-end gap-2 rounded-[16px] bg-piece p-2.5"
+            className="flex items-end gap-2 rounded-[18px] bg-piece p-2.5"
           >
             <Textarea
               aria-label={copy.chat.inputLabel}
@@ -530,12 +479,12 @@ export function ChatPanel({
             />
             {isStreaming ? (
               <Button type="button" variant="destructive" size="sm" onClick={handleStop}>
-                <Square aria-hidden="true" className="size-3.5" />
+                <Square aria-hidden="true" strokeWidth={1.5} className="size-3.5" />
                 {copy.chat.stopButton}
               </Button>
             ) : (
               <Button type="submit" size="sm" disabled={!canCompose || draft.trim().length === 0}>
-                <ArrowUp aria-hidden="true" className="size-3.5" />
+                <ArrowUp aria-hidden="true" strokeWidth={1.5} className="size-3.5" />
                 {copy.chat.sendButton}
               </Button>
             )}

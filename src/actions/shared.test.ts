@@ -92,7 +92,10 @@ describe('actions/shared', () => {
 
   it('validates action inputs and rejects extra fields', () => {
     expect(
-      testProviderKeyInputSchema.safeParse({ provider: 'openai', apiKey: 'sk-test-1234' }).success,
+      testProviderKeyInputSchema.safeParse({
+        provider: 'openai',
+        apiKey: 'sk-test-1234',
+      }).success,
     ).toBe(true);
     expect(
       testProviderKeyInputSchema.safeParse({
@@ -103,7 +106,10 @@ describe('actions/shared', () => {
     ).toBe(false);
 
     expect(
-      saveProviderKeyInputSchema.safeParse({ trialId: ' trial-1 ', modelId: ' gpt-4.1 ' }),
+      saveProviderKeyInputSchema.safeParse({
+        trialId: ' trial-1 ',
+        modelId: ' gpt-4.1 ',
+      }),
     ).toEqual({
       success: true,
       data: { trialId: 'trial-1', modelId: 'gpt-4.1' },

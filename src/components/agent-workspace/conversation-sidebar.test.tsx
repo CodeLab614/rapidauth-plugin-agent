@@ -13,7 +13,9 @@ const mocks = vi.hoisted(() => ({
   setDashboardViewAction: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: mocks.refresh }),
+}));
 vi.mock('@/components/dashboard/confirm-dialog', () => ({
   ConfirmDialog: (props: ComponentProps<typeof ConfirmDialog>) => {
     mocks.captureDialog(props);
@@ -66,7 +68,6 @@ describe('ConversationSidebar', () => {
       expect(html).toContain(workspace.conversationsHeading);
       expect(html).toContain(workspace.emptyConversations);
       expect(html).toContain(workspace.providerKeys);
-      expect(html).toContain(workspace.backToDashboard);
       expect(html).toContain('/dashboard/extensions/agent');
       expect(mocks.captureDialog).toHaveBeenCalledWith(
         expect.objectContaining({

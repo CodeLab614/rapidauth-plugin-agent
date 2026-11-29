@@ -106,8 +106,16 @@ describe('extractTranscriptSegments', () => {
       resultIndex: 1,
       results: {
         length: 5,
-        0: { isFinal: true, length: 1, 0: { transcript: 'ignored earlier segment' } },
-        1: { isFinal: true, length: 1, 0: { transcript: '  Show active users  ' } },
+        0: {
+          isFinal: true,
+          length: 1,
+          0: { transcript: 'ignored earlier segment' },
+        },
+        1: {
+          isFinal: true,
+          length: 1,
+          0: { transcript: '  Show active users  ' },
+        },
         2: { isFinal: true, length: 1, 0: { transcript: 'from today' } },
         3: { isFinal: false, length: 1, 0: { transcript: '  please ' } },
         4: { isFinal: false, length: 1, 0: { transcript: '   ' } },

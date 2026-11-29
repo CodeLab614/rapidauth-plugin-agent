@@ -55,13 +55,25 @@ describe('gateway/contract', () => {
     }
 
     expect(
-      gatewayErrorSchema.safeParse({ ok: true, code: 'INVALID_KEY', message: 'nope' }).success,
+      gatewayErrorSchema.safeParse({
+        ok: true,
+        code: 'INVALID_KEY',
+        message: 'nope',
+      }).success,
     ).toBe(false);
     expect(
-      gatewayErrorSchema.safeParse({ ok: false, code: 'UNKNOWN', message: 'nope' }).success,
+      gatewayErrorSchema.safeParse({
+        ok: false,
+        code: 'UNKNOWN',
+        message: 'nope',
+      }).success,
     ).toBe(false);
     expect(
-      gatewayErrorSchema.safeParse({ ok: false, code: 'INVALID_KEY', message: '' }).success,
+      gatewayErrorSchema.safeParse({
+        ok: false,
+        code: 'INVALID_KEY',
+        message: '',
+      }).success,
     ).toBe(false);
   });
 
@@ -111,7 +123,10 @@ describe('gateway/contract', () => {
   });
 
   it('validates provider models and POST /v1/keys/test success responses', () => {
-    const model = { id: 'claude-3-7-sonnet-20250219', name: 'Claude 3.7 Sonnet' };
+    const model = {
+      id: 'claude-3-7-sonnet-20250219',
+      name: 'Claude 3.7 Sonnet',
+    };
     expect(providerModelSchema.parse(model)).toEqual(model);
     expect(providerModelSchema.safeParse({ id: '', name: 'Test' }).success).toBe(false);
     expect(providerModelSchema.safeParse({ id: 'gpt-4o', name: '' }).success).toBe(false);

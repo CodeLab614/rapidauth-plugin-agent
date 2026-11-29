@@ -43,6 +43,8 @@
     "apiKeyLabel": "Clave de API",
     "apiKeyPlaceholder": "Pega la clave de API de tu proveedor",
     "apiKeyHint": "Se cifra en el servidor antes de verificarse. La clave nunca vuelve a mostrarse.",
+    "showKey": "Mostrar clave de API",
+    "hideKey": "Ocultar clave de API",
     "testButton": "Probar conexión",
     "testingButton": "Probando conexión…",
     "verifiedTitle": "Clave verificada",
@@ -79,17 +81,29 @@
   "viewToggle": {
     "title": "Vista del panel",
     "description": "Elige si quieres abrir el panel clásico o el espacio de trabajo del Agente de IA de forma predeterminada.",
+    "ariaLabel": "Vista del panel",
+    "classicOption": "Clásico",
+    "agentOption": "Agente de IA",
     "activeDashboard": "Panel clásico activo",
     "activeAgent": "Vista de Agente de IA activa",
     "switchToAgent": "Cambiar a vista de Agente de IA",
     "switchToDashboard": "Cambiar al panel clásico",
-    "switching": "Cambiando vista…"
+    "switching": "Cambiando vista…",
+    "requiresProviderTitle": "Conecta un proveedor primero",
+    "requiresProviderDescription": "Agrega al menos una clave de proveedor de IA abajo antes de activar la vista del Agente de IA."
   },
   "workspace": {
     "title": "Agente de IA",
     "newChat": "Nuevo chat",
     "backToDashboard": "Volver al panel",
     "providerKeys": "Claves de proveedor",
+    "profile": "Perfil",
+    "logOut": "Cerrar sesión",
+    "accountMenu": "Menú de cuenta",
+    "themeLabel": "Tema",
+    "themeLight": "Claro",
+    "themeDark": "Oscuro",
+    "themeSystem": "Sistema",
     "conversationsHeading": "Conversaciones",
     "emptyConversations": "Aún no hay conversaciones. Inicia un nuevo chat para ver tu historial aquí.",
     "openMenu": "Abrir menú de conversaciones",
@@ -112,7 +126,12 @@
   },
   "chat": {
     "emptyTitle": "Pregunta lo que necesites sobre tu espacio de trabajo",
-    "emptyDescription": "Inicia una conversación abajo. El asistente puede ejecutar consultas de solo lectura permitidas para tu cuenta.",
+    "emptyDescription": "Inicia una conversación abajo. El asistente puede ejecutar consultas y acciones guiadas permitidas para tu cuenta.",
+    "suggestions": {
+      "users": "Lista los últimos usuarios",
+      "activity": "Muestra la actividad reciente",
+      "sessions": "Resume mis sesiones activas"
+    },
     "inputLabel": "Mensaje",
     "inputPlaceholder": "Escribe un mensaje… (Enter para enviar, Shift+Enter para nueva línea)",
     "sendButton": "Enviar",
@@ -173,6 +192,7 @@
     "pendingActionExpired": "Esta solicitud de confirmación expiró o ya fue resuelta.",
     "actionForbidden": "Ya no tienes permiso para ejecutar esta acción.",
     "actionFailed": "No se pudo completar la acción. Revisa los detalles e inténtalo de nuevo.",
+    "providerRequired": "Conecta al menos una clave de proveedor de IA antes de cambiar a la vista del Agente de IA.",
     "unexpected": "Ocurrió un problema al procesar tu solicitud. Inténtalo de nuevo."
   },
   "success": {

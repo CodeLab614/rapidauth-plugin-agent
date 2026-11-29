@@ -382,6 +382,16 @@ export async function deleteProviderKeyAction(
       return actionFailure(messages.errors.notFound);
     }
 
+    const remainingKeys = await prisma.agentProviderKey.count({
+      where: { userId: authCheck.userId },
+    });
+    if (remainingKeys === 0) {
+      await prisma.user.update({
+        where: { id: authCheck.userId },
+        data: { dashboardView: 'dashboard' },
+      });
+    }
+
     return actionSuccess(messages.success.keyDeleted, {
       provider: parsed.data.provider,
     });

@@ -123,7 +123,10 @@ describe('chat/action-tools', () => {
 
   describe('getAgentToolCatalog', () => {
     it('includes both read and write actions while excluding descriptors with sensitive inputs', () => {
-      const readDescriptor = createDescriptor({ name: 'users.list', effect: 'read' });
+      const readDescriptor = createDescriptor({
+        name: 'users.list',
+        effect: 'read',
+      });
       const writeDescriptor = createDescriptor({
         name: 'users.add',
         effect: 'write',
@@ -244,7 +247,10 @@ describe('chat/action-tools', () => {
         effect: 'write',
         confirmation: false,
         confirmWhen: (values) => (values as { role?: string }).role === 'admin',
-        schema: z.object({ email: z.string().email(), role: z.enum(['user', 'admin']) }),
+        schema: z.object({
+          email: z.string().email(),
+          role: z.enum(['user', 'admin']),
+        }),
         run: runConditional,
       });
       const scalarSchemaDescriptor = createDescriptor({
@@ -313,7 +319,10 @@ describe('chat/action-tools', () => {
         effect: 'write',
         confirmation: false,
         confirmWhen: (values) => (values as { role?: string }).role === 'admin',
-        schema: z.object({ email: z.string().email(), role: z.enum(['user', 'admin']) }),
+        schema: z.object({
+          email: z.string().email(),
+          role: z.enum(['user', 'admin']),
+        }),
         sensitive: { input: [], output: ['tempPassword'] },
         run,
       });
@@ -335,7 +344,10 @@ describe('chat/action-tools', () => {
         input: { email: 'member@example.com', role: 'user' },
       });
 
-      expect(run).toHaveBeenCalledWith({ email: 'member@example.com', role: 'user' });
+      expect(run).toHaveBeenCalledWith({
+        email: 'member@example.com',
+        role: 'user',
+      });
       expect(executed).toEqual({
         kind: 'executed',
         ok: true,

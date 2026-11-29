@@ -104,7 +104,9 @@ describe('readAgentWorkspaceState', () => {
     });
     mocks.findManyConversations.mockResolvedValue([]);
 
-    const options = { env: { AGENT_GATEWAY_URL: 'https://gateway.example.com' } };
+    const options = {
+      env: { AGENT_GATEWAY_URL: 'https://gateway.example.com' },
+    };
     const result = await readAgentWorkspaceState('user-2', options);
 
     expect(result).toEqual({

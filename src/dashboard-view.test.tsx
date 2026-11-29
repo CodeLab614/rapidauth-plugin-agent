@@ -7,6 +7,7 @@ import agentDashboardView from './dashboard-view';
 
 const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
+  countProviderKeys: vi.fn(),
   getSession: vi.fn(),
   readAgentWorkspaceState: vi.fn(),
   captureShell: vi.fn<(props: ComponentProps<typeof AgentWorkspaceShell>) => void>(),
@@ -16,6 +17,9 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     user: {
       findUnique: mocks.findUnique,
+    },
+    agentProviderKey: {
+      count: mocks.countProviderKeys,
     },
   },
 }));
@@ -56,22 +60,31 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-it('returns true when the user dashboardView preference is agent', async () => {
+it('returns true when the user dashboardView preference is agent and at least one provider key exists', async () => {
   mocks.findUnique.mockResolvedValue({ dashboardView: 'agent' });
+  mocks.countProviderKeys.mockResolvedValue(1);
 
   await expect(agentDashboardView.isActive({ id: 'user-1' })).resolves.toBe(true);
   expect(mocks.findUnique).toHaveBeenCalledWith({
     where: { id: 'user-1' },
     select: { dashboardView: true },
   });
+  expect(mocks.countProviderKeys).toHaveBeenCalledWith({
+    where: { userId: 'user-1' },
+  });
 });
 
-it('returns false when dashboardView is dashboard or the user row is missing', async () => {
+it('returns false when dashboardView is dashboard, the user row is missing, or no provider keys exist', async () => {
   mocks.findUnique.mockResolvedValueOnce({ dashboardView: 'dashboard' });
+  mocks.countProviderKeys.mockResolvedValueOnce(1);
   mocks.findUnique.mockResolvedValueOnce(null);
+  mocks.countProviderKeys.mockResolvedValueOnce(1);
+  mocks.findUnique.mockResolvedValueOnce({ dashboardView: 'agent' });
+  mocks.countProviderKeys.mockResolvedValueOnce(0);
 
   await expect(agentDashboardView.isActive({ id: 'user-1' })).resolves.toBe(false);
   await expect(agentDashboardView.isActive({ id: 'user-2' })).resolves.toBe(false);
+  await expect(agentDashboardView.isActive({ id: 'user-3' })).resolves.toBe(false);
 });
 
 it('loads workspace state for the signed-in user and resolves supported locales', async () => {

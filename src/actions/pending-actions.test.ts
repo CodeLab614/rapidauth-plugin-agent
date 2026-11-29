@@ -21,12 +21,16 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/auth', () => ({ getSession: mocks.getSession }));
-vi.mock('@/lib/action-catalog/get-action-catalog', () => ({ getActionCatalog: vi.fn() }));
+vi.mock('@/lib/action-catalog/get-action-catalog', () => ({
+  getActionCatalog: vi.fn(),
+}));
 vi.mock('@/lib/action-catalog/get-session-action-role', () => ({
   getSessionActionRole: mocks.getSessionActionRole,
 }));
 vi.mock('@/lib/i18n/project-locale', () => ({ PROJECT_LOCALE: 'en' }));
-vi.mock('@/lib/i18n/server', () => ({ getRequestLocale: mocks.getRequestLocale }));
+vi.mock('@/lib/i18n/server', () => ({
+  getRequestLocale: mocks.getRequestLocale,
+}));
 vi.mock('@/lib/report-error', () => ({ reportError: mocks.reportError }));
 vi.mock('../chat/action-tools', async (importOriginal) => {
   const actual = await importOriginal<typeof ActionToolsModule>();
@@ -68,7 +72,10 @@ describe('actions/pending-actions', () => {
   it('rejects unauthenticated, inactive, missing role, invalid input, expired, and race-lost requests', async () => {
     mocks.getSession.mockResolvedValueOnce(null);
     expect(
-      await resolvePendingActionAction({ pendingActionId: 'pa-1', decision: 'confirm' }),
+      await resolvePendingActionAction({
+        pendingActionId: 'pa-1',
+        decision: 'confirm',
+      }),
     ).toEqual({
       response: 'error',
       message: agentMessages.en.errors.session,
@@ -77,7 +84,10 @@ describe('actions/pending-actions', () => {
 
     mocks.findUser.mockResolvedValueOnce({ status: 'suspended' });
     expect(
-      await resolvePendingActionAction({ pendingActionId: 'pa-1', decision: 'confirm' }),
+      await resolvePendingActionAction({
+        pendingActionId: 'pa-1',
+        decision: 'confirm',
+      }),
     ).toEqual({
       response: 'error',
       message: agentMessages.en.errors.inactive,
@@ -86,7 +96,10 @@ describe('actions/pending-actions', () => {
 
     mocks.getSessionActionRole.mockResolvedValueOnce(null);
     expect(
-      await resolvePendingActionAction({ pendingActionId: 'pa-1', decision: 'confirm' }),
+      await resolvePendingActionAction({
+        pendingActionId: 'pa-1',
+        decision: 'confirm',
+      }),
     ).toEqual({
       response: 'error',
       message: agentMessages.en.errors.session,
@@ -94,14 +107,20 @@ describe('actions/pending-actions', () => {
     });
 
     expect(
-      await resolvePendingActionAction({ pendingActionId: '  ', decision: 'confirm' }),
+      await resolvePendingActionAction({
+        pendingActionId: '  ',
+        decision: 'confirm',
+      }),
     ).toEqual({
       response: 'error',
       message: agentMessages.en.errors.invalid,
       data: null,
     });
     expect(
-      await resolvePendingActionAction({ pendingActionId: 'pa-1', decision: 'approve' }),
+      await resolvePendingActionAction({
+        pendingActionId: 'pa-1',
+        decision: 'approve',
+      }),
     ).toEqual({
       response: 'error',
       message: agentMessages.en.errors.invalid,
@@ -110,7 +129,10 @@ describe('actions/pending-actions', () => {
 
     mocks.txFindFirstPending.mockResolvedValueOnce(null);
     expect(
-      await resolvePendingActionAction({ pendingActionId: 'pa-expired', decision: 'confirm' }),
+      await resolvePendingActionAction({
+        pendingActionId: 'pa-expired',
+        decision: 'confirm',
+      }),
     ).toEqual({
       response: 'error',
       message: agentMessages.en.errors.pendingActionExpired,
@@ -125,7 +147,10 @@ describe('actions/pending-actions', () => {
     });
     mocks.txUpdateManyPending.mockResolvedValueOnce({ count: 0 });
     expect(
-      await resolvePendingActionAction({ pendingActionId: 'pa-race', decision: 'confirm' }),
+      await resolvePendingActionAction({
+        pendingActionId: 'pa-race',
+        decision: 'confirm',
+      }),
     ).toEqual({
       response: 'error',
       message: agentMessages.en.errors.pendingActionExpired,
@@ -188,7 +213,10 @@ describe('actions/pending-actions', () => {
     });
 
     expect(
-      await resolvePendingActionAction({ pendingActionId: 'pa-forbid', decision: 'confirm' }),
+      await resolvePendingActionAction({
+        pendingActionId: 'pa-forbid',
+        decision: 'confirm',
+      }),
     ).toEqual({
       response: 'error',
       message: agentMessages.en.errors.actionForbidden,
@@ -209,13 +237,19 @@ describe('actions/pending-actions', () => {
       sensitive: { input: [], output: [] },
       run: vi.fn(),
     };
-    mocks.txFindFirstPending.mockResolvedValueOnce({ ...pendingRow, inputJson: '{broken-json' });
+    mocks.txFindFirstPending.mockResolvedValueOnce({
+      ...pendingRow,
+      inputJson: '{broken-json',
+    });
     mocks.getAgentToolCatalog.mockReturnValueOnce({
       definitions: [],
       byName: new Map([['users.delete', descriptor]]),
     });
     expect(
-      await resolvePendingActionAction({ pendingActionId: 'pa-forbid', decision: 'confirm' }),
+      await resolvePendingActionAction({
+        pendingActionId: 'pa-forbid',
+        decision: 'confirm',
+      }),
     ).toEqual({
       response: 'error',
       message: agentMessages.en.errors.actionForbidden,
@@ -231,7 +265,10 @@ describe('actions/pending-actions', () => {
       byName: new Map([['users.delete', descriptor]]),
     });
     expect(
-      await resolvePendingActionAction({ pendingActionId: 'pa-forbid', decision: 'confirm' }),
+      await resolvePendingActionAction({
+        pendingActionId: 'pa-forbid',
+        decision: 'confirm',
+      }),
     ).toEqual({
       response: 'error',
       message: agentMessages.en.errors.actionForbidden,
@@ -316,7 +353,10 @@ describe('actions/pending-actions', () => {
       byName: new Map([['users.update', makeDescriptor(async () => 'ok')]]),
     });
     expect(
-      await resolvePendingActionAction({ pendingActionId: 'pa-run', decision: 'confirm' }),
+      await resolvePendingActionAction({
+        pendingActionId: 'pa-run',
+        decision: 'confirm',
+      }),
     ).toEqual({
       response: 'success',
       message: agentMessages.en.success.actionConfirmed,
@@ -340,7 +380,10 @@ describe('actions/pending-actions', () => {
       ]),
     });
     expect(
-      await resolvePendingActionAction({ pendingActionId: 'pa-run', decision: 'confirm' }),
+      await resolvePendingActionAction({
+        pendingActionId: 'pa-run',
+        decision: 'confirm',
+      }),
     ).toEqual({
       response: 'error',
       message: agentMessages.en.errors.actionFailed,
@@ -352,7 +395,10 @@ describe('actions/pending-actions', () => {
       byName: new Map([['users.update', makeDescriptor(async () => ({ success: false }))]]),
     });
     expect(
-      await resolvePendingActionAction({ pendingActionId: 'pa-run', decision: 'confirm' }),
+      await resolvePendingActionAction({
+        pendingActionId: 'pa-run',
+        decision: 'confirm',
+      }),
     ).toEqual({
       response: 'error',
       message: agentMessages.en.errors.actionFailed,
@@ -364,7 +410,10 @@ describe('actions/pending-actions', () => {
       byName: new Map([['users.update', makeDescriptor(async () => ({ response: 'error' }))]]),
     });
     expect(
-      await resolvePendingActionAction({ pendingActionId: 'pa-run', decision: 'confirm' }),
+      await resolvePendingActionAction({
+        pendingActionId: 'pa-run',
+        decision: 'confirm',
+      }),
     ).toEqual({
       response: 'error',
       message: agentMessages.en.errors.actionFailed,
@@ -373,7 +422,10 @@ describe('actions/pending-actions', () => {
 
     mocks.transaction.mockRejectedValueOnce(new Error('tx down'));
     expect(
-      await resolvePendingActionAction({ pendingActionId: 'pa-run', decision: 'confirm' }),
+      await resolvePendingActionAction({
+        pendingActionId: 'pa-run',
+        decision: 'confirm',
+      }),
     ).toEqual({
       response: 'error',
       message: agentMessages.en.errors.unexpected,

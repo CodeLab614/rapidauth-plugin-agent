@@ -17,7 +17,9 @@ const mocks = vi.hoisted(() => ({
   readGatewayConfig: vi.fn(),
   testEncryptedKeyWithGateway: vi.fn(),
   findUser: vi.fn(),
+  updateUser: vi.fn(),
   findUniqueKey: vi.fn(),
+  countKeys: vi.fn(),
   updateManyKeys: vi.fn(),
   deleteManyKeys: vi.fn(),
   deleteManyTrials: vi.fn(),
@@ -30,17 +32,22 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth', () => ({ getSession: mocks.getSession }));
 vi.mock('@/lib/i18n/project-locale', () => ({ PROJECT_LOCALE: 'en' }));
-vi.mock('@/lib/i18n/server', () => ({ getRequestLocale: mocks.getRequestLocale }));
+vi.mock('@/lib/i18n/server', () => ({
+  getRequestLocale: mocks.getRequestLocale,
+}));
 vi.mock('@/lib/report-error', () => ({ reportError: mocks.reportError }));
-vi.mock('../gateway/config', () => ({ readGatewayConfig: mocks.readGatewayConfig }));
+vi.mock('../gateway/config', () => ({
+  readGatewayConfig: mocks.readGatewayConfig,
+}));
 vi.mock('../gateway/client', () => ({
   testEncryptedKeyWithGateway: mocks.testEncryptedKeyWithGateway,
 }));
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    user: { findUnique: mocks.findUser },
+    user: { findUnique: mocks.findUser, update: mocks.updateUser },
     agentProviderKey: {
       findUnique: mocks.findUniqueKey,
+      count: mocks.countKeys,
       updateMany: mocks.updateManyKeys,
       deleteMany: mocks.deleteManyKeys,
     },
@@ -75,7 +82,11 @@ const sampleModels = [
   { id: 'claude-haiku-4-5', name: 'Claude Haiku 4.5' },
 ];
 
-const errorResult = (message: string) => ({ response: 'error', message, data: null });
+const errorResult = (message: string) => ({
+  response: 'error',
+  message,
+  data: null,
+});
 
 describe('actions/provider-keys', () => {
   beforeEach(() => {
@@ -107,7 +118,10 @@ describe('actions/provider-keys', () => {
   describe('testProviderKeyAction', () => {
     it('encrypts, verifies with gateway, cleans expired trials, and stores a trial without returning secrets', async () => {
       const expiresAt = new Date('2026-11-29T05:30:00.000Z');
-      mocks.testEncryptedKeyWithGateway.mockResolvedValue({ ok: true, models: sampleModels });
+      mocks.testEncryptedKeyWithGateway.mockResolvedValue({
+        ok: true,
+        models: sampleModels,
+      });
       mocks.deleteManyTrials.mockResolvedValue({ count: 1 });
       mocks.createTrial.mockResolvedValue({ id: 'trial-1', expiresAt });
 
@@ -173,12 +187,18 @@ describe('actions/provider-keys', () => {
         errorResult(errors.gatewayNotConfigured),
       );
 
-      mocks.testEncryptedKeyWithGateway.mockResolvedValueOnce({ ok: false, code: 'INVALID_KEY' });
+      mocks.testEncryptedKeyWithGateway.mockResolvedValueOnce({
+        ok: false,
+        code: 'INVALID_KEY',
+      });
       await expect(testProviderKeyAction(validInput)).resolves.toEqual(
         errorResult(errors.invalidKey),
       );
 
-      mocks.testEncryptedKeyWithGateway.mockResolvedValueOnce({ ok: true, models: [] });
+      mocks.testEncryptedKeyWithGateway.mockResolvedValueOnce({
+        ok: true,
+        models: [],
+      });
       await expect(testProviderKeyAction(validInput)).resolves.toEqual(
         errorResult(errors.noModels),
       );
@@ -188,7 +208,9 @@ describe('actions/provider-keys', () => {
       await expect(testProviderKeyAction(validInput)).resolves.toEqual(
         errorResult(errors.unexpected),
       );
-      expect(mocks.reportError).toHaveBeenCalledWith(dbError, { area: 'agent.keys.test' });
+      expect(mocks.reportError).toHaveBeenCalledWith(dbError, {
+        area: 'agent.keys.test',
+      });
     });
   });
 
@@ -241,7 +263,9 @@ describe('actions/provider-keys', () => {
       });
       expect(mocks.txUpsertKey).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { userId_provider: { userId: 'user-1', provider: 'anthropic' } },
+          where: {
+            userId_provider: { userId: 'user-1', provider: 'anthropic' },
+          },
         }),
       );
     });
@@ -263,7 +287,10 @@ describe('actions/provider-keys', () => {
         errorResult(errors.trialExpired),
       );
 
-      mocks.txFindFirstTrial.mockResolvedValueOnce({ ...validTrial, modelsJson: '{bad json' });
+      mocks.txFindFirstTrial.mockResolvedValueOnce({
+        ...validTrial,
+        modelsJson: '{bad json',
+      });
       await expect(saveProviderKeyAction({ trialId: 't1', modelId: 'm1' })).resolves.toEqual(
         errorResult(errors.trialExpired),
       );
@@ -276,7 +303,10 @@ describe('actions/provider-keys', () => {
         errorResult(errors.trialExpired),
       );
 
-      mocks.txFindFirstTrial.mockResolvedValueOnce({ ...validTrial, provider: 'unknown' });
+      mocks.txFindFirstTrial.mockResolvedValueOnce({
+        ...validTrial,
+        provider: 'unknown',
+      });
       await expect(
         saveProviderKeyAction({ trialId: 't1', modelId: 'claude-sonnet-4-5' }),
       ).resolves.toEqual(errorResult(errors.trialExpired));
@@ -289,26 +319,41 @@ describe('actions/provider-keys', () => {
       mocks.txFindFirstTrial.mockResolvedValueOnce(validTrial);
       mocks.txUpdateManyTrials.mockResolvedValueOnce({ count: 0 });
       await expect(
-        saveProviderKeyAction({ trialId: 'trial-1', modelId: 'claude-sonnet-4-5' }),
+        saveProviderKeyAction({
+          trialId: 'trial-1',
+          modelId: 'claude-sonnet-4-5',
+        }),
       ).resolves.toEqual(errorResult(errors.trialExpired));
       expect(mocks.txUpsertKey).not.toHaveBeenCalled();
 
       const txError = new Error('tx failure');
       mocks.transaction.mockRejectedValueOnce(txError);
       await expect(
-        saveProviderKeyAction({ trialId: 'trial-1', modelId: 'claude-sonnet-4-5' }),
+        saveProviderKeyAction({
+          trialId: 'trial-1',
+          modelId: 'claude-sonnet-4-5',
+        }),
       ).resolves.toEqual(errorResult(errors.unexpected));
-      expect(mocks.reportError).toHaveBeenCalledWith(txError, { area: 'agent.keys.save' });
+      expect(mocks.reportError).toHaveBeenCalledWith(txError, {
+        area: 'agent.keys.save',
+      });
     });
   });
 
   describe('listSavedProviderModelsAction', () => {
     it('loads models for a saved provider key server-side without returning ciphertext', async () => {
       mocks.getRequestLocale.mockResolvedValue('es');
-      mocks.findUniqueKey.mockResolvedValue({ encryptedKey: 'stored-ciphertext' });
-      mocks.testEncryptedKeyWithGateway.mockResolvedValue({ ok: true, models: sampleModels });
+      mocks.findUniqueKey.mockResolvedValue({
+        encryptedKey: 'stored-ciphertext',
+      });
+      mocks.testEncryptedKeyWithGateway.mockResolvedValue({
+        ok: true,
+        models: sampleModels,
+      });
 
-      const result = await listSavedProviderModelsAction({ provider: 'anthropic' });
+      const result = await listSavedProviderModelsAction({
+        provider: 'anthropic',
+      });
 
       expect(result).toEqual({
         response: 'success',
@@ -358,7 +403,10 @@ describe('actions/provider-keys', () => {
       );
 
       mocks.findUniqueKey.mockResolvedValueOnce({ encryptedKey: 'stored' });
-      mocks.testEncryptedKeyWithGateway.mockResolvedValueOnce({ ok: true, models: [] });
+      mocks.testEncryptedKeyWithGateway.mockResolvedValueOnce({
+        ok: true,
+        models: [],
+      });
       await expect(listSavedProviderModelsAction({ provider: 'openai' })).resolves.toEqual(
         errorResult(errors.noModels),
       );
@@ -400,7 +448,11 @@ describe('actions/provider-keys', () => {
       );
 
       await expect(
-        updateProviderModelAction({ provider: 'google', modelId: '', modelName: 'M' }),
+        updateProviderModelAction({
+          provider: 'google',
+          modelId: '',
+          modelName: 'M',
+        }),
       ).resolves.toEqual(errorResult(errors.invalid));
 
       mocks.updateManyKeys.mockResolvedValueOnce({ count: 0 });
@@ -424,6 +476,11 @@ describe('actions/provider-keys', () => {
       const { errors } = agentMessages.en;
 
       mocks.deleteManyKeys.mockResolvedValueOnce({ count: 1 });
+      mocks.countKeys.mockResolvedValueOnce(0);
+      mocks.updateUser.mockResolvedValueOnce({
+        id: 'user-1',
+        dashboardView: 'dashboard',
+      });
       await expect(deleteProviderKeyAction({ provider: 'openrouter' })).resolves.toEqual({
         response: 'success',
         message: agentMessages.en.success.keyDeleted,
@@ -432,6 +489,20 @@ describe('actions/provider-keys', () => {
       expect(mocks.deleteManyKeys).toHaveBeenCalledWith({
         where: { userId: 'user-1', provider: 'openrouter' },
       });
+      expect(mocks.updateUser).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { dashboardView: 'dashboard' },
+      });
+
+      mocks.updateUser.mockClear();
+      mocks.deleteManyKeys.mockResolvedValueOnce({ count: 1 });
+      mocks.countKeys.mockResolvedValueOnce(1);
+      await expect(deleteProviderKeyAction({ provider: 'anthropic' })).resolves.toEqual({
+        response: 'success',
+        message: agentMessages.en.success.keyDeleted,
+        data: { provider: 'anthropic' },
+      });
+      expect(mocks.updateUser).not.toHaveBeenCalled();
 
       mocks.getSession.mockResolvedValueOnce(null);
       await expect(deleteProviderKeyAction({ provider: 'openrouter' })).resolves.toEqual(
@@ -452,7 +523,9 @@ describe('actions/provider-keys', () => {
       await expect(deleteProviderKeyAction({ provider: 'openrouter' })).resolves.toEqual(
         errorResult(errors.unexpected),
       );
-      expect(mocks.reportError).toHaveBeenCalledWith(dbError, { area: 'agent.keys.delete' });
+      expect(mocks.reportError).toHaveBeenCalledWith(dbError, {
+        area: 'agent.keys.delete',
+      });
     });
   });
 });

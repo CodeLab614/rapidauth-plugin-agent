@@ -1,9 +1,11 @@
 import { redirect } from 'next/navigation';
 import {
   PageHeader,
+  PageHeaderActions,
   PageHeaderDescription,
   PageHeaderTitle,
 } from '@/components/dashboard/page-header';
+import { StatusBadge } from '@/components/status-badge';
 import { getSession } from '@/lib/auth';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { prisma } from '@/lib/prisma';
@@ -13,8 +15,8 @@ import { readAgentKeysPageState } from './keys/read-provider-keys';
 import { agentMessages } from './messages';
 
 /**
- * Renders the AI Agent dashboard page with gateway status, dashboard view toggle,
- * and provider key management for the authenticated user.
+ * Renders the AI Agent dashboard page with gateway status in the header,
+ * dashboard view switcher, and provider key management for the signed-in user.
  */
 export default async function AgentPage() {
   const session = await getSession();
@@ -31,14 +33,24 @@ export default async function AgentPage() {
     }),
   ]);
   const dashboardView: DashboardViewMode =
-    userRow?.dashboardView === 'agent' ? 'agent' : 'dashboard';
-  const { page } = agentMessages[locale];
+    userRow?.dashboardView === 'agent' && state.keys.length > 0 ? 'agent' : 'dashboard';
+  const copy = agentMessages[locale];
+  const gatewayReady = state.gatewayStatus === 'ready';
+  const gatewayStatusLabel =
+    gatewayReady && state.gatewayVersion
+      ? `${copy.gateway.ready.title} · ${copy.gateway.version.replace('{version}', state.gatewayVersion)}`
+      : copy.gateway.ready.title;
 
   return (
     <>
       <PageHeader>
-        <PageHeaderTitle>{page.title}</PageHeaderTitle>
-        <PageHeaderDescription>{page.description}</PageHeaderDescription>
+        <PageHeaderTitle>{copy.page.title}</PageHeaderTitle>
+        <PageHeaderDescription>{copy.page.description}</PageHeaderDescription>
+        {gatewayReady ? (
+          <PageHeaderActions>
+            <StatusBadge tone="success" variant="dot" label={gatewayStatusLabel} />
+          </PageHeaderActions>
+        ) : null}
       </PageHeader>
       <AgentKeysContent locale={locale} initialState={state} dashboardView={dashboardView} />
     </>

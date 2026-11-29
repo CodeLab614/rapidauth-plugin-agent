@@ -21,13 +21,21 @@ const FALLBACK_WORKSPACE_STATE: AgentWorkspaceState = {
   conversations: [],
 };
 
-/** Tells whether the signed-in user selected the agent dashboard view. */
+/**
+ * Tells whether the signed-in user selected the agent dashboard view and has at
+ * least one connected provider key ready to use.
+ */
 async function isActive(user: { id: string }): Promise<boolean> {
-  const row = await prisma.user.findUnique({
-    where: { id: user.id },
-    select: { dashboardView: true },
-  });
-  return row?.dashboardView === AGENT_DASHBOARD_VIEW;
+  const [row, providerCount] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: { dashboardView: true },
+    }),
+    prisma.agentProviderKey.count({
+      where: { userId: user.id },
+    }),
+  ]);
+  return row?.dashboardView === AGENT_DASHBOARD_VIEW && providerCount > 0;
 }
 
 /**

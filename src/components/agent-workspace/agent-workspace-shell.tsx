@@ -4,9 +4,18 @@ import type * as React from 'react';
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { KeyRound, LayoutDashboard, Loader2, Menu, Sparkles } from 'lucide-react';
+import { LayoutDashboard, Loader2, LogOut, PanelLeft, Sparkles, User } from 'lucide-react';
 import { toast } from 'sonner';
+import { signOut } from '@/actions/auth';
+import { LanguageSelector } from '@/components/i18n';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Sheet,
   SheetContent,
@@ -27,8 +36,8 @@ import { ConversationSidebar } from './conversation-sidebar';
 // Dashboard root path where the AI Agent chat panel replaces the classic home overview.
 const DASHBOARD_ROOT_PATH = '/dashboard';
 
-// Route where users manage AI provider keys and dashboard view preferences.
-const AGENT_SETTINGS_PATH = '/dashboard/extensions/agent';
+// Route to the user's profile page inside the dashboard.
+const PROFILE_PATH = '/dashboard/profile';
 
 // Props accepted by the alternative AI Agent dashboard shell.
 export interface AgentWorkspaceShellProps {
@@ -49,9 +58,23 @@ function upsertConversation(
 }
 
 /**
- * Alternative dashboard shell that provides a conversational AI Agent workspace
- * on `/dashboard` while keeping every other dashboard route and the return path
- * to the classic dashboard always accessible.
+ * Computes two-character uppercase initials from a user's display name.
+ */
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return 'U';
+  }
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
+}
+
+/**
+ * Alternative dashboard shell that matches RapidAuth's frame, 268 px sidebar,
+ * transparent top header, language selector, and account menu while hosting the
+ * conversational AI Agent workspace on `/dashboard`.
  */
 export function AgentWorkspaceShell({
   user,
@@ -77,6 +100,7 @@ export function AgentWorkspaceShell({
 
   const activeConversation = conversations.find((item) => item.id === activeConversationId) ?? null;
   const isChatRoute = pathname === DASHBOARD_ROOT_PATH;
+  const initials = getInitials(user.name);
 
   const handleNewChat = () => {
     loadRequestIdRef.current += 1;
@@ -179,95 +203,138 @@ export function AgentWorkspaceShell({
     }
   };
 
+  const handleLogout = async () => {
+    await signOut();
+  };
+
   return (
-    <div className="flex h-dvh min-h-0 flex-col gap-3 overflow-hidden bg-frame p-3">
-      <header className="flex shrink-0 items-center justify-between gap-3 rounded-[18px] bg-sidebar px-3 py-2.5 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2">
+    <div className="flex h-dvh min-h-0 overflow-hidden bg-frame p-3 md:gap-3">
+      <aside className="hidden w-[268px] shrink-0 flex-col overflow-hidden rounded-[18px] bg-sidebar p-4 md:flex">
+        <ConversationSidebar
+          locale={locale}
+          conversations={conversations}
+          activeConversationId={activeConversationId}
+          onNewChat={handleNewChat}
+          onSelectConversation={(id) => {
+            void handleSelectConversation(id);
+          }}
+          onConversationDeleted={handleConversationDeleted}
+        />
+      </aside>
+
+      <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+        <SheetContent side="left" className="w-[280px] border-0 bg-sidebar p-4 sm:max-w-xs">
+          <SheetHeader className="sr-only">
+            <SheetTitle>{copy.workspace.menuTitle}</SheetTitle>
+            <SheetDescription>{copy.workspace.menuDescription}</SheetDescription>
+          </SheetHeader>
+          <div className="flex min-h-0 flex-1 flex-col pt-4">
+            <ConversationSidebar
+              locale={locale}
+              conversations={conversations}
+              activeConversationId={activeConversationId}
+              onNewChat={handleNewChat}
+              onSelectConversation={(id) => {
+                void handleSelectConversation(id);
+              }}
+              onConversationDeleted={handleConversationDeleted}
+              onNavigate={() => setMobileMenuOpen(false)}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <main className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="flex h-14 min-w-0 shrink-0 items-center gap-2 px-0 sm:gap-2.5 md:px-2">
           <Button
             type="button"
-            variant="piece"
-            size="icon-sm"
+            variant="ghost"
+            size="icon"
             aria-label={copy.workspace.openMenu}
-            className="md:hidden"
+            className="size-8 text-muted-foreground hover:text-foreground md:hidden"
             onClick={() => setMobileMenuOpen(true)}
           >
-            <Menu aria-hidden="true" className="size-4" />
+            <PanelLeft aria-hidden="true" strokeWidth={1.75} className="size-4" />
           </Button>
+
           <Link
             href={DASHBOARD_ROOT_PATH}
             className="flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1 text-sm font-medium text-foreground transition-colors hover:bg-row-hover"
           >
-            <Sparkles aria-hidden="true" className="size-4 shrink-0" />
+            <Sparkles aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0" />
             <span className="truncate">{copy.workspace.title}</span>
           </Link>
-        </div>
 
-        <div className="flex min-w-0 items-center gap-2">
-          <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-            <Link href={AGENT_SETTINGS_PATH}>
-              <KeyRound aria-hidden="true" className="size-3.5" />
-              {copy.workspace.providerKeys}
-            </Link>
-          </Button>
-          <Button
-            type="button"
-            variant="piece"
-            size="sm"
-            disabled={isSwitchingBack}
-            onClick={handleBackToDashboard}
-          >
-            {isSwitchingBack ? (
-              <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
-            ) : (
-              <LayoutDashboard aria-hidden="true" className="size-3.5" />
-            )}
-            <span>
-              {isSwitchingBack ? copy.viewToggle.switching : copy.workspace.backToDashboard}
-            </span>
-          </Button>
-          <span className="hidden max-w-[160px] truncate pl-1 text-xs text-muted-foreground lg:inline">
-            {user.name}
-          </span>
-        </div>
-      </header>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            <Button
+              type="button"
+              variant="piece"
+              size="sm"
+              disabled={isSwitchingBack}
+              onClick={handleBackToDashboard}
+            >
+              {isSwitchingBack ? (
+                <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+              ) : (
+                <LayoutDashboard aria-hidden="true" strokeWidth={1.5} className="size-3.5" />
+              )}
+              <span>
+                {isSwitchingBack ? copy.viewToggle.switching : copy.workspace.backToDashboard}
+              </span>
+            </Button>
 
-      <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
-        <aside className="hidden w-72 shrink-0 flex-col overflow-hidden rounded-[18px] bg-sidebar p-3 md:flex">
-          <ConversationSidebar
-            locale={locale}
-            conversations={conversations}
-            activeConversationId={activeConversationId}
-            onNewChat={handleNewChat}
-            onSelectConversation={(id) => {
-              void handleSelectConversation(id);
-            }}
-            onConversationDeleted={handleConversationDeleted}
-          />
-        </aside>
+            <LanguageSelector />
 
-        <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-          <SheetContent side="left" className="w-80 bg-sidebar p-3 sm:max-w-xs">
-            <SheetHeader className="sr-only">
-              <SheetTitle>{copy.workspace.menuTitle}</SheetTitle>
-              <SheetDescription>{copy.workspace.menuDescription}</SheetDescription>
-            </SheetHeader>
-            <div className="flex min-h-0 flex-1 flex-col pt-6">
-              <ConversationSidebar
-                locale={locale}
-                conversations={conversations}
-                activeConversationId={activeConversationId}
-                onNewChat={handleNewChat}
-                onSelectConversation={(id) => {
-                  void handleSelectConversation(id);
-                }}
-                onConversationDeleted={handleConversationDeleted}
-                onNavigate={() => setMobileMenuOpen(false)}
-              />
-            </div>
-          </SheetContent>
-        </Sheet>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={copy.workspace.accountMenu}
+                  className="group/avatar-trigger ml-1 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Avatar className="size-9 after:border-0">
+                    {user.avatar ? <AvatarImage src={user.avatar} alt={user.name} /> : null}
+                    <AvatarFallback className="bg-sidebar text-[13px] text-foreground transition-colors group-data-[state=open]/avatar-trigger:bg-flyout">
+                      {initials}
+                    </AvatarFallback>
+                  </Avatar>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                sideOffset={8}
+                className="w-[260px] max-w-[calc(100vw-24px)] rounded-[18px] border-0 bg-flyout p-2 shadow-none ring-0"
+              >
+                <div className="flex min-w-0 flex-col gap-0.5 rounded-xl bg-flyout-accent px-3 py-2.5">
+                  <p className="truncate text-sm font-medium text-foreground">{user.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                </div>
+                <div className="flex flex-col gap-0.5 pt-2">
+                  <DropdownMenuItem
+                    asChild
+                    className="h-9 cursor-pointer gap-2 rounded-[10px] px-3"
+                  >
+                    <Link href={PROFILE_PATH}>
+                      <User aria-hidden="true" strokeWidth={1.5} className="size-4" />
+                      <span>{copy.workspace.profile}</span>
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      void handleLogout();
+                    }}
+                    className="h-9 cursor-pointer gap-2 rounded-[10px] px-3 text-destructive focus:bg-destructive/10 focus:text-destructive data-[highlighted]:bg-destructive/10"
+                  >
+                    <LogOut aria-hidden="true" strokeWidth={1.5} className="size-4" />
+                    <span>{copy.workspace.logOut}</span>
+                  </DropdownMenuItem>
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
 
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="min-h-0 flex-1 overflow-hidden">
           {isChatRoute ? (
             <ChatPanel
               key={switchToken}
@@ -285,12 +352,12 @@ export function AgentWorkspaceShell({
               onMessagesChange={setMessages}
             />
           ) : (
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="h-full min-h-0 overflow-y-auto">
               <div className="flex min-h-full flex-col">{children}</div>
             </div>
           )}
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }

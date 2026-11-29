@@ -31,7 +31,11 @@ describe('ChatMessageList', () => {
             { toolCallId: 't1', toolName: 'get_profile', status: 'running' },
             { toolCallId: 't2', toolName: 'list_users', status: 'done' },
             { toolCallId: 't3', toolName: 'get_logs', status: 'error' },
-            { toolCallId: 't4', toolName: 'delete_user', status: 'pending_confirmation' },
+            {
+              toolCallId: 't4',
+              toolName: 'delete_user',
+              status: 'pending_confirmation',
+            },
           ],
         }}
         isLoadingConversation={false}
@@ -45,7 +49,7 @@ describe('ChatMessageList', () => {
     expect(html).toContain(chat.toolDone.replace('{tool}', 'list_users'));
     expect(html).toContain(chat.toolError.replace('{tool}', 'get_logs'));
     expect(html).toContain(chat.toolPendingConfirmation.replace('{tool}', 'delete_user'));
-    expect(html).toContain('bg-warning/12');
+    expect(html).toContain('bg-data-orange/12');
   });
 
   it('renders streamed partial assistant content when available', () => {

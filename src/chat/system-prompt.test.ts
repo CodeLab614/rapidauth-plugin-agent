@@ -20,7 +20,11 @@ describe('chat/system-prompt', () => {
 
   it('defaults to English for en locale and omits name when blank or missing', () => {
     const withoutName = buildAgentSystemPrompt({ locale: 'en', role: 'user' });
-    const blankName = buildAgentSystemPrompt({ locale: 'en', role: 'user', userName: '   ' });
+    const blankName = buildAgentSystemPrompt({
+      locale: 'en',
+      role: 'user',
+      userName: '   ',
+    });
 
     expect(withoutName).toContain('Current user role: user.');
     expect(withoutName).toContain('defaulting to English');

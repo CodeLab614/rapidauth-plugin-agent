@@ -21,6 +21,10 @@ vi.mock('next/navigation', () => ({
   usePathname: () => mocks.pathname,
   useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
 }));
+vi.mock('@/actions/auth', () => ({ signOut: vi.fn() }));
+vi.mock('@/components/i18n', () => ({
+  LanguageSelector: () => <div data-testid="language-selector" />,
+}));
 vi.mock('../../actions/conversations', () => ({
   getConversationAction: mocks.getConversationAction,
   setDashboardViewAction: mocks.setDashboardViewAction,
@@ -87,10 +91,10 @@ describe('AgentWorkspaceShell', () => {
 
       expect(html).toContain(workspace.title);
       expect(html).toContain(workspace.backToDashboard);
-      expect(html).toContain(workspace.providerKeys);
       expect(html).toContain(workspace.openMenu);
-      expect(html).toContain('Ada Lovelace');
-      expect(html).toContain('/dashboard/extensions/agent');
+      expect(html).toContain(workspace.accountMenu);
+      expect(html).toContain('data-testid="language-selector"');
+      expect(html).toContain('AL');
       expect(html).toContain('data-testid="agent-chat-panel"');
       expect(html).not.toContain('Classic home');
       expect(mocks.captureChat).toHaveBeenCalledWith(

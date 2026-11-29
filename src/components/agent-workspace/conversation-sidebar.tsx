@@ -3,20 +3,25 @@
 import type * as React from 'react';
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { KeyRound, LayoutDashboard, Loader2, MessageSquare, Plus, Trash2 } from 'lucide-react';
+import { KeyRound, MessageSquare, Monitor, Moon, Plus, Sparkles, Sun, Trash2 } from 'lucide-react';
+import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/dashboard/confirm-dialog';
+import { Segmented, SegmentedItem } from '@/components/segmented';
 import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
+import { useMounted } from '@/hooks/use-mounted';
 import type { Locale } from '@/lib/i18n/locale';
 import { cn } from '@/lib/utils';
-import { deleteConversationAction, setDashboardViewAction } from '../../actions/conversations';
+import { deleteConversationAction } from '../../actions/conversations';
 import type { ConversationSummary } from '../../actions/conversations';
 import { agentMessages } from '../../messages';
 
 // Route where users manage AI provider keys and dashboard view settings.
 const AGENT_SETTINGS_PATH = '/dashboard/extensions/agent';
+
+// Supported theme names matching RapidAuth's AppSidebarThemeSelector.
+type ThemeOption = 'light' | 'dark' | 'system';
 
 // Props accepted by the AI Agent workspace conversation sidebar.
 export interface ConversationSidebarProps {
@@ -30,8 +35,19 @@ export interface ConversationSidebarProps {
 }
 
 /**
- * Renders the conversation history list with creation, active selection,
- * confirmed deletion, provider keys navigation, and a return-to-dashboard action.
+ * Resolves a next-themes value to one of the three supported RapidAuth theme names.
+ */
+function resolveThemeName(value: string | undefined): ThemeOption {
+  if (value === 'light' || value === 'dark' || value === 'system') {
+    return value;
+  }
+  return 'system';
+}
+
+/**
+ * Renders the 268 px AI Agent sidebar matching RapidAuth's AppSidebar rhythm:
+ * brand header, primary new-chat control, conversation history with confirmed
+ * deletion, provider keys shortcut, and the Segmented theme selector.
  */
 export function ConversationSidebar({
   locale,
@@ -42,11 +58,13 @@ export function ConversationSidebar({
   onConversationDeleted,
   onNavigate,
 }: ConversationSidebarProps): React.JSX.Element {
-  const router = useRouter();
   const copy = agentMessages[locale];
+  const { theme, setTheme } = useTheme();
+  const mounted = useMounted();
   const [pendingDelete, setPendingDelete] = useState<ConversationSummary | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isSwitchingBack, setIsSwitchingBack] = useState(false);
+
+  const currentTheme = resolveThemeName(theme);
 
   const handleConfirmDelete = async () => {
     if (!pendingDelete) {
@@ -55,7 +73,9 @@ export function ConversationSidebar({
 
     setErrorMessage(null);
     try {
-      const result = await deleteConversationAction({ conversationId: pendingDelete.id });
+      const result = await deleteConversationAction({
+        conversationId: pendingDelete.id,
+      });
       if (result.response === 'error') {
         setErrorMessage(result.message);
         return;
@@ -68,36 +88,19 @@ export function ConversationSidebar({
     }
   };
 
-  const handleBackToDashboard = async () => {
-    if (isSwitchingBack) {
-      return;
-    }
-
-    setErrorMessage(null);
-    setIsSwitchingBack(true);
-    try {
-      const result = await setDashboardViewAction({ view: 'dashboard' });
-      if (result.response === 'error') {
-        setErrorMessage(result.message);
-        return;
-      }
-
-      toast.success(result.message);
-      onNavigate?.();
-      router.refresh();
-    } catch {
-      setErrorMessage(copy.errors.unexpected);
-    } finally {
-      setIsSwitchingBack(false);
-    }
-  };
-
   const deleteDescription = pendingDelete
     ? copy.workspace.confirmDelete.description.replace('{title}', pendingDelete.title)
     : '';
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
+      <div className="flex items-center gap-2 px-1.5 py-1">
+        <Sparkles aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0" />
+        <span className="truncate text-[15px] font-medium tracking-tight">
+          {copy.workspace.title}
+        </span>
+      </div>
+
       <Button
         type="button"
         variant="piece"
@@ -108,7 +111,7 @@ export function ConversationSidebar({
           onNavigate?.();
         }}
       >
-        <Plus aria-hidden="true" className="size-4" />
+        <Plus aria-hidden="true" strokeWidth={1.5} className="size-4" />
         {copy.workspace.newChat}
       </Button>
 
@@ -132,7 +135,7 @@ export function ConversationSidebar({
                 <li
                   key={item.id}
                   className={cn(
-                    'group flex items-center gap-1 rounded-xl px-2 py-1.5 transition-colors',
+                    'group flex items-center gap-1 rounded-xl px-2.5 py-2 transition-colors',
                     isActive
                       ? 'bg-piece text-foreground'
                       : 'text-muted-foreground hover:bg-row-hover hover:text-foreground',
@@ -147,7 +150,11 @@ export function ConversationSidebar({
                     }}
                     className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
-                    <MessageSquare aria-hidden="true" className="size-3.5 shrink-0 opacity-70" />
+                    <MessageSquare
+                      aria-hidden="true"
+                      strokeWidth={1.5}
+                      className="size-3.5 shrink-0 opacity-70"
+                    />
                     <span className="truncate font-medium">{item.title}</span>
                   </button>
                   <Button
@@ -164,7 +171,7 @@ export function ConversationSidebar({
                       setPendingDelete(item);
                     }}
                   >
-                    <Trash2 aria-hidden="true" className="size-3.5" />
+                    <Trash2 aria-hidden="true" strokeWidth={1.5} className="size-3.5" />
                   </Button>
                 </li>
               );
@@ -173,28 +180,37 @@ export function ConversationSidebar({
         )}
       </div>
 
-      <div className="flex flex-col gap-1.5 border-t border-border/60 pt-3">
+      <div className="flex flex-col gap-2 pt-2">
         <Button asChild variant="ghost" size="sm" className="w-full justify-start">
           <Link href={AGENT_SETTINGS_PATH} onClick={onNavigate}>
-            <KeyRound aria-hidden="true" className="size-4" />
+            <KeyRound aria-hidden="true" strokeWidth={1.5} className="size-4" />
             {copy.workspace.providerKeys}
           </Link>
         </Button>
-        <Button
-          type="button"
-          variant="piece"
-          size="sm"
-          className="w-full justify-start"
-          disabled={isSwitchingBack}
-          onClick={handleBackToDashboard}
-        >
-          {isSwitchingBack ? (
-            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-          ) : (
-            <LayoutDashboard aria-hidden="true" className="size-4" />
-          )}
-          {isSwitchingBack ? copy.viewToggle.switching : copy.workspace.backToDashboard}
-        </Button>
+
+        {mounted ? (
+          <Segmented
+            aria-label={copy.workspace.themeLabel}
+            display="reveal"
+            value={currentTheme}
+            onValueChange={setTheme}
+          >
+            <SegmentedItem value="light" startIcon={<Sun strokeWidth={1.5} aria-hidden="true" />}>
+              {copy.workspace.themeLight}
+            </SegmentedItem>
+            <SegmentedItem value="dark" startIcon={<Moon strokeWidth={1.5} aria-hidden="true" />}>
+              {copy.workspace.themeDark}
+            </SegmentedItem>
+            <SegmentedItem
+              value="system"
+              startIcon={<Monitor strokeWidth={1.5} aria-hidden="true" />}
+            >
+              {copy.workspace.themeSystem}
+            </SegmentedItem>
+          </Segmented>
+        ) : (
+          <div aria-hidden="true" className="h-12 rounded-[14px] bg-segmented" />
+        )}
       </div>
 
       <ConfirmDialog

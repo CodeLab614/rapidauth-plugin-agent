@@ -416,7 +416,10 @@ export async function POST(request: Request): Promise<Response> {
                   role: 'tool',
                   toolCallId: call.toolCallId,
                   toolName: call.toolName,
-                  result: { status: 'confirmation_required', actionName: outcome.actionName },
+                  result: {
+                    status: 'confirmation_required',
+                    actionName: outcome.actionName,
+                  },
                 });
               } else {
                 if (outcome.sensitiveOutputs.length > 0) {

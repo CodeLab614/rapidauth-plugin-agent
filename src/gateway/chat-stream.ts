@@ -49,7 +49,10 @@ export type ChatStreamErrorCode = GatewayErrorCode | 'GATEWAY_UNREACHABLE';
 export type ChatSseEvent =
   | { event: 'text-delta'; data: { delta: string } }
   | { event: 'tool-call'; data: ChatToolCall }
-  | { event: 'finish'; data: { finishReason: ChatFinishReason; usage: ChatUsage } }
+  | {
+      event: 'finish';
+      data: { finishReason: ChatFinishReason; usage: ChatUsage };
+    }
   | { event: 'error'; data: { code: ChatStreamErrorCode; message: string } };
 
 // Optional overrides for fetch implementation and cancellation signal.

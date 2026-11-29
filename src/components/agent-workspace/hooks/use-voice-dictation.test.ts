@@ -328,9 +328,15 @@ describe('useVoiceDictation', () => {
         });
       },
     };
-    const throwingHook = runVoiceDictation({ ...options, recognitionTarget: throwingTarget });
+    const throwingHook = runVoiceDictation({
+      ...options,
+      recognitionTarget: throwingTarget,
+    });
     throwingHook.start();
-    const afterThrow = runVoiceDictation({ ...options, recognitionTarget: throwingTarget });
+    const afterThrow = runVoiceDictation({
+      ...options,
+      recognitionTarget: throwingTarget,
+    });
     expect(afterThrow.error).toBe('unknown');
     expect(afterThrow.isListening).toBe(false);
 

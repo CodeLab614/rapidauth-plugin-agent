@@ -34,7 +34,10 @@ describe('gateway/client', () => {
         ),
       );
 
-      const status = await checkGatewayHealth(config, { fetchFn, timeoutMs: 2500 });
+      const status = await checkGatewayHealth(config, {
+        fetchFn,
+        timeoutMs: 2500,
+      });
 
       expect(status).toEqual({
         status: 'ok',
@@ -86,11 +89,11 @@ describe('gateway/client', () => {
         status: 'unreachable',
       });
 
-      const invalidSchemaFetch = vi
-        .fn<typeof fetch>()
-        .mockResolvedValue(
-          new Response(JSON.stringify({ ok: true, version: '0.1.0' }), { status: 200 }),
-        );
+      const invalidSchemaFetch = vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify({ ok: true, version: '0.1.0' }), {
+          status: 200,
+        }),
+      );
       expect(await checkGatewayHealth(config, { fetchFn: invalidSchemaFetch })).toEqual({
         status: 'unreachable',
       });
@@ -162,7 +165,9 @@ describe('gateway/client', () => {
           ),
         );
 
-        const result = await testEncryptedKeyWithGateway(config, payload, { fetchFn });
+        const result = await testEncryptedKeyWithGateway(config, payload, {
+          fetchFn,
+        });
 
         expect(result).toEqual({ ok: false, code: errorCase.code });
         const serialized = JSON.stringify(result);
@@ -181,16 +186,22 @@ describe('gateway/client', () => {
       const nonJsonFetch = vi
         .fn<typeof fetch>()
         .mockResolvedValue(new Response('<html>502 Bad Gateway</html>', { status: 502 }));
-      expect(await testEncryptedKeyWithGateway(config, payload, { fetchFn: nonJsonFetch })).toEqual(
-        { ok: false, code: 'GATEWAY_UNREACHABLE' },
-      );
+      expect(
+        await testEncryptedKeyWithGateway(config, payload, {
+          fetchFn: nonJsonFetch,
+        }),
+      ).toEqual({ ok: false, code: 'GATEWAY_UNREACHABLE' });
 
-      const bad200Fetch = vi
-        .fn<typeof fetch>()
-        .mockResolvedValue(
-          new Response(JSON.stringify({ ok: true, models: 'invalid' }), { status: 200 }),
-        );
-      expect(await testEncryptedKeyWithGateway(config, payload, { fetchFn: bad200Fetch })).toEqual({
+      const bad200Fetch = vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify({ ok: true, models: 'invalid' }), {
+          status: 200,
+        }),
+      );
+      expect(
+        await testEncryptedKeyWithGateway(config, payload, {
+          fetchFn: bad200Fetch,
+        }),
+      ).toEqual({
         ok: false,
         code: 'GATEWAY_UNREACHABLE',
       });
@@ -201,7 +212,9 @@ describe('gateway/client', () => {
         }),
       );
       expect(
-        await testEncryptedKeyWithGateway(config, payload, { fetchFn: unknownErrorFetch }),
+        await testEncryptedKeyWithGateway(config, payload, {
+          fetchFn: unknownErrorFetch,
+        }),
       ).toEqual({ ok: false, code: 'GATEWAY_UNREACHABLE' });
     });
 
@@ -227,7 +240,9 @@ describe('gateway/client', () => {
         });
 
         mockedGlobalFetch.mockResolvedValueOnce(
-          new Response(JSON.stringify({ ok: true, models: [] }), { status: 200 }),
+          new Response(JSON.stringify({ ok: true, models: [] }), {
+            status: 200,
+          }),
         );
         expect(await testEncryptedKeyWithGateway(config, payload)).toEqual({
           ok: true,

@@ -7,8 +7,8 @@ import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/dashboard/confirm-dialog';
 import { Panel } from '@/components/panel';
 import { PanelHeading } from '@/components/panel-heading';
+import { StatusBadge } from '@/components/status-badge';
 import { StatusNotice } from '@/components/status-notice';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Empty,
@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -34,6 +35,10 @@ import {
 import type { AgentProvider, ProviderModel } from '../gateway/contract';
 import type { ProviderKeySummary } from '../keys/read-provider-keys';
 import { agentMessages } from '../messages';
+
+// Inline model selector matching RapidAuth's 42 px borderless control surface.
+const INLINE_SELECT_TRIGGER_CLASS =
+  'h-[42px] w-full rounded-xl border-0 bg-sidebar px-3 text-sm shadow-none focus-visible:ring-2 focus-visible:ring-[var(--data-violet)]/45';
 
 // Props accepted by the saved provider keys management panel.
 export interface SavedProviderKeysPanelProps {
@@ -70,7 +75,9 @@ export function SavedProviderKeysPanel({
     setErrorMessage(null);
     setLoadingProvider(item.provider);
     try {
-      const result = await listSavedProviderModelsAction({ provider: item.provider });
+      const result = await listSavedProviderModelsAction({
+        provider: item.provider,
+      });
       if (result.response === 'error') {
         setErrorMessage(result.message);
         return;
@@ -133,7 +140,9 @@ export function SavedProviderKeysPanel({
 
     setErrorMessage(null);
     try {
-      const result = await deleteProviderKeyAction({ provider: pendingRemove.provider });
+      const result = await deleteProviderKeyAction({
+        provider: pendingRemove.provider,
+      });
       if (result.response === 'error') {
         setErrorMessage(result.message);
         return;
@@ -165,10 +174,10 @@ export function SavedProviderKeysPanel({
       {errorMessage ? <StatusNotice tone="error" title={errorMessage} /> : null}
 
       {keys.length === 0 ? (
-        <Empty className="p-8">
+        <Empty className="rounded-xl bg-piece p-8">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <KeyRound aria-hidden="true" className="size-5" />
+              <KeyRound aria-hidden="true" strokeWidth={1.5} className="size-5" />
             </EmptyMedia>
             <EmptyTitle>{copy.saved.emptyTitle}</EmptyTitle>
             <EmptyDescription>{copy.saved.emptyDescription}</EmptyDescription>
@@ -194,7 +203,11 @@ export function SavedProviderKeysPanel({
                         {item.last4}
                       </span>
                       {item.keyMismatch ? (
-                        <Badge variant="destructive">{copy.saved.keyMismatchBadge}</Badge>
+                        <StatusBadge
+                          tone="error"
+                          variant="pill"
+                          label={copy.saved.keyMismatchBadge}
+                        />
                       ) : null}
                     </div>
                     <p className="text-xs text-muted-foreground">
@@ -214,7 +227,11 @@ export function SavedProviderKeysPanel({
                       {isLoading ? (
                         <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
                       ) : (
-                        <SlidersHorizontal aria-hidden="true" className="size-3.5" />
+                        <SlidersHorizontal
+                          aria-hidden="true"
+                          strokeWidth={1.5}
+                          className="size-3.5"
+                        />
                       )}
                       {isLoading ? copy.saved.loadingModelsButton : copy.saved.changeModelButton}
                     </Button>
@@ -228,34 +245,50 @@ export function SavedProviderKeysPanel({
                         setPendingRemove(item);
                       }}
                     >
-                      <Trash2 aria-hidden="true" className="size-3.5" />
+                      <Trash2 aria-hidden="true" strokeWidth={1.5} className="size-3.5" />
                       {copy.saved.removeButton}
                     </Button>
                   </div>
                 </div>
 
                 {isEditing ? (
-                  <div className="flex flex-col gap-3 border-t border-border/60 pt-3">
-                    <div className="flex flex-col gap-2">
-                      <Label htmlFor={selectId}>{copy.saved.modelSelectLabel}</Label>
+                  <div className="flex flex-col gap-3 rounded-xl bg-sidebar/70 p-3">
+                    <div className="flex flex-col gap-[7px]">
+                      <Label
+                        htmlFor={selectId}
+                        className="text-[13px] font-normal text-muted-foreground"
+                      >
+                        {copy.saved.modelSelectLabel}
+                      </Label>
                       <Select
                         value={selectedModelId}
                         onValueChange={setSelectedModelId}
                         disabled={isSaving}
                       >
-                        <SelectTrigger id={selectId} className="w-full bg-sidebar">
+                        <SelectTrigger id={selectId} className={INLINE_SELECT_TRIGGER_CLASS}>
                           <SelectValue placeholder={copy.connect.modelPlaceholder} />
                         </SelectTrigger>
                         <SelectContent>
-                          {availableModels.map((model) => (
-                            <SelectItem key={model.id} value={model.id}>
-                              {model.name}
-                            </SelectItem>
-                          ))}
+                          <SelectGroup>
+                            {availableModels.map((model) => (
+                              <SelectItem key={model.id} value={model.id}>
+                                {model.name}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="piece"
+                        size="sm"
+                        disabled={isSaving}
+                        onClick={handleCancelEdit}
+                      >
+                        {copy.saved.cancelButton}
+                      </Button>
                       <Button
                         type="button"
                         size="sm"
@@ -266,15 +299,6 @@ export function SavedProviderKeysPanel({
                           <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
                         ) : null}
                         {isSaving ? copy.saved.savingModelButton : copy.saved.saveModelButton}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={isSaving}
-                        onClick={handleCancelEdit}
-                      >
-                        {copy.saved.cancelButton}
                       </Button>
                     </div>
                   </div>

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   reportError: vi.fn(),
   findUser: vi.fn(),
   updateUser: vi.fn(),
+  countProviderKeys: vi.fn(),
   findManyConversations: vi.fn(),
   findFirstConversation: vi.fn(),
   deleteManyConversations: vi.fn(),
@@ -22,13 +23,18 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth', () => ({ getSession: mocks.getSession }));
 vi.mock('@/lib/i18n/project-locale', () => ({ PROJECT_LOCALE: 'en' }));
-vi.mock('@/lib/i18n/server', () => ({ getRequestLocale: mocks.getRequestLocale }));
+vi.mock('@/lib/i18n/server', () => ({
+  getRequestLocale: mocks.getRequestLocale,
+}));
 vi.mock('@/lib/report-error', () => ({ reportError: mocks.reportError }));
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     user: {
       findUnique: mocks.findUser,
       update: mocks.updateUser,
+    },
+    agentProviderKey: {
+      count: mocks.countProviderKeys,
     },
     agentConversation: {
       findMany: mocks.findManyConversations,
@@ -53,8 +59,12 @@ describe('actions/conversations', () => {
   });
 
   describe('setDashboardViewAction', () => {
-    it('updates User.dashboardView for an active signed-in user', async () => {
-      mocks.updateUser.mockResolvedValue({ id: 'user-1', dashboardView: 'agent' });
+    it('updates User.dashboardView for an active signed-in user with a connected provider', async () => {
+      mocks.countProviderKeys.mockResolvedValueOnce(1);
+      mocks.updateUser.mockResolvedValue({
+        id: 'user-1',
+        dashboardView: 'agent',
+      });
 
       const result = await setDashboardViewAction({ view: 'agent' });
 
@@ -63,10 +73,26 @@ describe('actions/conversations', () => {
         message: agentMessages.en.success.viewUpdated,
         data: { view: 'agent' },
       });
+      expect(mocks.countProviderKeys).toHaveBeenCalledWith({
+        where: { userId: 'user-1' },
+      });
       expect(mocks.updateUser).toHaveBeenCalledWith({
         where: { id: 'user-1' },
         data: { dashboardView: 'agent' },
       });
+    });
+
+    it('rejects switching to agent view when no provider key is connected', async () => {
+      mocks.countProviderKeys.mockResolvedValueOnce(0);
+
+      const result = await setDashboardViewAction({ view: 'agent' });
+
+      expect(result).toEqual({
+        response: 'error',
+        message: agentMessages.en.errors.providerRequired,
+        data: null,
+      });
+      expect(mocks.updateUser).not.toHaveBeenCalled();
     });
 
     it('rejects unauthenticated, inactive, invalid input, and unexpected errors', async () => {
@@ -235,7 +261,9 @@ describe('actions/conversations', () => {
         },
       ]);
 
-      const result = await getConversationAction({ conversationId: ' conv-1 ' });
+      const result = await getConversationAction({
+        conversationId: ' conv-1 ',
+      });
 
       expect(result).toEqual({
         response: 'success',
@@ -306,11 +334,23 @@ describe('actions/conversations', () => {
       });
       expect(mocks.findFirstConversation).toHaveBeenCalledWith({
         where: { id: 'conv-1', userId: 'user-1' },
-        select: { id: true, title: true, provider: true, model: true, updatedAt: true },
+        select: {
+          id: true,
+          title: true,
+          provider: true,
+          model: true,
+          updatedAt: true,
+        },
       });
       expect(mocks.findManyMessages).toHaveBeenCalledWith({
         where: { conversationId: 'conv-1' },
-        select: { id: true, role: true, content: true, toolTraceJson: true, createdAt: true },
+        select: {
+          id: true,
+          role: true,
+          content: true,
+          toolTraceJson: true,
+          createdAt: true,
+        },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         take: 200,
       });
@@ -370,7 +410,9 @@ describe('actions/conversations', () => {
     it('deletes an owned conversation when count === 1', async () => {
       mocks.deleteManyConversations.mockResolvedValue({ count: 1 });
 
-      const result = await deleteConversationAction({ conversationId: 'conv-1' });
+      const result = await deleteConversationAction({
+        conversationId: 'conv-1',
+      });
 
       expect(result).toEqual({
         response: 'success',
