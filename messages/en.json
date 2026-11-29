@@ -1,4 +1,102 @@
 {
-  "navigation": { "title": "Starter plugin" },
-  "page": { "title": "Starter plugin" }
+  "navigation": {
+    "title": "AI Agent"
+  },
+  "page": {
+    "title": "AI Agent",
+    "description": "Connect your AI provider keys and choose default models."
+  },
+  "providers": {
+    "anthropic": "Anthropic",
+    "openai": "OpenAI",
+    "google": "Google",
+    "openrouter": "OpenRouter"
+  },
+  "gateway": {
+    "ready": {
+      "title": "Gateway connected",
+      "description": "Provider keys are encrypted with the gateway public key before being stored."
+    },
+    "notConfigured": {
+      "title": "Agent gateway is not configured",
+      "description": "Set the required environment variables to connect provider keys: {variables}."
+    },
+    "invalidConfig": {
+      "title": "Invalid agent gateway configuration",
+      "description": "Check the gateway URL, bearer token, and RSA public key in your environment configuration."
+    },
+    "unreachable": {
+      "title": "Agent gateway is unreachable",
+      "description": "Could not reach the configured gateway right now. Verify the service is running and try again."
+    },
+    "keyMismatch": {
+      "title": "Encryption key mismatch",
+      "description": "The public key configured in RapidAuth does not match the running gateway. Update the configuration and re-save your provider keys."
+    },
+    "version": "Version {version}"
+  },
+  "connect": {
+    "title": "Connect provider key",
+    "description": "Test an API key with the gateway, then select a default model to save it.",
+    "providerLabel": "Provider",
+    "providerPlaceholder": "Select a provider",
+    "apiKeyLabel": "API key",
+    "apiKeyPlaceholder": "Paste your provider API key",
+    "apiKeyHint": "Encrypted on the server before verification. The key is never shown again.",
+    "testButton": "Test connection",
+    "testingButton": "Testing connection…",
+    "verifiedTitle": "Key verified",
+    "verifiedDescription": "Key {masked} is valid for {provider}. Choose a default model to save.",
+    "modelLabel": "Default model",
+    "modelPlaceholder": "Select a model",
+    "saveButton": "Save key",
+    "savingButton": "Saving…",
+    "cancelButton": "Cancel"
+  },
+  "saved": {
+    "title": "Connected providers",
+    "description": "Manage your saved AI providers and default models.",
+    "emptyTitle": "No provider keys connected",
+    "emptyDescription": "Test and save an API key above to connect your first AI provider.",
+    "maskedPrefix": "••••",
+    "activeModelLabel": "Default model",
+    "keyMismatchBadge": "Key mismatch",
+    "changeModelButton": "Change model",
+    "loadingModelsButton": "Loading models…",
+    "modelSelectLabel": "Default model",
+    "saveModelButton": "Save model",
+    "savingModelButton": "Saving…",
+    "cancelButton": "Cancel",
+    "removeButton": "Remove",
+    "confirmRemove": {
+      "title": "Remove {provider} key?",
+      "description": "This removes the saved API key ending in {last4} and its default model from your account.",
+      "confirm": "Remove key",
+      "cancel": "Cancel",
+      "loading": "Removing…"
+    }
+  },
+  "errors": {
+    "session": "Sign in to manage your AI provider keys.",
+    "inactive": "Your account must be active to manage AI provider keys.",
+    "invalid": "Check the entered details and try again.",
+    "gatewayNotConfigured": "The agent gateway is not configured.",
+    "invalidKey": "The provider rejected this API key. Check that it is active and has the required permissions.",
+    "decryptFailed": "The gateway could not decrypt the key. Verify that RapidAuth and the gateway share the same key pair.",
+    "unauthorized": "RapidAuth could not authenticate with the agent gateway. Check the gateway token.",
+    "providerUnavailable": "The AI provider is temporarily unavailable. Try again in a moment.",
+    "gatewayUnreachable": "Could not reach the agent gateway. Try again later.",
+    "noModels": "The provider returned no available models for this API key.",
+    "trialExpired": "This verification expired or was already used. Test the API key again.",
+    "invalidModel": "Select one of the verified models returned by the provider.",
+    "notFound": "No saved key was found for this provider.",
+    "unexpected": "Something went wrong while processing your request. Try again."
+  },
+  "success": {
+    "keyTested": "API key verified. Select a default model to save it.",
+    "keySaved": "Provider key saved.",
+    "modelsLoaded": "Available models loaded.",
+    "modelUpdated": "Default model updated.",
+    "keyDeleted": "Provider key removed."
+  }
 }
