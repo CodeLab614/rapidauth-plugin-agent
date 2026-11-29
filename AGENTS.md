@@ -6,7 +6,7 @@ Guidelines for engineers and AI coding agents working in
 ## Plugin identity & compatibility
 
 - **Plugin ID**: `agent` (declared in [`plugin.json`](plugin.json))
-- **Current version**: `0.3.0`
+- **Current version**: `0.4.0`
 - **Host compatibility (`coreRange`)**: `since: "2.12.0"`, `before: "3.0.0"`
 - **Installed path inside RapidAuth**: `plugins/agent/`
 - **Dashboard route**: `/dashboard/extensions/agent`
@@ -148,12 +148,15 @@ the browser stream emits two guided-action events parsed by
    (`dashboardView`), conversation history persistence (`AgentConversation`,
    `AgentMessage`), and read-only streaming chat via `POST /v1/chat/stream` and
    `POST /api/extensions/agent/chat`.
-3. **Piece 3 (`0.3.0` — current)**: Full action catalog (`read` + `write`,
+3. **Piece 3 (`0.3.0` — completed)**: Full action catalog (`read` + `write`,
    excluding `sensitive.input`), explicit user confirmation cards backed by
    `AgentPendingAction` (15-minute expiration, direct server-action resolution),
    and browser-only `sensitive.output` isolation.
-4. **Piece 4 (upcoming)**: Voice dictation input for the conversational agent
-   interface.
+4. **Piece 4 (`0.4.0` — completed)**: Browser-native voice dictation input
+   (Web Speech API, automatic `es-ES` / `en-US` locale matching, live interim
+   transcription, automatic stop on send/switch/unmount, and localized
+   permission/device error notices) with zero extra dependencies or audio
+   servers.
 
 ## Code & quality standards
 
@@ -183,9 +186,9 @@ Always validate changes by installing this plugin into a disposable RapidAuth
 checkout (`>=2.12.0 <3.0.0`) following the
 [local host test procedure](README.md#test-from-a-rapidauth-host):
 
-- Run `bun run plugin:install agent@0.3.0 --dry-run` and
-  `bun run plugin:install agent@0.3.0` (and `bun run plugin:update agent@0.3.0`
-  from `0.2.0` when verifying upgrade paths).
+- Run `bun run plugin:install agent@0.4.0 --dry-run` and
+  `bun run plugin:install agent@0.4.0` (and `bun run plugin:update agent@0.4.0`
+  from `0.3.0` when verifying upgrade paths).
 - Run `bunx prisma validate`, `bunx prisma generate`, `bun run test plugins/agent`,
   `bun run typecheck`, `bun run lint`, `bun run i18n:validate`,
   `bun run lists:validate`, and `bun run tests:check`.

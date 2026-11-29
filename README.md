@@ -4,12 +4,13 @@ An official RapidAuth plugin that lets signed-in users connect their own AI
 provider API keys (Anthropic, OpenAI, Google, and OpenRouter), verify them
 through [`CodeLab614/rapidauth-agent-gateway`](https://github.com/CodeLab614/rapidauth-agent-gateway),
 switch between the standard dashboard and a conversational AI Agent dashboard
-view, and run streaming chat backed by persisted conversation history and guided
-RapidAuth actions (reads and confirmed writes) in English and Spanish.
+view, dictate messages with browser-native voice input, and run streaming chat
+backed by persisted conversation history and guided RapidAuth actions (reads and
+confirmed writes) in English and Spanish.
 
-## What `0.3.0` contributes
+## What `0.4.0` contributes
 
-Version `0.3.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`,
+Version `0.4.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`,
 `coreRange.before: "3.0.0"`) and installs under `plugins/agent/`.
 
 - **Dashboard page and navigation**: Mounts the provider keys and view settings
@@ -20,9 +21,17 @@ Version `0.3.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`
   [`src/dashboard-view.tsx`](src/dashboard-view.tsx) backed by
   `User.dashboardView` (`"dashboard"` | `"agent"`). When `"agent"` is active,
   signed-in users see the full conversational workspace with a conversation
-  sidebar, streaming chat panel, inline action confirmation cards, one-time
-  sensitive output banners, and an always-visible control to return to the
-  standard dashboard.
+  sidebar, streaming chat panel, browser-native voice dictation, inline action
+  confirmation cards, one-time sensitive output banners, and an always-visible
+  control to return to the standard dashboard.
+- **Browser-native voice dictation**: Adds a microphone toggle directly in the
+  chat composer powered by the browser's **Web Speech API** (`SpeechRecognition`
+  / `webkitSpeechRecognition`) with zero extra dependencies or external audio
+  servers. Automatically matches the active application locale (`es-ES` for
+  Spanish, `en-US` for English), streams live interim transcription while
+  speaking, appends finalized text into the composer, stops automatically when
+  sending a message, switching conversations, or unmounting, and displays
+  localized permission, microphone, network, and unsupported-browser notices.
 - **Full action catalog (`read` + `write`) with strict `sensitive.input`
   filtering**: Contributes `POST /api/extensions/agent/chat`
   ([`src/api/chat.ts`](src/api/chat.ts)), which authenticates the user and role,
@@ -60,8 +69,8 @@ Version `0.3.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`
     `AgentConversation` (`agent_conversation`), and `AgentMessage`
     (`agent_message`) linked to `User` with cascade delete, with
     [`prisma/migrations/20261129010000_agent_chat_and_view/migration.sql`](prisma/migrations/20261129010000_agent_chat_and_view/migration.sql).
-  - New in `0.3.0`: `AgentPendingAction` (`agent_pending_action`) linked to
-    `User` and `AgentConversation` with cascade delete, with
+  - From `0.3.0` (preserved): `AgentPendingAction` (`agent_pending_action`)
+    linked to `User` and `AgentConversation` with cascade delete, with
     [`prisma/migrations/20261129020000_agent_pending_actions/migration.sql`](prisma/migrations/20261129020000_agent_pending_actions/migration.sql).
 - **Host environment variables**: Declares `AGENT_GATEWAY_URL`,
   `AGENT_GATEWAY_TOKEN`, and `AGENT_KEYS_PUBLIC_KEY` in [`plugin.json`](plugin.json).
@@ -138,8 +147,8 @@ From your RapidAuth project (compatible with `>=2.12.0 <3.0.0`), preview the
 installation, apply it, install dependencies, and deploy the Prisma migrations:
 
 ```bash
-bun run plugin:install agent@0.3.0 --dry-run
-bun run plugin:install agent@0.3.0
+bun run plugin:install agent@0.4.0 --dry-run
+bun run plugin:install agent@0.4.0
 bun install
 bun run db:deploy
 ```
@@ -162,7 +171,7 @@ dashboard view to start a conversation.
 
 | File                                                                                                                                           | Purpose                                                                                                                                         |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`plugin.json`](plugin.json)                                                                                                                   | Plugin ID (`agent`), version (`0.3.0`), `coreRange`, required env vars, and contributions                                                       |
+| [`plugin.json`](plugin.json)                                                                                                                   | Plugin ID (`agent`), version (`0.4.0`), `coreRange`, required env vars, and contributions                                                       |
 | [`src/page.tsx`](src/page.tsx)                                                                                                                 | Server Component mounted at `/dashboard/extensions/agent` (provider keys and dashboard view toggle)                                             |
 | [`src/dashboard-view.tsx`](src/dashboard-view.tsx)                                                                                             | Alternative `dashboardView` contribution backed by `User.dashboardView` (`"dashboard"` \| `"agent"`)                                            |
 | [`src/api/chat.ts`](src/api/chat.ts)                                                                                                           | Streaming `POST /api/extensions/agent/chat` route handler with full action loop, confirmation staging, sensitive output isolation, and storage  |
@@ -179,11 +188,14 @@ dashboard view to start a conversation.
 | [`src/chat/read-workspace-state.ts`](src/chat/read-workspace-state.ts)                                                                         | Server-side loader for workspace state (dashboard view, gateway readiness, saved keys, recent conversations, pending actions)                   |
 | [`src/chat/parse-chat-sse.ts`](src/chat/parse-chat-sse.ts)                                                                                     | Client-side SSE parser for `/api/extensions/agent/chat` streams (including `confirmation-required` and `sensitive-output`)                      |
 | [`src/chat/map-chat-error.ts`](src/chat/map-chat-error.ts)                                                                                     | Maps structured chat and gateway error codes to localized UI copy                                                                               |
+| [`src/chat/voice-recognition.ts`](src/chat/voice-recognition.ts)                                                                               | Pure Web Speech API helpers for locale tag mapping (`es-ES` / `en-US`), constructor detection, error normalization, and transcript merging      |
 | [`src/keys/read-provider-keys.ts`](src/keys/read-provider-keys.ts)                                                                             | Server-side page state loader combining gateway health, dashboard view preference, and sanitized saved keys                                     |
 | [`src/actions/provider-keys.ts`](src/actions/provider-keys.ts)                                                                                 | Server actions to test, save, refresh models, update default model, and remove provider keys                                                    |
 | [`src/actions/conversations.ts`](src/actions/conversations.ts)                                                                                 | Server actions to toggle `User.dashboardView` and list, load, or delete user-owned conversations                                                |
 | [`src/actions/pending-actions.ts`](src/actions/pending-actions.ts)                                                                             | Server action (`resolvePendingActionAction`) to atomically confirm or cancel pending actions without an extra AI turn                           |
 | [`src/actions/shared.ts`](src/actions/shared.ts)                                                                                               | Shared session checks, error mapping, and trial helpers for server actions                                                                      |
+| [`src/components/agent-workspace/hooks/use-voice-dictation.ts`](src/components/agent-workspace/hooks/use-voice-dictation.ts)                   | Client hook managing Web Speech API dictation lifecycle, live interim transcript, normalized errors, and safe unmount cleanup                   |
+| [`src/components/agent-workspace/voice-dictation-button.tsx`](src/components/agent-workspace/voice-dictation-button.tsx)                       | Composer microphone toggle button with listening state, accessible labels, and unsupported-browser indicator                                    |
 | [`src/components/`](src/components/)                                                                                                           | Client UI for provider keys, view toggle, and `agent-workspace/` (chat shell, sidebar, inline confirmation cards, and sensitive output banners) |
 | [`prisma/schema.prisma`](prisma/schema.prisma)                                                                                                 | Prisma models `AgentProviderKey`, `AgentKeyTrial`, `AgentConversation`, `AgentMessage`, and `AgentPendingAction`                                |
 | [`prisma/migrations/20261129000000_agent_provider_keys/migration.sql`](prisma/migrations/20261129000000_agent_provider_keys/migration.sql)     | Initial PostgreSQL migration (`0.1.0`) for provider keys and temporary verification trials                                                      |
@@ -202,8 +214,8 @@ publishing details:
    disposable plugin clone using the version declared in `plugin.json`.
 
    ```bash
-   git tag v0.3.0
-   git show v0.3.0:plugin.json
+   git tag v0.4.0
+   git show v0.4.0:plugin.json
    ```
 
 2. In the disposable RapidAuth checkout, add `"agent"` to
@@ -215,8 +227,8 @@ publishing details:
    and host checks:
 
    ```bash
-   bun run plugin:install agent@0.3.0 --dry-run
-   bun run plugin:install agent@0.3.0
+   bun run plugin:install agent@0.4.0 --dry-run
+   bun run plugin:install agent@0.4.0
    bun install
    bunx prisma validate
    bunx prisma generate
