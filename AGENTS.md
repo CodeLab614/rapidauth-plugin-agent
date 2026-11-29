@@ -6,7 +6,7 @@ Guidelines for engineers and AI coding agents working in
 ## Plugin identity & compatibility
 
 - **Plugin ID**: `agent` (declared in [`plugin.json`](plugin.json))
-- **Current version**: `0.2.0`
+- **Current version**: `0.3.0`
 - **Host compatibility (`coreRange`)**: `since: "2.12.0"`, `before: "3.0.0"`
 - **Installed path inside RapidAuth**: `plugins/agent/`
 - **Dashboard route**: `/dashboard/extensions/agent`
@@ -41,6 +41,17 @@ Both repositories must keep Contract v1 strictly aligned.
   logs, server action return values, error messages, or client props. Only
   sanitized metadata (`last4`, `keyFingerprint`, `provider`, `defaultModel`,
   `defaultModelName`) may reach client components.
+- **Strict `sensitive.input` exclusion**: Any action descriptor in
+  `getActionCatalog(role)` that declares `sensitive.input` fields is excluded
+  from the tool catalog exposed to the gateway and cannot be invoked through the
+  agent, ensuring passwords and other sensitive inputs never enter chat history
+  or leave RapidAuth.
+- **Strict `sensitive.output` isolation**: Any field listed in
+  `descriptor.sensitive.output` (such as `temporaryPassword`) is extracted and
+  stripped from the action result before the tool response is sent back to the
+  gateway or persisted in `AgentMessage`. Extracted values are delivered only to
+  the browser (via the `sensitive-output` SSE event or the direct confirmation
+  action response) for one-time Copy/Dismiss display.
 
 ### Encryption & canonical `keyFingerprint`
 
@@ -89,8 +100,9 @@ Both repositories must keep Contract v1 strictly aligned.
       `{ role: "assistant", content, toolCalls?: [{ toolCallId, toolName, input }] }`,
       and `{ role: "tool", toolCallId, toolName, result }` entries.
     - `tools` (optional): callable definitions `{ name, description, inputSchema }`
-      filtered strictly to `effect === 'read'` descriptors from RapidAuth's
-      `getActionCatalog(role)`.
+      built from RapidAuth's `getActionCatalog(role)` across core and installed
+      plugins (`effect: "read"` and `effect: "write"`), excluding any descriptor
+      with `sensitive.input`.
   - Pre-stream JSON errors (before SSE headers): `400` `INVALID_REQUEST`,
     `401` `UNAUTHORIZED`, `422` `DECRYPT_FAILED`.
   - Streaming response `200` (`Content-Type: text/event-stream; charset=utf-8`),
@@ -100,12 +112,31 @@ Both repositories must keep Contract v1 strictly aligned.
     - `finish`: `{ finishReason: "stop" | "tool-calls" | "length" | "other", usage: { inputTokens, outputTokens } }`
     - `error`: `{ code, message }` (sanitized in `streamChatWithGateway` so
       bearer tokens and ciphertexts never leak)
-  - Read-only tool loop in RapidAuth (`src/api/chat.ts`): when the gateway emits
+  - Guided action loop in RapidAuth (`src/api/chat.ts`): when the gateway emits
     `tool-call` events, RapidAuth validates inputs with each descriptor's Zod
-    schema, runs only `effect: "read"` descriptors (never writes), strips every
-    key listed in `descriptor.sensitive.output`, appends `assistant` and `tool`
-    messages, and re-invokes `POST /v1/chat/stream` for up to `5` rounds
-    (`MAX_TOOL_ROUNDS`).
+    schema. If `needsConfirmation(descriptor)` is true, RapidAuth persists an
+    `AgentPendingAction` row (15-minute expiration), emits a
+    `confirmation-required` browser SSE event, and feeds a pending status back
+    to the model without executing the mutation. Otherwise RapidAuth executes
+    the descriptor, extracts and strips `descriptor.sensitive.output` fields
+    (emitting a browser-only `sensitive-output` SSE event when present), appends
+    sanitized `assistant` and `tool` messages, and re-invokes
+    `POST /v1/chat/stream` for up to `5` rounds (`MAX_TOOL_ROUNDS`).
+
+### Browser SSE events (`POST /api/extensions/agent/chat`)
+
+In addition to `conversation`, `text-delta`, `tool-status`, `error`, and `done`,
+the browser stream emits two guided-action events parsed by
+[`src/chat/parse-chat-sse.ts`](src/chat/parse-chat-sse.ts):
+
+- `confirmation-required`:
+  `{ pendingActionId, toolCallId, actionName, input, expiresAt }` — renders an
+  inline confirmation card that resolves directly via
+  `resolvePendingActionAction` (`confirm` or `cancel`) without an extra AI turn.
+- `sensitive-output`: `{ toolCallId, actionName, items: [{ key, value }] }` —
+  delivers stripped `sensitive.output` values directly to the browser for
+  one-time Copy/Dismiss display without ever sending them to the gateway or
+  storing them in `AgentMessage`.
 
 ## 4-piece roadmap
 
@@ -113,13 +144,16 @@ Both repositories must keep Contract v1 strictly aligned.
    (`AgentProviderKey`, `AgentKeyTrial`), gateway health and key verification
    over Contract v1, and dashboard management UI at
    `/dashboard/extensions/agent`.
-2. **Piece 2 (`0.2.0` — current)**: `agent` alternative dashboard view
+2. **Piece 2 (`0.2.0` — completed)**: `agent` alternative dashboard view
    (`dashboardView`), conversation history persistence (`AgentConversation`,
    `AgentMessage`), and read-only streaming chat via `POST /v1/chat/stream` and
    `POST /api/extensions/agent/chat`.
-3. **Piece 3**: Guided RapidAuth actions (`actions` descriptors) with extended
-   user confirmations before executing mutations.
-4. **Piece 4**: Voice dictation input for the conversational agent interface.
+3. **Piece 3 (`0.3.0` — current)**: Full action catalog (`read` + `write`,
+   excluding `sensitive.input`), explicit user confirmation cards backed by
+   `AgentPendingAction` (15-minute expiration, direct server-action resolution),
+   and browser-only `sensitive.output` isolation.
+4. **Piece 4 (upcoming)**: Voice dictation input for the conversational agent
+   interface.
 
 ## Code & quality standards
 
@@ -149,15 +183,16 @@ Always validate changes by installing this plugin into a disposable RapidAuth
 checkout (`>=2.12.0 <3.0.0`) following the
 [local host test procedure](README.md#test-from-a-rapidauth-host):
 
-- Run `bun run plugin:install agent@0.2.0 --dry-run` and
-  `bun run plugin:install agent@0.2.0`.
+- Run `bun run plugin:install agent@0.3.0 --dry-run` and
+  `bun run plugin:install agent@0.3.0` (and `bun run plugin:update agent@0.3.0`
+  from `0.2.0` when verifying upgrade paths).
 - Run `bunx prisma validate`, `bunx prisma generate`, `bun run test plugins/agent`,
   `bun run typecheck`, `bun run lint`, `bun run i18n:validate`,
   `bun run lists:validate`, and `bun run tests:check`.
 - Verify live interoperability against a running `rapidauth-agent-gateway`
-  (`0.2.0`) instance (fingerprint match, `GET /v1/health`, RSA-OAEP decryption
-  via `POST /v1/keys/test` and `POST /v1/chat/stream`, plus negative auth and
-  key-mismatch controls).
+  (`0.2.0` or later) instance (fingerprint match, `GET /v1/health`, RSA-OAEP
+  decryption via `POST /v1/keys/test` and `POST /v1/chat/stream`, plus negative
+  auth and key-mismatch controls).
 - For Prisma changes, verify `bun run db:deploy` on an empty PostgreSQL database
   and on an existing database with the previous schema when an upgrade path
   exists.
