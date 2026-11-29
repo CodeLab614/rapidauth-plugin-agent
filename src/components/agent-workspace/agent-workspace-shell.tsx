@@ -18,6 +18,7 @@ import type { Locale } from '@/lib/i18n/locale';
 import type { DashboardViewUser } from '@/lib/plugins/dashboard-view-types';
 import { getConversationAction, setDashboardViewAction } from '../../actions/conversations';
 import type { ConversationMessageItem, ConversationSummary } from '../../actions/conversations';
+import type { PendingActionSummary } from '../../actions/pending-actions';
 import type { AgentWorkspaceState } from '../../chat/read-workspace-state';
 import { agentMessages } from '../../messages';
 import { ChatPanel } from './chat-panel';
@@ -66,6 +67,7 @@ export function AgentWorkspaceShell({
   );
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ConversationMessageItem[]>([]);
+  const [pendingActions, setPendingActions] = useState<PendingActionSummary[]>([]);
   const [switchToken, setSwitchToken] = useState(0);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -80,6 +82,7 @@ export function AgentWorkspaceShell({
     loadRequestIdRef.current += 1;
     setActiveConversationId(null);
     setMessages([]);
+    setPendingActions([]);
     setLoadError(null);
     setIsLoadingConversation(false);
     setSwitchToken((current) => current + 1);
@@ -94,6 +97,7 @@ export function AgentWorkspaceShell({
 
     setActiveConversationId(conversationId);
     setMessages([]);
+    setPendingActions([]);
     setLoadError(null);
     setIsLoadingConversation(true);
     setSwitchToken((current) => current + 1);
@@ -114,6 +118,7 @@ export function AgentWorkspaceShell({
       }
 
       setMessages(result.data.messages);
+      setPendingActions(result.data.pendingActions);
       setConversations((previous) =>
         upsertConversation(previous, {
           id: result.data.id,
@@ -145,6 +150,7 @@ export function AgentWorkspaceShell({
       loadRequestIdRef.current += 1;
       setActiveConversationId(null);
       setMessages([]);
+      setPendingActions([]);
       setLoadError(null);
       setIsLoadingConversation(false);
       setSwitchToken((current) => current + 1);
@@ -272,6 +278,7 @@ export function AgentWorkspaceShell({
               conversationTitle={activeConversation?.title ?? null}
               conversationProvider={activeConversation?.provider ?? null}
               messages={messages}
+              initialPendingActions={pendingActions}
               isLoadingConversation={isLoadingConversation}
               loadError={loadError}
               onConversationUpsert={handleConversationUpsert}

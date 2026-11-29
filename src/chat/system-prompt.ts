@@ -1,7 +1,7 @@
 import type { ActionRole } from '@/lib/action-catalog/types';
 import type { Locale } from '@/lib/i18n/locale';
 
-// Inputs used to compose the system prompt for a read-only agent chat turn.
+// Inputs used to compose the system prompt for an agent chat turn.
 export interface AgentSystemPromptOptions {
   locale: Locale;
   role: ActionRole;
@@ -16,8 +16,8 @@ const DEFAULT_LANGUAGE_BY_LOCALE: Record<Locale, string> = {
 
 /**
  * Builds the concise English system prompt instructing the model on language
- * matching, read-only tool usage, truthfulness, and classic dashboard handoff
- * for write requests.
+ * matching, read and write tool usage, parameter clarification, truthfulness,
+ * and confirmation-required action handoff.
  */
 export function buildAgentSystemPrompt({
   locale,
@@ -35,8 +35,9 @@ export function buildAgentSystemPrompt({
     'You are the RapidAuth dashboard AI assistant.',
     userLine,
     `Reply in the user's language, defaulting to ${defaultLanguage} when unclear.`,
-    'Rely exclusively on the provided read-only tools for live application data, metrics, users, activity, and account records.',
-    'Never fabricate metrics, counts, or records. If a tool fails or does not cover the requested information, state that clearly.',
-    'You only have read-only access. When asked to create, update, or delete anything, explain politely that write actions can be done in the classic dashboard.',
+    'Use the provided read and write tools from your tool catalog to inspect live application data and perform actions allowed for this user.',
+    'When required parameters are missing or ambiguous, ask concise follow-up questions instead of guessing values.',
+    'Never fabricate metrics, counts, or records. If a tool fails or does not cover the requested action, state that clearly.',
+    'When a tool returns { status: "confirmation_required" }, briefly inform the user that the action is waiting for their explicit confirmation on the card, and never claim it has already run.',
   ].join(' ');
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildAgentSystemPrompt } from './system-prompt';
 
 describe('chat/system-prompt', () => {
-  it('builds a concise English prompt defaulting to Spanish for es locale with user name and role', () => {
+  it('builds a concise English prompt covering read/write tools, parameter clarification, and confirmation cards', () => {
     const prompt = buildAgentSystemPrompt({
       locale: 'es',
       role: 'admin',
@@ -11,9 +11,11 @@ describe('chat/system-prompt', () => {
 
     expect(prompt).toContain('Current user: Ana Garcia (role: admin).');
     expect(prompt).toContain('defaulting to Spanish');
-    expect(prompt).toContain('read-only tools');
+    expect(prompt).toContain('read and write tools');
+    expect(prompt).toContain('ask concise follow-up questions');
     expect(prompt).toContain('Never fabricate metrics, counts, or records.');
-    expect(prompt).toContain('classic dashboard');
+    expect(prompt).toContain('confirmation_required');
+    expect(prompt).toContain('never claim it has already run');
   });
 
   it('defaults to English for en locale and omits name when blank or missing', () => {

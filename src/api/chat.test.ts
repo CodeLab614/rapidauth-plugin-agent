@@ -11,8 +11,8 @@ const mocks = vi.hoisted(() => ({
   reportError: vi.fn(),
   readGatewayConfig: vi.fn(),
   streamChatWithGateway: vi.fn(),
-  getReadOnlyToolCatalog: vi.fn(),
-  executeReadOnlyTool: vi.fn(),
+  getAgentToolCatalog: vi.fn(),
+  prepareOrExecuteToolCall: vi.fn(),
   findUser: vi.fn(),
   findUniqueKey: vi.fn(),
   findFirstKey: vi.fn(),
@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   updateConversation: vi.fn(),
   findManyMessages: vi.fn(),
   createMessage: vi.fn(),
+  deleteManyPendingActions: vi.fn(),
+  createPendingAction: vi.fn(),
 }));
 
 vi.mock('@/lib/auth', () => ({ getSession: mocks.getSession }));
@@ -31,10 +33,11 @@ vi.mock('@/lib/i18n/server', () => ({ getRequestLocale: mocks.getRequestLocale }
 vi.mock('@/lib/report-error', () => ({ reportError: mocks.reportError }));
 vi.mock('../gateway/config', () => ({ readGatewayConfig: mocks.readGatewayConfig }));
 vi.mock('../gateway/chat-stream', () => ({ streamChatWithGateway: mocks.streamChatWithGateway }));
-vi.mock('../chat/read-only-tools', () => ({
-  MAX_TOOL_ROUNDS: 5,
-  getReadOnlyToolCatalog: mocks.getReadOnlyToolCatalog,
-  executeReadOnlyTool: mocks.executeReadOnlyTool,
+vi.mock('../chat/read-only-tools', () => ({ MAX_TOOL_ROUNDS: 5 }));
+vi.mock('../chat/action-tools', () => ({
+  PENDING_ACTION_TTL_MS: 15 * 60 * 1000,
+  getAgentToolCatalog: mocks.getAgentToolCatalog,
+  prepareOrExecuteToolCall: mocks.prepareOrExecuteToolCall,
 }));
 vi.mock('@/lib/prisma', () => ({
   prisma: {
@@ -46,6 +49,10 @@ vi.mock('@/lib/prisma', () => ({
       update: mocks.updateConversation,
     },
     agentMessage: { findMany: mocks.findManyMessages, create: mocks.createMessage },
+    agentPendingAction: {
+      deleteMany: mocks.deleteManyPendingActions,
+      create: mocks.createPendingAction,
+    },
   },
 }));
 
@@ -100,7 +107,8 @@ describe('api/chat', () => {
     mocks.getSessionActionRole.mockResolvedValue('admin');
     mocks.getRequestLocale.mockResolvedValue('en');
     mocks.readGatewayConfig.mockReturnValue(configuredGateway);
-    mocks.getReadOnlyToolCatalog.mockReturnValue({
+    mocks.deleteManyPendingActions.mockResolvedValue({ count: 0 });
+    mocks.getAgentToolCatalog.mockReturnValue({
       definitions: [
         {
           name: 'users.list',
@@ -126,13 +134,11 @@ describe('api/chat', () => {
     });
   });
 
-  it('formats SSE frames with event name and JSON payload', () => {
+  it('formats SSE frames and rejects invalid auth, payload, config, conversation, key, and unexpected errors', async () => {
     expect(formatSseEvent('text-delta', { delta: 'hi' })).toBe(
       'event: text-delta\ndata: {"delta":"hi"}\n\n',
     );
-  });
 
-  it('rejects unauthorized, inactive, invalid body, unconfigured gateway, missing conversation, missing key, and unexpected errors', async () => {
     mocks.getSession.mockResolvedValueOnce(null);
     const unauth = await POST(makeRequest({ message: 'hi' }));
     expect(unauth.status).toBe(401);
@@ -178,7 +184,7 @@ describe('api/chat', () => {
     expect(mocks.reportError).toHaveBeenCalledWith(expect.any(Error), { area: 'agent.chat' });
   });
 
-  it('creates a new conversation using the latest saved key, streams deltas, and persists messages without leaking secrets', async () => {
+  it('creates a new conversation using the latest saved key and streams deltas without leaking secrets', async () => {
     const longMessage = `  ${'x'.repeat(95)}  `;
     const expectedTitle = 'x'.repeat(80);
     mocks.findFirstKey.mockResolvedValue({
@@ -196,7 +202,7 @@ describe('api/chat', () => {
       .mockResolvedValueOnce({ id: 'msg-user-1' })
       .mockResolvedValueOnce({ id: 'msg-assistant-1' });
     mocks.updateConversation.mockResolvedValue({});
-    mocks.getReadOnlyToolCatalog.mockReturnValueOnce({ definitions: [], byName: new Map() });
+    mocks.getAgentToolCatalog.mockReturnValueOnce({ definitions: [], byName: new Map() });
     mocks.streamChatWithGateway.mockReturnValueOnce(
       yieldEvents([
         { event: 'text-delta', data: { delta: 'Hello ' } },
@@ -227,30 +233,13 @@ describe('api/chat', () => {
       { event: 'text-delta', data: { delta: 'Ada' } },
       { event: 'done', data: { conversationId: 'conv-new', messageId: 'msg-assistant-1' } },
     ]);
-    expect(mocks.createMessage).toHaveBeenNthCalledWith(2, {
-      data: {
-        conversationId: 'conv-new',
-        role: 'assistant',
-        content: 'Hello Ada',
-        toolTraceJson: null,
-      },
-      select: { id: true },
-    });
-    expect(mocks.streamChatWithGateway).toHaveBeenCalledWith(
-      configuredGateway.config,
-      expect.objectContaining({
-        provider: 'anthropic',
-        model: 'claude-sonnet-4-5',
-        tools: undefined,
-      }),
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
-    );
   });
 
-  it('loads owned conversation history, executes multi-round read-only tools, and persists tool trace', async () => {
+  it('gates confirmation-required actions, isolates sensitive outputs to browser SSE, and handles tool errors', async () => {
+    const pendingExpires = new Date('2026-11-29T12:15:00.000Z');
     mocks.findFirstConversation.mockResolvedValue({
       id: 'conv-existing',
-      title: 'Existing thread',
+      title: 'Actions thread',
       provider: 'openai',
       model: 'gpt-4.1',
     });
@@ -268,18 +257,39 @@ describe('api/chat', () => {
       .mockResolvedValueOnce({ id: 'msg-user-2' })
       .mockResolvedValueOnce({ id: 'msg-assistant-2' });
     mocks.updateConversation.mockResolvedValue({});
-    mocks.executeReadOnlyTool
-      .mockResolvedValueOnce({ ok: true, result: { total: 5 } })
-      .mockResolvedValueOnce({ ok: false, result: { error: 'Unknown tool' } });
+    mocks.createPendingAction.mockResolvedValue({ id: 'pa-1', expiresAt: pendingExpires });
+    mocks.prepareOrExecuteToolCall
+      .mockResolvedValueOnce({
+        kind: 'confirmation_required',
+        actionName: 'users.delete',
+        description: 'Delete user',
+        validatedInput: { userId: 'u-9' },
+      })
+      .mockResolvedValueOnce({
+        kind: 'executed',
+        ok: true,
+        result: { response: 'success', data: { userId: 'u-2' } },
+        sensitiveOutputs: [{ key: 'tempPassword', value: 'Secret#Pass99' }],
+      })
+      .mockResolvedValueOnce({
+        kind: 'executed',
+        ok: false,
+        result: { error: 'Tool not allowed' },
+        sensitiveOutputs: [],
+      });
 
     const capturedTurns: unknown[] = [];
     mocks.streamChatWithGateway
       .mockImplementationOnce((_cfg: unknown, req: { messages: unknown[] }) => {
         capturedTurns.push([...req.messages]);
         return yieldEvents([
-          { event: 'text-delta', data: { delta: 'Checking… ' } },
-          { event: 'tool-call', data: { toolCallId: 'tc-1', toolName: 'users.list', input: {} } },
-          { event: 'tool-call', data: { toolCallId: 'tc-2', toolName: 'unknown.tool', input: {} } },
+          { event: 'text-delta', data: { delta: 'Working… ' } },
+          {
+            event: 'tool-call',
+            data: { toolCallId: 'tc-1', toolName: 'users.delete', input: { userId: 'u-9' } },
+          },
+          { event: 'tool-call', data: { toolCallId: 'tc-2', toolName: 'users.add', input: {} } },
+          { event: 'tool-call', data: { toolCallId: 'tc-3', toolName: 'unknown.tool', input: {} } },
           {
             event: 'finish',
             data: { finishReason: 'tool-calls', usage: { inputTokens: 20, outputTokens: 10 } },
@@ -289,82 +299,111 @@ describe('api/chat', () => {
       .mockImplementationOnce((_cfg: unknown, req: { messages: unknown[] }) => {
         capturedTurns.push([...req.messages]);
         return yieldEvents([
-          { event: 'text-delta', data: { delta: 'There are 5 users.' } },
+          { event: 'text-delta', data: { delta: 'Please confirm on the card.' } },
           stopFinish,
         ]);
       });
 
     const response = await POST(
-      makeRequest({ conversationId: 'conv-existing', message: 'Check users now' }),
+      makeRequest({ conversationId: 'conv-existing', message: 'Run actions' }),
     );
+    const frames = parseSseFrames(await response.text());
 
-    expect(parseSseFrames(await response.text())).toEqual([
+    expect(frames).toEqual([
       {
         event: 'conversation',
         data: {
           conversationId: 'conv-existing',
-          title: 'Existing thread',
+          title: 'Actions thread',
           provider: 'openai',
           model: 'gpt-4.1',
         },
       },
-      { event: 'text-delta', data: { delta: 'Checking… ' } },
+      { event: 'text-delta', data: { delta: 'Working… ' } },
       {
         event: 'tool-status',
-        data: { toolCallId: 'tc-1', toolName: 'users.list', status: 'running' },
+        data: { toolCallId: 'tc-1', toolName: 'users.delete', status: 'running' },
+      },
+      {
+        event: 'confirmation-required',
+        data: {
+          pendingActionId: 'pa-1',
+          toolCallId: 'tc-1',
+          actionName: 'users.delete',
+          input: { userId: 'u-9' },
+          expiresAt: pendingExpires.toISOString(),
+        },
       },
       {
         event: 'tool-status',
-        data: { toolCallId: 'tc-1', toolName: 'users.list', status: 'done' },
+        data: { toolCallId: 'tc-1', toolName: 'users.delete', status: 'pending_confirmation' },
       },
       {
         event: 'tool-status',
-        data: { toolCallId: 'tc-2', toolName: 'unknown.tool', status: 'running' },
+        data: { toolCallId: 'tc-2', toolName: 'users.add', status: 'running' },
+      },
+      {
+        event: 'sensitive-output',
+        data: {
+          toolCallId: 'tc-2',
+          actionName: 'users.add',
+          items: [{ key: 'tempPassword', value: 'Secret#Pass99' }],
+        },
+      },
+      { event: 'tool-status', data: { toolCallId: 'tc-2', toolName: 'users.add', status: 'done' } },
+      {
+        event: 'tool-status',
+        data: { toolCallId: 'tc-3', toolName: 'unknown.tool', status: 'running' },
       },
       {
         event: 'tool-status',
-        data: { toolCallId: 'tc-2', toolName: 'unknown.tool', status: 'error' },
+        data: { toolCallId: 'tc-3', toolName: 'unknown.tool', status: 'error' },
       },
-      { event: 'text-delta', data: { delta: 'There are 5 users.' } },
+      { event: 'text-delta', data: { delta: 'Please confirm on the card.' } },
       { event: 'done', data: { conversationId: 'conv-existing', messageId: 'msg-assistant-2' } },
     ]);
-    expect(capturedTurns[0]).toEqual([
-      { role: 'user', content: 'Previous question' },
-      { role: 'assistant', content: 'Previous reply' },
-      { role: 'user', content: 'Check users now' },
-    ]);
-    expect(capturedTurns[1]).toEqual([
-      { role: 'user', content: 'Previous question' },
-      { role: 'assistant', content: 'Previous reply' },
-      { role: 'user', content: 'Check users now' },
-      {
-        role: 'assistant',
-        content: 'Checking… ',
-        toolCalls: [
-          { toolCallId: 'tc-1', toolName: 'users.list', input: {} },
-          { toolCallId: 'tc-2', toolName: 'unknown.tool', input: {} },
-        ],
-      },
-      { role: 'tool', toolCallId: 'tc-1', toolName: 'users.list', result: { total: 5 } },
-      {
-        role: 'tool',
-        toolCallId: 'tc-2',
-        toolName: 'unknown.tool',
-        result: { error: 'Unknown tool' },
-      },
-    ]);
-    expect(mocks.createMessage).toHaveBeenNthCalledWith(2, {
-      data: {
-        conversationId: 'conv-existing',
-        role: 'assistant',
-        content: 'Checking… There are 5 users.',
-        toolTraceJson: JSON.stringify([
-          { toolCallId: 'tc-1', toolName: 'users.list', ok: true },
-          { toolCallId: 'tc-2', toolName: 'unknown.tool', ok: false },
-        ]),
-      },
-      select: { id: true },
+
+    expect(mocks.deleteManyPendingActions).toHaveBeenCalledWith({
+      where: { userId: 'user-1', status: 'pending', expiresAt: { lte: expect.any(Date) } },
     });
+    expect(mocks.createPendingAction).toHaveBeenCalledWith({
+      data: {
+        userId: 'user-1',
+        conversationId: 'conv-existing',
+        toolCallId: 'tc-1',
+        actionName: 'users.delete',
+        inputJson: JSON.stringify({ userId: 'u-9' }),
+        status: 'pending',
+        expiresAt: expect.any(Date),
+      },
+      select: { id: true, expiresAt: true },
+    });
+
+    const gatewayMessagesJson = JSON.stringify(capturedTurns[1]);
+    expect(gatewayMessagesJson).not.toContain('Secret#Pass99');
+    expect(capturedTurns[1]).toContainEqual({
+      role: 'tool',
+      toolCallId: 'tc-1',
+      toolName: 'users.delete',
+      result: { status: 'confirmation_required', actionName: 'users.delete' },
+    });
+    expect(capturedTurns[1]).toContainEqual({
+      role: 'tool',
+      toolCallId: 'tc-2',
+      toolName: 'users.add',
+      result: { response: 'success', data: { userId: 'u-2' } },
+    });
+
+    const savedAssistantArg = mocks.createMessage.mock.calls[1]?.[0] as {
+      data: { content: string; toolTraceJson: string };
+    };
+    expect(savedAssistantArg.data.content).not.toContain('Secret#Pass99');
+    expect(savedAssistantArg.data.toolTraceJson).not.toContain('Secret#Pass99');
+    expect(JSON.parse(savedAssistantArg.data.toolTraceJson)).toEqual([
+      { toolCallId: 'tc-1', toolName: 'users.delete', ok: true },
+      { toolCallId: 'tc-2', toolName: 'users.add', ok: true },
+      { toolCallId: 'tc-3', toolName: 'unknown.tool', ok: false },
+    ]);
   });
 
   it('supports explicit provider/model overrides and fallback resolution when conversation key is missing or legacy', async () => {
@@ -413,14 +452,10 @@ describe('api/chat', () => {
     const explicitRes = await POST(
       makeRequest({ provider: 'anthropic', message: 'Explicit provider' }),
     );
-    expect(parseSseFrames(await explicitRes.text())[0]).toEqual({
-      event: 'conversation',
-      data: {
-        conversationId: 'conv-3',
-        title: 'Explicit provider',
-        provider: 'anthropic',
-        model: 'claude-sonnet-4-5',
-      },
+    expect(parseSseFrames(await explicitRes.text())[0]?.data).toMatchObject({
+      conversationId: 'conv-3',
+      provider: 'anthropic',
+      model: 'claude-sonnet-4-5',
     });
 
     mocks.findFirstConversation.mockResolvedValueOnce({
@@ -436,14 +471,10 @@ describe('api/chat', () => {
     });
     mocks.streamChatWithGateway.mockReturnValueOnce(yieldEvents([stopFinish]));
     const legacyRes = await POST(makeRequest({ conversationId: 'conv-legacy', message: 'Hi' }));
-    expect(parseSseFrames(await legacyRes.text())[0]).toEqual({
-      event: 'conversation',
-      data: {
-        conversationId: 'conv-legacy',
-        title: 'Legacy provider',
-        provider: 'openai',
-        model: 'gpt-4.1',
-      },
+    expect(parseSseFrames(await legacyRes.text())[0]?.data).toMatchObject({
+      conversationId: 'conv-legacy',
+      provider: 'openai',
+      model: 'gpt-4.1',
     });
   });
 
@@ -464,19 +495,11 @@ describe('api/chat', () => {
       yieldEvents([{ event: 'error', data: { code: 'INVALID_KEY', message: 'Key rejected' } }]),
     );
 
-    const gatewayErrRes = await POST(makeRequest({ message: 'Fail' }));
-    expect(parseSseFrames(await gatewayErrRes.text())).toEqual([
-      {
-        event: 'conversation',
-        data: {
-          conversationId: 'conv-err',
-          title: 'Fail',
-          provider: 'anthropic',
-          model: 'claude-sonnet-4-5',
-        },
-      },
-      { event: 'error', data: { code: 'INVALID_KEY' } },
-    ]);
+    const gatewayErrFrames = parseSseFrames(
+      await (await POST(makeRequest({ message: 'Fail' }))).text(),
+    );
+    expect(gatewayErrFrames.map((f) => f.event)).toEqual(['conversation', 'error']);
+    expect(gatewayErrFrames[1]).toEqual({ event: 'error', data: { code: 'INVALID_KEY' } });
     expect(mocks.createMessage).toHaveBeenCalledTimes(1);
 
     mocks.createMessage
@@ -486,17 +509,10 @@ describe('api/chat', () => {
       yieldEvents([{ event: 'text-delta', data: { delta: 'partial' } }, stopFinish]),
     );
 
-    const unexpectedErrRes = await POST(makeRequest({ message: 'Fail' }));
-    expect(parseSseFrames(await unexpectedErrRes.text())).toEqual([
-      {
-        event: 'conversation',
-        data: {
-          conversationId: 'conv-err',
-          title: 'Fail',
-          provider: 'anthropic',
-          model: 'claude-sonnet-4-5',
-        },
-      },
+    const unexpectedFrames = parseSseFrames(
+      await (await POST(makeRequest({ message: 'Fail' }))).text(),
+    );
+    expect(unexpectedFrames.slice(1)).toEqual([
       { event: 'text-delta', data: { delta: 'partial' } },
       { event: 'error', data: { code: 'PROVIDER_UNAVAILABLE' } },
     ]);

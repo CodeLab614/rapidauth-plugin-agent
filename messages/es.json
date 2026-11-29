@@ -123,6 +123,20 @@
     "toolRunning": "Consultando {tool}…",
     "toolDone": "Consultado {tool}",
     "toolError": "No se pudo consultar {tool}",
+    "toolPendingConfirmation": "Esperando confirmación: {tool}",
+    "confirmationTitle": "Confirmación necesaria",
+    "confirmationDescription": "Revisa los datos antes de ejecutar esta acción. Confirmar o cancelar se ejecuta directo sin gastar otro turno de IA.",
+    "confirmationActionLabel": "Acción",
+    "confirmationDetailsLabel": "Detalles",
+    "confirmButton": "Confirmar",
+    "confirmingButton": "Confirmando…",
+    "cancelActionButton": "Cancelar",
+    "cancellingButton": "Cancelando…",
+    "sensitiveOutputTitle": "Dato sensible — se muestra solo una vez",
+    "sensitiveOutputDescription": "Este valor nunca se envía a la IA ni se guarda en el historial. Cópialo ahora si lo necesitas.",
+    "copyButton": "Copiar",
+    "copiedButton": "Copiado",
+    "dismissButton": "Ocultar",
     "streamErrorFallback": "Se interrumpió la transmisión de la respuesta. Inténtalo de nuevo.",
     "userLabel": "Tú",
     "assistantLabel": "Asistente"
@@ -142,6 +156,9 @@
     "invalidModel": "Selecciona uno de los modelos verificados devueltos por el proveedor.",
     "notFound": "No se encontró una clave guardada para este proveedor.",
     "conversationNotFound": "No se encontró la conversación.",
+    "pendingActionExpired": "Esta solicitud de confirmación expiró o ya fue resuelta.",
+    "actionForbidden": "Ya no tienes permiso para ejecutar esta acción.",
+    "actionFailed": "No se pudo completar la acción. Revisa los detalles e inténtalo de nuevo.",
     "unexpected": "Ocurrió un problema al procesar tu solicitud. Inténtalo de nuevo."
   },
   "success": {
@@ -153,6 +170,8 @@
     "viewUpdated": "Vista del panel actualizada.",
     "conversationsLoaded": "Conversaciones cargadas.",
     "conversationLoaded": "Conversación cargada.",
-    "conversationDeleted": "Conversación eliminada."
+    "conversationDeleted": "Conversación eliminada.",
+    "actionConfirmed": "Acción confirmada y completada.",
+    "actionCancelled": "Acción cancelada."
   }
 }

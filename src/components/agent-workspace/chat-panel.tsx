@@ -3,6 +3,7 @@
 import type * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ArrowUp, KeyRound, Sparkles, Square } from 'lucide-react';
 import { Panel } from '@/components/panel';
 import { StatusNotice } from '@/components/status-notice';
@@ -17,6 +18,11 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import type { Locale } from '@/lib/i18n/locale';
 import type { ConversationMessageItem, ConversationSummary } from '../../actions/conversations';
+import type {
+  PendingActionSummary,
+  ResolvedPendingActionData,
+} from '../../actions/pending-actions';
+import type { SensitiveOutputItem } from '../../chat/action-tools';
 import { mapChatErrorMessage } from '../../chat/map-chat-error';
 import { parseChatSseStream } from '../../chat/parse-chat-sse';
 import type { AgentProvider } from '../../gateway/contract';
@@ -24,12 +30,17 @@ import type { ProviderKeySummary } from '../../keys/read-provider-keys';
 import { agentMessages } from '../../messages';
 import { ChatMessageList } from './chat-message-list';
 import type { LiveToolStatus, StreamingAssistantState } from './chat-message-list';
+import { PendingActionCard } from './pending-action-card';
+import { SensitiveOutputBanner } from './sensitive-output-banner';
 
-// Endpoint serving streaming read-only AI Agent conversations.
+// Endpoint serving streaming AI Agent conversations.
 const CHAT_API_PATH = '/api/extensions/agent/chat';
 
 // Route where users manage connected AI provider keys and gateway configuration.
 const AGENT_SETTINGS_PATH = '/dashboard/extensions/agent';
+
+// Stable empty fallback used when no initial pending confirmation cards are supplied.
+const EMPTY_PENDING_ACTIONS: PendingActionSummary[] = [];
 
 // Props accepted by the main conversational chat panel.
 export interface ChatPanelProps {
@@ -40,6 +51,7 @@ export interface ChatPanelProps {
   conversationTitle?: string | null;
   conversationProvider?: string | null;
   messages: ConversationMessageItem[];
+  initialPendingActions?: PendingActionSummary[];
   isLoadingConversation?: boolean;
   loadError?: string | null;
   onConversationUpsert: (summary: ConversationSummary) => void;
@@ -97,9 +109,31 @@ async function readHttpErrorCode(response: Response): Promise<string | null> {
 }
 
 /**
+ * Appends newly received browser-only sensitive output entries while skipping exact duplicates.
+ */
+function mergeSensitiveOutputs(
+  previous: SensitiveOutputItem[],
+  incoming: SensitiveOutputItem[],
+): SensitiveOutputItem[] {
+  if (incoming.length === 0) {
+    return previous;
+  }
+  const seen = new Set(previous.map((item) => `${item.key}:${item.value}`));
+  const next = [...previous];
+  for (const item of incoming) {
+    const id = `${item.key}:${item.value}`;
+    if (!seen.has(id)) {
+      seen.add(id);
+      next.push(item);
+    }
+  }
+  return next;
+}
+
+/**
  * Renders the conversational AI Agent panel with provider selection, scrollable
- * message history, live SSE streaming with read-only tool status pills, and an
- * abortable composer.
+ * message history, live SSE streaming with tool status pills, inline confirmation
+ * cards, temporary sensitive output display, and an abortable composer.
  */
 export function ChatPanel({
   locale,
@@ -109,11 +143,13 @@ export function ChatPanel({
   conversationTitle,
   conversationProvider,
   messages,
+  initialPendingActions = EMPTY_PENDING_ACTIONS,
   isLoadingConversation = false,
   loadError = null,
   onConversationUpsert,
   onMessagesChange,
 }: ChatPanelProps): React.JSX.Element {
+  const router = useRouter();
   const copy = agentMessages[locale];
   const [selectedProvider, setSelectedProvider] = useState<AgentProvider | ''>(() =>
     resolveInitialProvider(keys, conversationProvider),
@@ -123,6 +159,9 @@ export function ChatPanel({
   const [streamingAssistant, setStreamingAssistant] = useState<StreamingAssistantState | null>(
     null,
   );
+  const [streamPendingActions, setStreamPendingActions] = useState<PendingActionSummary[]>([]);
+  const [resolvedPendingIds, setResolvedPendingIds] = useState<string[]>([]);
+  const [sensitiveOutputs, setSensitiveOutputs] = useState<SensitiveOutputItem[]>([]);
   const [streamError, setStreamError] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -132,6 +171,13 @@ export function ChatPanel({
     : resolveInitialProvider(keys, conversationProvider);
   const canCompose = gatewayReady && keys.length > 0 && !isLoadingConversation;
   const visibleError = loadError ?? streamError;
+  const visiblePendingActions = [
+    ...initialPendingActions,
+    ...streamPendingActions.filter(
+      (streamItem) =>
+        !initialPendingActions.some((initialItem) => initialItem.id === streamItem.id),
+    ),
+  ].filter((item) => !resolvedPendingIds.includes(item.id));
 
   useEffect(
     () => () => {
@@ -145,10 +191,34 @@ export function ChatPanel({
     if (container) {
       container.scrollTop = container.scrollHeight;
     }
-  }, [messages, streamingAssistant]);
+  }, [messages, streamingAssistant, visiblePendingActions.length, sensitiveOutputs.length]);
 
   const handleStop = () => {
     abortControllerRef.current?.abort();
+  };
+
+  const handlePendingActionResolved = (
+    result: ResolvedPendingActionData,
+    resultMessage: string,
+  ) => {
+    setResolvedPendingIds((previous) =>
+      previous.includes(result.pendingActionId) ? previous : [...previous, result.pendingActionId],
+    );
+    setStreamPendingActions((previous) =>
+      previous.filter((item) => item.id !== result.pendingActionId),
+    );
+    if (result.sensitiveOutputs.length > 0) {
+      setSensitiveOutputs((previous) => mergeSensitiveOutputs(previous, result.sensitiveOutputs));
+    }
+    const assistantMessage: ConversationMessageItem = {
+      id: `pending-resolved-${result.pendingActionId}`,
+      role: 'assistant',
+      content: resultMessage,
+      toolTrace: [],
+      createdAt: new Date().toISOString(),
+    };
+    onMessagesChange((previous) => [...previous, assistantMessage]);
+    router.refresh();
   };
 
   const handleSubmit = async (event?: React.FormEvent<HTMLFormElement>) => {
@@ -220,6 +290,22 @@ export function ChatPanel({
         } else if (sseEvent.event === 'tool-status') {
           liveTools = upsertLiveToolStatus(liveTools, sseEvent.data);
           setStreamingAssistant({ content: accumulatedText, toolStatuses: liveTools });
+        } else if (sseEvent.event === 'confirmation-required') {
+          const nextPending: PendingActionSummary = {
+            id: sseEvent.data.pendingActionId,
+            toolCallId: sseEvent.data.toolCallId,
+            actionName: sseEvent.data.actionName,
+            input: sseEvent.data.input,
+            status: 'pending',
+            expiresAt: sseEvent.data.expiresAt,
+          };
+          setStreamPendingActions((previous) =>
+            previous.some((item) => item.id === nextPending.id)
+              ? previous
+              : [...previous, nextPending],
+          );
+        } else if (sseEvent.event === 'sensitive-output') {
+          setSensitiveOutputs((previous) => mergeSensitiveOutputs(previous, sseEvent.data.items));
         } else if (sseEvent.event === 'error') {
           streamErrored = true;
           setStreamError(mapChatErrorMessage(locale, sseEvent.data.code));
@@ -365,7 +451,25 @@ export function ChatPanel({
         streamingAssistant={streamingAssistant}
         isLoadingConversation={isLoadingConversation}
         scrollContainerRef={scrollContainerRef}
-      />
+      >
+        {sensitiveOutputs.length > 0 || visiblePendingActions.length > 0 ? (
+          <>
+            <SensitiveOutputBanner
+              locale={locale}
+              items={sensitiveOutputs}
+              onDismiss={() => setSensitiveOutputs([])}
+            />
+            {visiblePendingActions.map((action) => (
+              <PendingActionCard
+                key={action.id}
+                locale={locale}
+                pendingAction={action}
+                onResolved={handlePendingActionResolved}
+              />
+            ))}
+          </>
+        ) : null}
+      </ChatMessageList>
 
       <div className="border-t border-border/60 px-4 py-3 sm:px-6">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-2.5">

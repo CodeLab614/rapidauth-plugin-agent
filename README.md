@@ -4,12 +4,12 @@ An official RapidAuth plugin that lets signed-in users connect their own AI
 provider API keys (Anthropic, OpenAI, Google, and OpenRouter), verify them
 through [`CodeLab614/rapidauth-agent-gateway`](https://github.com/CodeLab614/rapidauth-agent-gateway),
 switch between the standard dashboard and a conversational AI Agent dashboard
-view, and run read-only streaming chat backed by persisted conversation history
-in English and Spanish.
+view, and run streaming chat backed by persisted conversation history and guided
+RapidAuth actions (reads and confirmed writes) in English and Spanish.
 
-## What `0.2.0` contributes
+## What `0.3.0` contributes
 
-Version `0.2.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`,
+Version `0.3.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`,
 `coreRange.before: "3.0.0"`) and installs under `plugins/agent/`.
 
 - **Dashboard page and navigation**: Mounts the provider keys and view settings
@@ -20,16 +20,34 @@ Version `0.2.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`
   [`src/dashboard-view.tsx`](src/dashboard-view.tsx) backed by
   `User.dashboardView` (`"dashboard"` | `"agent"`). When `"agent"` is active,
   signed-in users see the full conversational workspace with a conversation
-  sidebar, streaming chat panel, and an always-visible control to return to the
+  sidebar, streaming chat panel, inline action confirmation cards, one-time
+  sensitive output banners, and an always-visible control to return to the
   standard dashboard.
-- **Streaming chat API with read-only actions**: Contributes
-  `POST /api/extensions/agent/chat` ([`src/api/chat.ts`](src/api/chat.ts)),
-  which authenticates the user and role, persists messages, and streams
-  responses from `POST /v1/chat/stream` on `rapidauth-agent-gateway` `0.2.0`.
-  When the model requests tools, RapidAuth executes only `effect: "read"`
-  descriptors from `getActionCatalog(role)` (up to `5` rounds per turn), strips
-  every key declared in `sensitive.output`, and streams tool status updates back
-  to the client as Server-Sent Events.
+- **Full action catalog (`read` + `write`) with strict `sensitive.input`
+  filtering**: Contributes `POST /api/extensions/agent/chat`
+  ([`src/api/chat.ts`](src/api/chat.ts)), which authenticates the user and role,
+  persists messages, and streams responses from `POST /v1/chat/stream` on
+  `rapidauth-agent-gateway` (`0.2.0` or later). RapidAuth builds the tool
+  catalog from `getActionCatalog(role)` across RapidAuth core and any installed
+  plugins (both `effect: "read"` and `effect: "write"`), automatically excluding
+  any descriptor that declares `sensitive.input` so passwords or other sensitive
+  inputs never pass through chat history or the gateway.
+- **Explicit confirmation flow (`needsConfirmation`)**: Whenever a model-requested
+  action matches `needsConfirmation(descriptor)`, RapidAuth does not execute it
+  during the chat stream. Instead, it persists an `AgentPendingAction` row with a
+  15-minute expiration (`PENDING_ACTION_TTL_MS`), emits a `confirmation-required`
+  SSE event to the browser, and renders an inline confirmation card. Confirming
+  or cancelling resolves directly via `resolvePendingActionAction`
+  ([`src/actions/pending-actions.ts`](src/actions/pending-actions.ts)) without
+  an extra AI turn, re-verifying session ownership and current catalog role
+  before executing.
+- **Browser-only `sensitive.output` isolation**: Whenever an executed action
+  returns fields declared in `descriptor.sensitive.output` (for example,
+  `temporaryPassword`), RapidAuth extracts and strips them before returning the
+  tool result to the gateway or persisting `AgentMessage` records. Sensitive
+  outputs are delivered only to the browser (via the `sensitive-output` SSE event
+  or the confirmation action response) and displayed once in a banner with
+  **Copy** and **Dismiss** controls.
 - **Localized message catalogs**: [`messages/en.json`](messages/en.json) and
   [`messages/es.json`](messages/es.json) with identical key structures accessed
   through [`src/messages.ts`](src/messages.ts).
@@ -38,10 +56,13 @@ Version `0.2.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`
     `AgentKeyTrial` (`agent_key_trial`) linked to `User` with cascade delete,
     with
     [`prisma/migrations/20261129000000_agent_provider_keys/migration.sql`](prisma/migrations/20261129000000_agent_provider_keys/migration.sql).
-  - New in `0.2.0`: `User.dashboardView` (`@default("dashboard")`),
+  - From `0.2.0` (preserved): `User.dashboardView` (`@default("dashboard")`),
     `AgentConversation` (`agent_conversation`), and `AgentMessage`
     (`agent_message`) linked to `User` with cascade delete, with
     [`prisma/migrations/20261129010000_agent_chat_and_view/migration.sql`](prisma/migrations/20261129010000_agent_chat_and_view/migration.sql).
+  - New in `0.3.0`: `AgentPendingAction` (`agent_pending_action`) linked to
+    `User` and `AgentConversation` with cascade delete, with
+    [`prisma/migrations/20261129020000_agent_pending_actions/migration.sql`](prisma/migrations/20261129020000_agent_pending_actions/migration.sql).
 - **Host environment variables**: Declares `AGENT_GATEWAY_URL`,
   `AGENT_GATEWAY_TOKEN`, and `AGENT_KEYS_PUBLIC_KEY` in [`plugin.json`](plugin.json).
 
@@ -117,8 +138,8 @@ From your RapidAuth project (compatible with `>=2.12.0 <3.0.0`), preview the
 installation, apply it, install dependencies, and deploy the Prisma migrations:
 
 ```bash
-bun run plugin:install agent@0.2.0 --dry-run
-bun run plugin:install agent@0.2.0
+bun run plugin:install agent@0.3.0 --dry-run
+bun run plugin:install agent@0.3.0
 bun install
 bun run db:deploy
 ```
@@ -139,32 +160,35 @@ dashboard view to start a conversation.
 
 ## Source files
 
-| File                                                                                                                                       | Purpose                                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| [`plugin.json`](plugin.json)                                                                                                               | Plugin ID (`agent`), version (`0.2.0`), `coreRange`, required env vars, and contributions                          |
-| [`src/page.tsx`](src/page.tsx)                                                                                                             | Server Component mounted at `/dashboard/extensions/agent` (provider keys and dashboard view toggle)                |
-| [`src/dashboard-view.tsx`](src/dashboard-view.tsx)                                                                                         | Alternative `dashboardView` contribution backed by `User.dashboardView` (`"dashboard"` \| `"agent"`)               |
-| [`src/api/chat.ts`](src/api/chat.ts)                                                                                                       | Streaming `POST /api/extensions/agent/chat` route handler with read-only action loop and conversation persistence  |
-| [`src/messages.ts`](src/messages.ts)                                                                                                       | Typed loader for English and Spanish plugin message catalogs                                                       |
-| [`messages/en.json`](messages/en.json) and [`messages/es.json`](messages/es.json)                                                          | Localized UI, navigation, chat workspace, status, and error copy                                                   |
-| [`src/gateway/contract.ts`](src/gateway/contract.ts)                                                                                       | Closed provider enum, error codes, and Zod schemas for gateway Contract v1                                         |
-| [`src/gateway/config.ts`](src/gateway/config.ts)                                                                                           | Environment variable validation, HTTPS enforcement, and public key fingerprint derivation                          |
-| [`src/gateway/crypto.ts`](src/gateway/crypto.ts)                                                                                           | PEM normalization, canonical SPKI DER SHA-256 fingerprint, and RSA-OAEP SHA-256 encryption                         |
-| [`src/gateway/client.ts`](src/gateway/client.ts)                                                                                           | Typed HTTP client for `GET /v1/health` and `POST /v1/keys/test`                                                    |
-| [`src/gateway/chat-stream.ts`](src/gateway/chat-stream.ts)                                                                                 | Typed SSE client for `POST /v1/chat/stream` with secret redaction and chunked frame parsing                        |
-| [`src/chat/read-only-tools.ts`](src/chat/read-only-tools.ts)                                                                               | Read-only `getActionCatalog(role)` filtering, Zod-to-JSON-Schema mapping, `sensitive.output` stripping, and runner |
-| [`src/chat/system-prompt.ts`](src/chat/system-prompt.ts)                                                                                   | Localized read-only system prompt builder parameterized by user role and locale                                    |
-| [`src/chat/read-workspace-state.ts`](src/chat/read-workspace-state.ts)                                                                     | Server-side loader for workspace state (dashboard view, gateway readiness, saved keys, recent conversations)       |
-| [`src/chat/parse-chat-sse.ts`](src/chat/parse-chat-sse.ts)                                                                                 | Client-side SSE parser for `/api/extensions/agent/chat` response streams                                           |
-| [`src/chat/map-chat-error.ts`](src/chat/map-chat-error.ts)                                                                                 | Maps structured chat and gateway error codes to localized UI copy                                                  |
-| [`src/keys/read-provider-keys.ts`](src/keys/read-provider-keys.ts)                                                                         | Server-side page state loader combining gateway health, dashboard view preference, and sanitized saved keys        |
-| [`src/actions/provider-keys.ts`](src/actions/provider-keys.ts)                                                                             | Server actions to test, save, refresh models, update default model, and remove provider keys                       |
-| [`src/actions/conversations.ts`](src/actions/conversations.ts)                                                                             | Server actions to toggle `User.dashboardView` and list, load, or delete user-owned conversations                   |
-| [`src/actions/shared.ts`](src/actions/shared.ts)                                                                                           | Shared session checks, error mapping, and trial helpers for server actions                                         |
-| [`src/components/`](src/components/)                                                                                                       | Client UI for provider keys, view toggle, and the `agent-workspace/` conversational shell and sidebar              |
-| [`prisma/schema.prisma`](prisma/schema.prisma)                                                                                             | Prisma models `AgentProviderKey`, `AgentKeyTrial`, `AgentConversation`, and `AgentMessage`                         |
-| [`prisma/migrations/20261129000000_agent_provider_keys/migration.sql`](prisma/migrations/20261129000000_agent_provider_keys/migration.sql) | Initial PostgreSQL migration (`0.1.0`) for provider keys and temporary verification trials                         |
-| [`prisma/migrations/20261129010000_agent_chat_and_view/migration.sql`](prisma/migrations/20261129010000_agent_chat_and_view/migration.sql) | PostgreSQL migration (`0.2.0`) adding `User.dashboardView`, `agent_conversation`, and `agent_message`              |
+| File                                                                                                                                           | Purpose                                                                                                                                         |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`plugin.json`](plugin.json)                                                                                                                   | Plugin ID (`agent`), version (`0.3.0`), `coreRange`, required env vars, and contributions                                                       |
+| [`src/page.tsx`](src/page.tsx)                                                                                                                 | Server Component mounted at `/dashboard/extensions/agent` (provider keys and dashboard view toggle)                                             |
+| [`src/dashboard-view.tsx`](src/dashboard-view.tsx)                                                                                             | Alternative `dashboardView` contribution backed by `User.dashboardView` (`"dashboard"` \| `"agent"`)                                            |
+| [`src/api/chat.ts`](src/api/chat.ts)                                                                                                           | Streaming `POST /api/extensions/agent/chat` route handler with full action loop, confirmation staging, sensitive output isolation, and storage  |
+| [`src/messages.ts`](src/messages.ts)                                                                                                           | Typed loader for English and Spanish plugin message catalogs                                                                                    |
+| [`messages/en.json`](messages/en.json) and [`messages/es.json`](messages/es.json)                                                              | Localized UI, navigation, chat workspace, confirmation card, sensitive output, status, and error copy                                           |
+| [`src/gateway/contract.ts`](src/gateway/contract.ts)                                                                                           | Closed provider enum, error codes, and Zod schemas for gateway Contract v1                                                                      |
+| [`src/gateway/config.ts`](src/gateway/config.ts)                                                                                               | Environment variable validation, HTTPS enforcement, and public key fingerprint derivation                                                       |
+| [`src/gateway/crypto.ts`](src/gateway/crypto.ts)                                                                                               | PEM normalization, canonical SPKI DER SHA-256 fingerprint, and RSA-OAEP SHA-256 encryption                                                      |
+| [`src/gateway/client.ts`](src/gateway/client.ts)                                                                                               | Typed HTTP client for `GET /v1/health` and `POST /v1/keys/test`                                                                                 |
+| [`src/gateway/chat-stream.ts`](src/gateway/chat-stream.ts)                                                                                     | Typed SSE client for `POST /v1/chat/stream` with secret redaction and chunked frame parsing                                                     |
+| [`src/chat/action-tools.ts`](src/chat/action-tools.ts)                                                                                         | Full `getActionCatalog(role)` filtering (excludes `sensitive.input`), `needsConfirmation` gating, `sensitive.output` extraction, and runner     |
+| [`src/chat/read-only-tools.ts`](src/chat/read-only-tools.ts)                                                                                   | Read-only `getActionCatalog(role)` helpers and recursive `sensitive.output` key stripping                                                       |
+| [`src/chat/system-prompt.ts`](src/chat/system-prompt.ts)                                                                                       | Localized system prompt builder parameterized by user role and locale for guided read and confirmed write actions                               |
+| [`src/chat/read-workspace-state.ts`](src/chat/read-workspace-state.ts)                                                                         | Server-side loader for workspace state (dashboard view, gateway readiness, saved keys, recent conversations, pending actions)                   |
+| [`src/chat/parse-chat-sse.ts`](src/chat/parse-chat-sse.ts)                                                                                     | Client-side SSE parser for `/api/extensions/agent/chat` streams (including `confirmation-required` and `sensitive-output`)                      |
+| [`src/chat/map-chat-error.ts`](src/chat/map-chat-error.ts)                                                                                     | Maps structured chat and gateway error codes to localized UI copy                                                                               |
+| [`src/keys/read-provider-keys.ts`](src/keys/read-provider-keys.ts)                                                                             | Server-side page state loader combining gateway health, dashboard view preference, and sanitized saved keys                                     |
+| [`src/actions/provider-keys.ts`](src/actions/provider-keys.ts)                                                                                 | Server actions to test, save, refresh models, update default model, and remove provider keys                                                    |
+| [`src/actions/conversations.ts`](src/actions/conversations.ts)                                                                                 | Server actions to toggle `User.dashboardView` and list, load, or delete user-owned conversations                                                |
+| [`src/actions/pending-actions.ts`](src/actions/pending-actions.ts)                                                                             | Server action (`resolvePendingActionAction`) to atomically confirm or cancel pending actions without an extra AI turn                           |
+| [`src/actions/shared.ts`](src/actions/shared.ts)                                                                                               | Shared session checks, error mapping, and trial helpers for server actions                                                                      |
+| [`src/components/`](src/components/)                                                                                                           | Client UI for provider keys, view toggle, and `agent-workspace/` (chat shell, sidebar, inline confirmation cards, and sensitive output banners) |
+| [`prisma/schema.prisma`](prisma/schema.prisma)                                                                                                 | Prisma models `AgentProviderKey`, `AgentKeyTrial`, `AgentConversation`, `AgentMessage`, and `AgentPendingAction`                                |
+| [`prisma/migrations/20261129000000_agent_provider_keys/migration.sql`](prisma/migrations/20261129000000_agent_provider_keys/migration.sql)     | Initial PostgreSQL migration (`0.1.0`) for provider keys and temporary verification trials                                                      |
+| [`prisma/migrations/20261129010000_agent_chat_and_view/migration.sql`](prisma/migrations/20261129010000_agent_chat_and_view/migration.sql)     | PostgreSQL migration (`0.2.0`) adding `User.dashboardView`, `agent_conversation`, and `agent_message`                                           |
+| [`prisma/migrations/20261129020000_agent_pending_actions/migration.sql`](prisma/migrations/20261129020000_agent_pending_actions/migration.sql) | PostgreSQL migration (`0.3.0`) adding `agent_pending_action` for explicit user confirmations                                                    |
 
 ## Test from a RapidAuth host
 
@@ -178,8 +202,8 @@ publishing details:
    disposable plugin clone using the version declared in `plugin.json`.
 
    ```bash
-   git tag v0.2.0
-   git show v0.2.0:plugin.json
+   git tag v0.3.0
+   git show v0.3.0:plugin.json
    ```
 
 2. In the disposable RapidAuth checkout, add `"agent"` to
@@ -191,8 +215,8 @@ publishing details:
    and host checks:
 
    ```bash
-   bun run plugin:install agent@0.2.0 --dry-run
-   bun run plugin:install agent@0.2.0
+   bun run plugin:install agent@0.3.0 --dry-run
+   bun run plugin:install agent@0.3.0
    bun install
    bunx prisma validate
    bunx prisma generate
@@ -207,7 +231,7 @@ publishing details:
 4. Check the installed version and commit in `.setup/plugins.lock.json`. Point
    the host at a disposable PostgreSQL database, run `bun run db:deploy`, set
    `AGENT_GATEWAY_URL`, `AGENT_GATEWAY_TOKEN`, and `AGENT_KEYS_PUBLIC_KEY` to a
-   running local `rapidauth-agent-gateway` (`0.2.0`), and open
+   running local `rapidauth-agent-gateway` (`0.2.0` or later), and open
    `/dashboard/extensions/agent` with a test account.
 
 Some host tests exercise a pristine template and assume the plugin registry is

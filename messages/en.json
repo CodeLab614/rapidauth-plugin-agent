@@ -123,6 +123,20 @@
     "toolRunning": "Checking {tool}…",
     "toolDone": "Checked {tool}",
     "toolError": "Could not check {tool}",
+    "toolPendingConfirmation": "Waiting for confirmation: {tool}",
+    "confirmationTitle": "Confirmation required",
+    "confirmationDescription": "Review the action details before running it. Clicking Confirm or Cancel runs directly without an extra AI request.",
+    "confirmationActionLabel": "Action",
+    "confirmationDetailsLabel": "Details",
+    "confirmButton": "Confirm",
+    "confirmingButton": "Confirming…",
+    "cancelActionButton": "Cancel",
+    "cancellingButton": "Cancelling…",
+    "sensitiveOutputTitle": "Sensitive result — shown only once",
+    "sensitiveOutputDescription": "This value is never sent to the AI or saved in your conversation history. Copy it now if you need it.",
+    "copyButton": "Copy",
+    "copiedButton": "Copied",
+    "dismissButton": "Dismiss",
     "streamErrorFallback": "The response stream was interrupted. Please try again.",
     "userLabel": "You",
     "assistantLabel": "Assistant"
@@ -142,6 +156,9 @@
     "invalidModel": "Select one of the verified models returned by the provider.",
     "notFound": "No saved key was found for this provider.",
     "conversationNotFound": "Conversation not found.",
+    "pendingActionExpired": "This confirmation request expired or was already resolved.",
+    "actionForbidden": "You no longer have permission to run this action.",
+    "actionFailed": "The action could not be completed. Review the details and try again.",
     "unexpected": "Something went wrong while processing your request. Try again."
   },
   "success": {
@@ -153,6 +170,8 @@
     "viewUpdated": "Dashboard view updated.",
     "conversationsLoaded": "Conversations loaded.",
     "conversationLoaded": "Conversation loaded.",
-    "conversationDeleted": "Conversation deleted."
+    "conversationDeleted": "Conversation deleted.",
+    "actionConfirmed": "Action confirmed and completed.",
+    "actionCancelled": "Action cancelled."
   }
 }

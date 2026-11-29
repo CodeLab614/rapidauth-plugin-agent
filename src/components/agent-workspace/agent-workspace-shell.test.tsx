@@ -99,6 +99,7 @@ describe('AgentWorkspaceShell', () => {
           gatewayReady: true,
           keys: sampleState.keys,
           conversationId: null,
+          initialPendingActions: [],
         }),
       );
       expect(mocks.captureSidebar).toHaveBeenCalledWith(
