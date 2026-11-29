@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "starter",
+  "version": "0.1.0",
+  "coreRange": {
+    "since": "2.11.0",
+    "before": "3.0.0"
+  },
+  "contributions": [
+    { "kind": "page", "surface": "dashboard", "path": "", "source": "src/page.tsx" },
+    { "kind": "navigation", "path": "", "labelKey": "navigation.title" },
+    { "kind": "messages", "en": "messages/en.json", "es": "messages/es.json" }
+  ]
+}
