@@ -1,4 +1,9 @@
 {
-  "navigation": { "title": "Starter plugin" },
-  "page": { "title": "Starter plugin" }
+  "navigation": {
+    "title": "AI Agent"
+  },
+  "page": {
+    "title": "AI Agent",
+    "description": "Connect your AI provider keys and choose default models."
+  }
 }

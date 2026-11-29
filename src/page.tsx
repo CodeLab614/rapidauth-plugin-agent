@@ -1,17 +1,19 @@
-import { PageHeader, PageHeaderTitle } from '@/components/dashboard/page-header';
+import {
+  PageHeader,
+  PageHeaderDescription,
+  PageHeaderTitle,
+} from '@/components/dashboard/page-header';
 import { getRequestLocale } from '@/lib/i18n/server';
-import en from '../messages/en.json';
-import es from '../messages/es.json';
+import { agentMessages } from './messages';
 
-// Built-in catalogs for this example plugin.
-const messages = { en, es };
-
-/** Renders the starter's one dashboard page in the current project language. */
-export default async function StarterPage() {
+/** Renders the AI Agent dashboard page in the current project language. */
+export default async function AgentPage() {
   const locale = await getRequestLocale();
+  const { page } = agentMessages[locale];
   return (
     <PageHeader>
-      <PageHeaderTitle>{messages[locale].page.title}</PageHeaderTitle>
+      <PageHeaderTitle>{page.title}</PageHeaderTitle>
+      <PageHeaderDescription>{page.description}</PageHeaderDescription>
     </PageHeader>
   );
 }

@@ -1,4 +1,9 @@
 {
-  "navigation": { "title": "Plugin de ejemplo" },
-  "page": { "title": "Plugin de ejemplo" }
+  "navigation": {
+    "title": "Agente de IA"
+  },
+  "page": {
+    "title": "Agente de IA",
+    "description": "Conecta las claves de tus proveedores de IA y elige los modelos predeterminados."
+  }
 }
