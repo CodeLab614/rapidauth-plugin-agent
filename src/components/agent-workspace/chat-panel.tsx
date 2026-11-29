@@ -1,7 +1,7 @@
 'use client';
 
 import type * as React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowUp, KeyRound, Sparkles, Square } from 'lucide-react';
@@ -25,13 +25,16 @@ import type {
 import type { SensitiveOutputItem } from '../../chat/action-tools';
 import { mapChatErrorMessage } from '../../chat/map-chat-error';
 import { parseChatSseStream } from '../../chat/parse-chat-sse';
+import { appendDictatedText } from '../../chat/voice-recognition';
 import type { AgentProvider } from '../../gateway/contract';
 import type { ProviderKeySummary } from '../../keys/read-provider-keys';
 import { agentMessages } from '../../messages';
 import { ChatMessageList } from './chat-message-list';
 import type { LiveToolStatus, StreamingAssistantState } from './chat-message-list';
+import { useVoiceDictation } from './hooks/use-voice-dictation';
 import { PendingActionCard } from './pending-action-card';
 import { SensitiveOutputBanner } from './sensitive-output-banner';
+import { VoiceDictationButton } from './voice-dictation-button';
 
 // Endpoint serving streaming AI Agent conversations.
 const CHAT_API_PATH = '/api/extensions/agent/chat';
@@ -166,6 +169,14 @@ export function ChatPanel({
   const abortControllerRef = useRef<AbortController | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
+  const handleFinalTranscript = useCallback((text: string) => {
+    setDraft((previous) => appendDictatedText(previous, text));
+  }, []);
+  const voice = useVoiceDictation({
+    locale,
+    onFinalTranscript: handleFinalTranscript,
+  });
+
   const activeProvider: AgentProvider | '' = keys.some((item) => item.provider === selectedProvider)
     ? selectedProvider
     : resolveInitialProvider(keys, conversationProvider);
@@ -194,6 +205,7 @@ export function ChatPanel({
   }, [messages, streamingAssistant, visiblePendingActions.length, sensitiveOutputs.length]);
 
   const handleStop = () => {
+    voice.stop();
     abortControllerRef.current?.abort();
   };
 
@@ -227,6 +239,8 @@ export function ChatPanel({
     if (trimmed.length === 0 || !canCompose || isStreaming) {
       return;
     }
+
+    voice.stop();
 
     const userMessage: ConversationMessageItem = {
       id: `user-${Date.now()}`,
@@ -474,6 +488,24 @@ export function ChatPanel({
       <div className="border-t border-border/60 px-4 py-3 sm:px-6">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-2.5">
           {visibleError ? <StatusNotice tone="error" title={visibleError} /> : null}
+          {voice.error ? (
+            <StatusNotice tone="error" title={copy.chat.voice.errors[voice.error]} />
+          ) : null}
+          {voice.isListening ? (
+            <div
+              aria-live="polite"
+              className="flex items-center gap-2 rounded-xl bg-piece px-3 py-1.5 text-xs text-muted-foreground"
+            >
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 animate-pulse rounded-full bg-destructive"
+              />
+              <span className="font-medium text-foreground">{copy.chat.voice.listening}</span>
+              {voice.interimTranscript ? (
+                <span className="truncate">{voice.interimTranscript}</span>
+              ) : null}
+            </div>
+          ) : null}
 
           <form
             onSubmit={handleSubmit}
@@ -488,6 +520,13 @@ export function ChatPanel({
               disabled={!canCompose || isStreaming}
               rows={1}
               className="max-h-40 min-h-10 resize-none border-0 bg-transparent px-2 py-2 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
+            />
+            <VoiceDictationButton
+              locale={locale}
+              isSupported={voice.isSupported}
+              isListening={voice.isListening}
+              disabled={!canCompose || isStreaming}
+              onToggle={voice.toggle}
             />
             {isStreaming ? (
               <Button type="button" variant="destructive" size="sm" onClick={handleStop}>

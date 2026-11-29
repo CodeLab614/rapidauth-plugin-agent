@@ -139,7 +139,21 @@
     "dismissButton": "Dismiss",
     "streamErrorFallback": "The response stream was interrupted. Please try again.",
     "userLabel": "You",
-    "assistantLabel": "Assistant"
+    "assistantLabel": "Assistant",
+    "voice": {
+      "startButton": "Start voice dictation",
+      "stopButton": "Stop voice dictation",
+      "listening": "Listening…",
+      "unsupported": "Voice dictation is not supported in this browser.",
+      "errors": {
+        "permissionDenied": "Microphone permission was denied. Allow microphone access in your browser to use voice dictation.",
+        "noSpeech": "No speech was detected. Try speaking again.",
+        "noMicrophone": "No microphone was found on this device.",
+        "network": "Voice recognition failed due to a network error.",
+        "unsupported": "Voice dictation is not supported in this browser.",
+        "unknown": "Voice dictation could not be completed. Please try again."
+      }
+    }
   },
   "errors": {
     "session": "Sign in to manage your AI provider keys.",
