@@ -1,9 +1,17 @@
+import type * as React from 'react';
+import type { ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, vi } from 'vitest';
+import type { DashboardViewShellProps } from '@/lib/plugins/dashboard-view-types';
+import type { AgentWorkspaceState } from './chat/read-workspace-state';
+import type { AgentWorkspaceShell } from './components/agent-workspace/agent-workspace-shell';
 import agentDashboardView from './dashboard-view';
 
 const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
+  getSession: vi.fn(),
+  readAgentWorkspaceState: vi.fn(),
+  captureShell: vi.fn<(props: ComponentProps<typeof AgentWorkspaceShell>) => void>(),
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -13,6 +21,38 @@ vi.mock('@/lib/prisma', () => ({
     },
   },
 }));
+vi.mock('@/lib/auth', () => ({ getSession: mocks.getSession }));
+vi.mock('./chat/read-workspace-state', () => ({
+  readAgentWorkspaceState: mocks.readAgentWorkspaceState,
+}));
+vi.mock('./components/agent-workspace/agent-workspace-shell', () => ({
+  AgentWorkspaceShell: (props: ComponentProps<typeof AgentWorkspaceShell>) => {
+    mocks.captureShell(props);
+    const { children } = props;
+    return <div data-testid="agent-workspace-shell">{children}</div>;
+  },
+}));
+
+const sampleWorkspaceState: AgentWorkspaceState = {
+  dashboardView: 'agent',
+  gatewayReady: true,
+  keys: [],
+  conversations: [
+    {
+      id: 'conv-1',
+      title: 'Workspace check',
+      provider: 'anthropic',
+      model: 'claude-sonnet-4-5',
+      updatedAt: '2026-11-29T06:00:00.000Z',
+    },
+  ],
+};
+
+const sampleUser = {
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  role: 'user',
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -36,17 +76,61 @@ it('returns false when dashboardView is dashboard or the user row is missing', a
   await expect(agentDashboardView.isActive({ id: 'user-2' })).resolves.toBe(false);
 });
 
-it('renders its children inside the placeholder shell', () => {
-  const { Shell } = agentDashboardView;
-  const html = renderToStaticMarkup(
-    <Shell
-      user={{ name: 'Ada Lovelace', email: 'ada@example.com', role: 'user' }}
-      hasAdminAccess={false}
-      locale="en"
-    >
-      <main>Agent workspace</main>
-    </Shell>,
-  );
+it('loads workspace state for the signed-in user and resolves supported locales', async () => {
+  mocks.getSession.mockResolvedValue({ user: { id: 'user-1' } });
+  mocks.readAgentWorkspaceState.mockResolvedValue(sampleWorkspaceState);
 
-  expect(html).toContain('<main>Agent workspace</main>');
+  const Shell = agentDashboardView.Shell as (
+    props: DashboardViewShellProps,
+  ) => Promise<React.JSX.Element>;
+
+  const element = await Shell({
+    user: sampleUser,
+    hasAdminAccess: false,
+    locale: 'es',
+    children: <section>Agent route</section>,
+  });
+  const html = renderToStaticMarkup(element);
+
+  expect(html).toContain('data-testid="agent-workspace-shell"');
+  expect(html).toContain('<section>Agent route</section>');
+  expect(mocks.readAgentWorkspaceState).toHaveBeenCalledWith('user-1');
+  expect(mocks.captureShell).toHaveBeenCalledWith(
+    expect.objectContaining({
+      user: sampleUser,
+      locale: 'es',
+      initialState: sampleWorkspaceState,
+    }),
+  );
+});
+
+it('falls back to empty workspace state and English locale when session is missing or locale is unsupported', async () => {
+  mocks.getSession.mockResolvedValue(null);
+
+  const Shell = agentDashboardView.Shell as (
+    props: DashboardViewShellProps,
+  ) => Promise<React.JSX.Element>;
+
+  const element = await Shell({
+    user: sampleUser,
+    hasAdminAccess: false,
+    locale: 'fr',
+    children: <section>Fallback route</section>,
+  });
+  const html = renderToStaticMarkup(element);
+
+  expect(html).toContain('<section>Fallback route</section>');
+  expect(mocks.readAgentWorkspaceState).not.toHaveBeenCalled();
+  expect(mocks.captureShell).toHaveBeenCalledWith(
+    expect.objectContaining({
+      user: sampleUser,
+      locale: 'en',
+      initialState: {
+        dashboardView: 'agent',
+        gatewayReady: false,
+        keys: [],
+        conversations: [],
+      },
+    }),
+  );
 });

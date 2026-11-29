@@ -76,6 +76,57 @@
       "loading": "Eliminando…"
     }
   },
+  "viewToggle": {
+    "title": "Vista del panel",
+    "description": "Elige si quieres abrir el panel clásico o el espacio de trabajo del Agente de IA de forma predeterminada.",
+    "activeDashboard": "Panel clásico activo",
+    "activeAgent": "Vista de Agente de IA activa",
+    "switchToAgent": "Cambiar a vista de Agente de IA",
+    "switchToDashboard": "Cambiar al panel clásico",
+    "switching": "Cambiando vista…"
+  },
+  "workspace": {
+    "title": "Agente de IA",
+    "newChat": "Nuevo chat",
+    "backToDashboard": "Volver al panel",
+    "providerKeys": "Claves de proveedor",
+    "conversationsHeading": "Conversaciones",
+    "emptyConversations": "Aún no hay conversaciones. Inicia un nuevo chat para ver tu historial aquí.",
+    "openMenu": "Abrir menú de conversaciones",
+    "menuTitle": "Conversaciones",
+    "menuDescription": "Cambia entre chats guardados o vuelve al panel clásico.",
+    "deleteConversationAria": "Eliminar conversación {title}",
+    "confirmDelete": {
+      "title": "¿Eliminar conversación?",
+      "description": "Esto eliminará permanentemente «{title}» y todos sus mensajes de tu historial.",
+      "confirm": "Eliminar conversación",
+      "cancel": "Cancelar",
+      "loading": "Eliminando…"
+    },
+    "noKeysTitle": "Conecta una clave de proveedor para empezar a chatear",
+    "noKeysDescription": "Primero agrega una clave de Anthropic, OpenAI, Google u OpenRouter en la configuración del Agente de IA.",
+    "noKeysAction": "Conectar claves de proveedor",
+    "gatewayUnavailableTitle": "El gateway del agente no está disponible en este momento",
+    "gatewayUnavailableDescription": "Aún puedes consultar tus conversaciones guardadas o revisar la configuración del gateway.",
+    "gatewayUnavailableAction": "Abrir configuración"
+  },
+  "chat": {
+    "emptyTitle": "Pregunta lo que necesites sobre tu espacio de trabajo",
+    "emptyDescription": "Inicia una conversación abajo. El asistente puede ejecutar consultas de solo lectura permitidas para tu cuenta.",
+    "inputLabel": "Mensaje",
+    "inputPlaceholder": "Escribe un mensaje… (Enter para enviar, Shift+Enter para nueva línea)",
+    "sendButton": "Enviar",
+    "stopButton": "Detener",
+    "providerLabel": "Proveedor",
+    "loadingConversation": "Cargando conversación…",
+    "thinking": "Pensando…",
+    "toolRunning": "Consultando {tool}…",
+    "toolDone": "Consultado {tool}",
+    "toolError": "No se pudo consultar {tool}",
+    "streamErrorFallback": "Se interrumpió la transmisión de la respuesta. Inténtalo de nuevo.",
+    "userLabel": "Tú",
+    "assistantLabel": "Asistente"
+  },
   "errors": {
     "session": "Inicia sesión para administrar las claves de tus proveedores de IA.",
     "inactive": "Tu cuenta debe estar activa para administrar claves de proveedores de IA.",
