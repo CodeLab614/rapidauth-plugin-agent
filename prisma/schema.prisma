@@ -45,8 +45,9 @@ model AgentConversation {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  messages AgentMessage[]
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages       AgentMessage[]
+  pendingActions AgentPendingAction[]
 
   @@index([userId, updatedAt, id])
   @@map("agent_conversation")
@@ -64,4 +65,25 @@ model AgentMessage {
 
   @@index([conversationId, createdAt, id])
   @@map("agent_message")
+}
+
+model AgentPendingAction {
+  id             String    @id @default(cuid())
+  userId         String
+  conversationId String
+  toolCallId     String
+  actionName     String
+  inputJson      String
+  status         String    @default("pending")
+  expiresAt      DateTime
+  resolvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation AgentConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status, expiresAt])
+  @@index([conversationId, createdAt, id])
+  @@index([expiresAt])
+  @@map("agent_pending_action")
 }
