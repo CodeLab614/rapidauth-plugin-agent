@@ -119,3 +119,22 @@ it('redirects unauthenticated requests to /auth/login before reading provider ke
   expect(mocks.readAgentKeysPageState).not.toHaveBeenCalled();
   expect(mocks.findUniqueUser).not.toHaveBeenCalled();
 });
+
+it('omits the gateway badge when the gateway is unavailable', async () => {
+  const unavailableState: AgentKeysPageState = { ...sampleState, gatewayStatus: 'unreachable' };
+  mocks.readAgentKeysPageState.mockResolvedValueOnce(unavailableState);
+
+  const html = renderToStaticMarkup(await AgentPage());
+
+  expect(html).not.toContain(agentMessages.en.gateway.ready.title);
+});
+
+it('shows only the ready title when the gateway version is empty', async () => {
+  const unversionedState: AgentKeysPageState = { ...sampleState, gatewayVersion: '' };
+  mocks.readAgentKeysPageState.mockResolvedValueOnce(unversionedState);
+
+  const html = renderToStaticMarkup(await AgentPage());
+
+  expect(html).toContain(agentMessages.en.gateway.ready.title);
+  expect(html).not.toContain(' · ');
+});
