@@ -5,6 +5,20 @@ import { agentMessages } from '../../messages';
 import { ChatMessageList } from './chat-message-list';
 
 describe('ChatMessageList', () => {
+  it('keeps the scroll container positioned relative to its screen reader labels', () => {
+    const html = renderToStaticMarkup(
+      <ChatMessageList
+        locale="en"
+        messages={[]}
+        streamingAssistant={null}
+        isLoadingConversation={false}
+        scrollContainerRef={createRef<HTMLDivElement>()}
+      />,
+    );
+
+    expect(html).toMatch(/class="(?=[^"]*relative)(?=[^"]*overflow-y-auto)[^"]*"/);
+  });
+
   it('renders empty state when no messages or stream are active', () => {
     const html = renderToStaticMarkup(
       <ChatMessageList
