@@ -6,7 +6,7 @@ Guidelines for engineers and AI coding agents working in
 ## Plugin identity & compatibility
 
 - **Plugin ID**: `agent` (declared in [`plugin.json`](plugin.json))
-- **Current version**: `0.6.0`
+- **Current version**: `0.6.1`
 - **Host compatibility (`coreRange`)**: `since: "2.13.0"`, `before: "3.0.0"`
 - **Installed path inside RapidAuth**: `plugins/agent/`
 - **Dashboard route**: `/dashboard/extensions/agent`
@@ -176,6 +176,11 @@ the browser stream emits two guided-action events parsed by
    never reach the model. Tool pills and confirmations show readable action
    names. Requires RapidAuth `2.13.0` (new Monitor and user navigation reads and
    the exported security pieces).
+7. **`0.6.1`**: Secure cards follow the account's live state. Each chat turn
+   reads whether two-step verification is on and whether the account has a
+   password, offers only the cards that apply, tells the model that state, and
+   opens a card only when the latest message asks for it, so a finished 2FA
+   setup is never reopened.
 
 ## Code & quality standards
 

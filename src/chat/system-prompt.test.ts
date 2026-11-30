@@ -30,7 +30,9 @@ describe('chat/system-prompt', () => {
     const prompt = buildAgentSystemPrompt({ locale: 'en', role: 'user' });
 
     expect(prompt).toContain('call the matching ui_ tool');
-    expect(prompt).toContain('ui_enable_two_factor');
+    expect(prompt).toContain('only has the cards that apply to the account right now');
+    expect(prompt).toContain('only when the latest user message asks for that change');
+    expect(prompt).toContain('Never reopen a card because an earlier message mentioned it');
     expect(prompt).toContain('never ask the user to type passwords, codes or files in the chat');
   });
 
@@ -66,5 +68,16 @@ describe('chat/system-prompt', () => {
     expect(prompt).toContain('never say their role is user');
     expect(prompt).not.toContain('(role: user)');
     expect(unnamed).toContain('Current user: an administrator.');
+  });
+
+  it('states the live two-step verification state so earlier messages cannot mislead the model', () => {
+    const off = buildAgentSystemPrompt({ locale: 'en', role: 'user' });
+    const on = buildAgentSystemPrompt({ locale: 'es', role: 'admin', twoFactorEnabled: true });
+
+    expect(off).toContain('two-step verification is OFF');
+    expect(off).not.toContain('grants the admin actions');
+    expect(on).toContain('two-step verification is ON');
+    expect(on).toContain('overrides anything said earlier in the conversation');
+    expect(on).toContain('having it on is what grants the admin actions');
   });
 });

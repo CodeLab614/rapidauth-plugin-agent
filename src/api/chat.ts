@@ -14,7 +14,8 @@ import { MAX_TOOL_ROUNDS } from '../chat/read-only-tools';
 import type { ToolTraceEntry } from '../chat/read-only-tools';
 import { openSecureCard } from '../chat/open-secure-card';
 import { resolveReplyLocale } from '../chat/resolve-reply-locale';
-import { getSecureCardKind, SECURE_CARD_TOOL_DEFINITIONS } from '../chat/secure-cards';
+import { readHasPassword } from '../chat/read-has-password';
+import { getSecureCardKind, getSecureCardToolDefinitions } from '../chat/secure-cards';
 import { buildAgentSystemPrompt } from '../chat/system-prompt';
 import { streamChatWithGateway } from '../gateway/chat-stream';
 import type { ChatMessage, ChatToolCall } from '../gateway/chat-stream';
@@ -207,7 +208,7 @@ export async function POST(request: Request): Promise<Response> {
 
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { status: true, name: true, locale: true },
+      select: { status: true, name: true, locale: true, twoFactorEnabled: true },
     });
     if (user?.status !== 'active') {
       return jsonError(403, 'FORBIDDEN', 'Account must be active');
@@ -310,7 +311,16 @@ export async function POST(request: Request): Promise<Response> {
       userName: user.name,
       // An admin without two-factor authentication only gets the user catalog (core rule).
       adminNeedsTwoFactor: role === 'user' && session.user.role === 'admin',
+      twoFactorEnabled: user.twoFactorEnabled === true,
     });
+    // Only the secure cards that apply to the account now; any other ui_ call is refused as unknown.
+    const secureCardTools = getSecureCardToolDefinitions({
+      twoFactorEnabled: user.twoFactorEnabled === true,
+      hasPassword: await readHasPassword(session.user.id),
+    });
+    const offeredCardTools = new Set(secureCardTools.map((tool) => tool.name));
+    const getOfferedCard = (toolName: string) =>
+      offeredCardTools.has(toolName) ? getSecureCardKind(toolName) : null;
     const turnMessages: ChatMessage[] = [
       ...priorMessages,
       { role: 'user', content: parsedBody.data.message },
@@ -350,7 +360,7 @@ export async function POST(request: Request): Promise<Response> {
                   : {}),
                 system: systemPrompt,
                 messages: turnMessages,
-                tools: [...toolCatalog.definitions, ...SECURE_CARD_TOOL_DEFINITIONS],
+                tools: [...toolCatalog.definitions, ...secureCardTools],
               },
               { signal: request.signal },
             )) {
@@ -379,13 +389,13 @@ export async function POST(request: Request): Promise<Response> {
 
             // UI tools only open a secure card in the browser; nothing runs here.
             for (const call of roundToolCalls) {
-              const card = getSecureCardKind(call.toolName);
+              const card = getOfferedCard(call.toolName);
               if (card) {
                 openSecureCard({ call, card, emit, toolTrace, turnMessages });
               }
             }
 
-            for (const call of roundToolCalls.filter((item) => !getSecureCardKind(item.toolName))) {
+            for (const call of roundToolCalls.filter((item) => !getOfferedCard(item.toolName))) {
               const actionRef = withActionName(toolCatalog.byName, call.toolName);
               emit('tool-status', {
                 toolCallId: call.toolCallId,
