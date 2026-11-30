@@ -6,7 +6,12 @@ import type { PendingActionSummary } from '../../actions/pending-actions';
 import type { ProviderKeySummary } from '../../keys/read-provider-keys';
 import { agentMessages } from '../../messages';
 import { ChatPanel } from './chat-panel';
+import type { ModelPicker } from './model-picker';
 import type { VoiceDictationButton } from './voice-dictation-button';
+
+const pickerMock = vi.hoisted(() => ({
+  capturePicker: vi.fn<(props: ComponentProps<typeof ModelPicker>) => void>(),
+}));
 
 const voiceMock = vi.hoisted(() => ({
   captureVoice: vi.fn<(props: ComponentProps<typeof VoiceDictationButton>) => void>(),
@@ -23,6 +28,16 @@ vi.mock('../../actions/pending-actions', () => ({
 vi.mock('../../actions/provider-keys', () => ({
   listSavedProviderModelsAction: vi.fn(),
 }));
+
+vi.mock('./model-picker', async (importOriginal) => {
+  const actual = await importOriginal<{ ModelPicker: typeof ModelPicker }>();
+  return {
+    ModelPicker: (props: ComponentProps<typeof ModelPicker>) => {
+      pickerMock.capturePicker(props);
+      return actual.ModelPicker(props);
+    },
+  };
+});
 
 vi.mock('./voice-dictation-button', () => ({
   VoiceDictationButton: (props: ComponentProps<typeof VoiceDictationButton>) => {
@@ -98,10 +113,8 @@ describe('ChatPanel', () => {
       expect(html).toContain(copy.chat.emptyDescription);
       expect(html).toContain(copy.chat.inputPlaceholder);
       expect(html).toContain(copy.chat.sendButton);
-      expect(html).toContain(copy.chat.providerLabel);
-      expect(html).toContain(copy.chat.modelLabel);
-      expect(html).toContain(copy.chat.reasoningLabel);
       expect(html).toContain(copy.chat.composerHint);
+      expect(html).toContain(`aria-label="${copy.chat.modelPicker.triggerLabel}"`);
       expect(html).toContain(copy.workspace.chatDescription);
       expect(html).toContain('data-testid="voice-dictation-button"');
       expect(voiceMock.captureVoice).toHaveBeenCalledWith(
@@ -115,6 +128,38 @@ describe('ChatPanel', () => {
       );
     },
   );
+
+  it('wires the model picker with the connected keys, the saved models and the active selection', () => {
+    renderToStaticMarkup(
+      <ChatPanel
+        locale="en"
+        gatewayReady
+        keys={sampleKeys}
+        conversationId="conv-1"
+        conversationProvider="openai"
+        conversationModel="gpt-4.1"
+        messages={[]}
+        onConversationUpsert={vi.fn()}
+        onMessagesChange={vi.fn()}
+      />,
+    );
+
+    expect(pickerMock.capturePicker).toHaveBeenCalledWith(
+      expect.objectContaining({
+        locale: 'en',
+        keys: sampleKeys,
+        provider: 'openai',
+        model: 'gpt-4.1',
+        disabled: false,
+        modelsByProvider: {
+          anthropic: [{ id: 'claude-sonnet-4-5', name: 'Claude Sonnet 4.5' }],
+          openai: [{ id: 'gpt-4.1', name: 'GPT-4.1' }],
+        },
+        onModelChange: expect.any(Function),
+        onReasoningChange: expect.any(Function),
+      }),
+    );
+  });
 
   it('renders conversation history with user and assistant messages plus read-only tool pills', () => {
     const html = renderToStaticMarkup(

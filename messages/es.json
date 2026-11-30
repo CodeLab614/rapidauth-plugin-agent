@@ -113,12 +113,8 @@
     "inputPlaceholder": "Pregúntale al agente…",
     "sendButton": "Enviar",
     "stopButton": "Detener",
-    "providerLabel": "Proveedor",
-    "modelLabel": "Modelo",
-    "loadingModels": "Cargando modelos…",
-    "reasoningLabel": "Razonamiento",
     "reasoningOptions": {
-      "auto": "Automático",
+      "auto": "Auto",
       "low": "Bajo",
       "medium": "Medio",
       "high": "Alto"
@@ -169,7 +165,22 @@
         "unknown": "No se pudo completar el dictado por voz. Inténtalo de nuevo."
       }
     },
-    "composerHint": "Enter para enviar · Shift+Enter para otra línea"
+    "composerHint": "Enter para enviar · Shift+Enter para otra línea",
+    "modelPicker": {
+      "triggerLabel": "Elegir modelo y razonamiento",
+      "searchPlaceholder": "Buscar modelos…",
+      "empty": "Ningún modelo coincide con tu búsqueda.",
+      "loading": "Cargando modelos…",
+      "effortLabel": "Razonamiento",
+      "descriptions": {
+        "opus": "Para trabajo complejo y tareas del día a día",
+        "fable": "Para tus retos más difíciles",
+        "mythos": "Para el trabajo más exigente",
+        "sonnet": "El más eficiente para tareas sencillas",
+        "haiku": "El más rápido para respuestas cortas",
+        "previous": "Versión anterior"
+      }
+    }
   },
   "errors": {
     "session": "Inicia sesión para administrar las claves de tus proveedores de IA.",

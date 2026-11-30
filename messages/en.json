@@ -113,10 +113,6 @@
     "inputPlaceholder": "Ask the agent…",
     "sendButton": "Send",
     "stopButton": "Stop",
-    "providerLabel": "Provider",
-    "modelLabel": "Model",
-    "loadingModels": "Loading models…",
-    "reasoningLabel": "Reasoning",
     "reasoningOptions": {
       "auto": "Auto",
       "low": "Low",
@@ -169,7 +165,22 @@
         "unknown": "Voice dictation could not be completed. Please try again."
       }
     },
-    "composerHint": "Enter to send · Shift+Enter for a new line"
+    "composerHint": "Enter to send · Shift+Enter for a new line",
+    "modelPicker": {
+      "triggerLabel": "Choose model and reasoning",
+      "searchPlaceholder": "Search models…",
+      "empty": "No models match your search.",
+      "loading": "Loading models…",
+      "effortLabel": "Reasoning",
+      "descriptions": {
+        "opus": "For complex work and everyday tasks",
+        "fable": "For your toughest challenges",
+        "mythos": "For the most demanding work",
+        "sonnet": "Most efficient for simpler tasks",
+        "haiku": "Fastest for quick answers",
+        "previous": "Earlier version"
+      }
+    }
   },
   "errors": {
     "session": "Sign in to manage your AI provider keys.",

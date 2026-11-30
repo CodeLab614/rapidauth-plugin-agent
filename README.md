@@ -27,8 +27,8 @@ Version `0.5.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`
   (breadcrumb, Go to, account menu) and `CommandPalette`. Each conversation has
   its own route, `/dashboard/extensions/agent/chat/[conversationId]`, so the
   sidebar marks it and the link can be reloaded or shared. The chat shows a
-  `PageHeader`, Provider, Model and Reasoning selectors (the filter piece with
-  the language selector's radio menu), microphone dictation, inline action
+  `PageHeader`, one model and reasoning picker in the composer (Popover +
+  Command + Segmented; models in the CLI order, latest of each family first), microphone dictation, inline action
   confirmation cards, one-time sensitive output banners, a delete action and a
   header action to return to the classic dashboard. The agent replies in the
   language saved on the user's profile (`User.locale`). The view can

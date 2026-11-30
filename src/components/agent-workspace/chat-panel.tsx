@@ -24,7 +24,6 @@ import type { ProviderKeySummary } from '../../keys/read-provider-keys';
 import { agentMessages } from '../../messages';
 import { ChatMessageList } from './chat-message-list';
 import type { LiveToolStatus, StreamingAssistantState } from './chat-message-list';
-import { ChatModelControls } from './chat-model-controls';
 import {
   appendDictatedText,
   mergeSensitiveOutputs,
@@ -32,9 +31,10 @@ import {
   resolveInitialProvider,
   upsertLiveToolStatus,
 } from './chat-panel-helpers';
-import { useProviderModels } from './hooks/use-provider-models';
+import { useConnectedModels } from './hooks/use-connected-models';
 import { PendingActionCard } from './pending-action-card';
 import { SensitiveOutputBanner } from './sensitive-output-banner';
+import { ModelPicker } from './model-picker';
 import { VoiceDictationButton } from './voice-dictation-button';
 
 // Endpoint serving streaming AI Agent conversations.
@@ -111,15 +111,12 @@ export function ChatPanel({
   const activeProvider: AgentProvider | '' = keys.some((item) => item.provider === selectedProvider)
     ? selectedProvider
     : resolveInitialProvider(keys, conversationProvider);
-  const { models: providerModels, isLoading: isLoadingModels } = useProviderModels(
-    activeProvider,
-    keys,
-    gatewayReady,
-  );
+  const { modelsByProvider, isLoading: isLoadingModels } = useConnectedModels(keys, gatewayReady);
+  const providerModels = activeProvider ? (modelsByProvider[activeProvider] ?? []) : [];
   const activeKey = keys.find((item) => item.provider === activeProvider);
   const activeModel: string = providerModels.some((model) => model.id === selectedModel)
     ? selectedModel
-    : (providerModels[0]?.id ?? activeKey?.defaultModel ?? '');
+    : (activeKey?.defaultModel ?? providerModels[0]?.id ?? '');
 
   const canCompose = gatewayReady && keys.length > 0 && !isLoadingConversation;
   const visibleError = loadError ?? streamError;
@@ -145,11 +142,9 @@ export function ChatPanel({
     }
   }, [messages, streamingAssistant, visiblePendingActions.length, sensitiveOutputs.length]);
 
-  const handleProviderChange = (value: string) => {
-    const nextProvider = value as AgentProvider;
+  const handleModelChange = (nextProvider: AgentProvider, modelId: string) => {
     setSelectedProvider(nextProvider);
-    const nextKey = keys.find((item) => item.provider === nextProvider);
-    setSelectedModel(nextKey?.defaultModel ?? '');
+    setSelectedModel(modelId);
   };
 
   const handleStop = () => {
@@ -357,20 +352,6 @@ export function ChatPanel({
             </Button>
           ) : null}
         </div>
-
-        <ChatModelControls
-          locale={locale}
-          keys={keys}
-          activeProvider={activeProvider}
-          models={providerModels}
-          activeModel={activeModel}
-          isLoadingModels={isLoadingModels}
-          reasoningEffort={reasoningEffort}
-          disabled={isStreaming}
-          onProviderChange={handleProviderChange}
-          onModelChange={setSelectedModel}
-          onReasoningChange={setReasoningEffort}
-        />
       </header>
 
       {!gatewayReady || keys.length === 0 ? (
@@ -457,7 +438,19 @@ export function ChatPanel({
               <p className="hidden truncate pl-1.5 text-xs text-muted-foreground sm:block">
                 {copy.chat.composerHint}
               </p>
-              <div className="ml-auto flex items-center gap-1.5">
+              <div className="ml-auto flex min-w-0 items-center gap-1.5">
+                <ModelPicker
+                  locale={locale}
+                  keys={keys}
+                  modelsByProvider={modelsByProvider}
+                  isLoading={isLoadingModels}
+                  provider={activeProvider}
+                  model={activeModel}
+                  reasoningEffort={reasoningEffort}
+                  disabled={isStreaming}
+                  onModelChange={handleModelChange}
+                  onReasoningChange={setReasoningEffort}
+                />
                 <VoiceDictationButton
                   locale={locale}
                   disabled={!canCompose || isStreaming}
