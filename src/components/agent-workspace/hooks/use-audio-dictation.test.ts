@@ -1,332 +1,498 @@
+import {
+  audioTestEnv as env,
+  createFallbackDictationFetch,
+  createDictationReactMock,
+  createFakeAudioCapture,
+  flushDictationPromises,
+  mountAudioDictation,
+} from '../../../testing/live-dictation-test-helpers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioCaptureEnv } from '../../../chat/audio/types';
-import { useAudioDictation } from './use-audio-dictation';
 import type { UseAudioDictationOptions } from './use-audio-dictation';
-import { flushPromises, mountComponent } from '../../../testing/react-hook-runtime';
+import { useAudioDictation } from './use-audio-dictation';
 
-vi.mock('react', async () => {
-  const { reactMock } = await import('../../../testing/react-hook-runtime');
-  return {
-    ...reactMock,
-    useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
-  };
-});
+vi.mock('react', async () => createDictationReactMock());
 
-/** Mounts the hook with the shared fake React runtime. */
-function mount(options: UseAudioDictationOptions) {
-  return mountComponent(useAudioDictation, options);
-}
-
+// Capture spy shared by the mocked audio device module.
 const mocks = vi.hoisted(() => ({ startAudioCapture: vi.fn() }));
 vi.mock('../../../chat/audio/start-audio-capture', () => ({
   startAudioCapture: mocks.startAudioCapture,
 }));
 
-const env: AudioCaptureEnv = {
-  isSecureContext: true,
-  getUserMedia: vi.fn(),
-  createContext: vi.fn(),
-  createWorkletNode: vi.fn(),
-};
-
-/** Starts a fake capture at 16 kHz and returns its frame callback and release spy. */
-function fakeCapture(samples: number) {
-  const release = vi.fn();
-  mocks.startAudioCapture.mockImplementation(
-    async (_env: AudioCaptureEnv, onFrame: (frame: Float32Array) => void) => {
-      onFrame(new Float32Array(samples).fill(0.1));
-      return { sampleRate: 16_000, release };
-    },
+// Installs the standard fake capture on the hoisted audio spy.
+const fakeCapture = (samples: number) =>
+  createFakeAudioCapture(samples, (implementation) =>
+    mocks.startAudioCapture.mockImplementation(implementation),
   );
-  return release;
+
+// Creates a fetch stub that rejects live dictation and responds to transcription.
+const okFetch = createFallbackDictationFetch;
+
+// Waits for pending asynchronous continuations to settle.
+const flush = flushDictationPromises;
+
+// Mounts the production hook with the fake React runtime.
+function mount(options: UseAudioDictationOptions) {
+  return mountAudioDictation(useAudioDictation, options);
 }
 
-/** Waits for pending microtasks to settle. */
-const flush = async () => {
-  await flushPromises();
-};
-
-describe('useAudioDictation', () => {
+describe('useAudioDictation live paths', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
   });
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
+  it('reports unsupported and insecure capture environments', async () => {
+    const unsupported = mount({ locale: 'en', onTranscript: vi.fn(), getEnv: () => null });
+    await unsupported.current.start();
+    expect(unsupported.current.isSupported).toBe(false);
+    expect(unsupported.current.error).toBe('unknown');
 
-  const okFetch = (body: unknown, status = 200) =>
-    vi.fn<typeof fetch>().mockImplementation(async (input) => {
-      if (String(input).endsWith('/dictation')) {
-        return Response.json({ ok: false, code: 'LIVE_DICTATION_UNAVAILABLE' }, { status: 503 });
-      }
-      return new Response(JSON.stringify(body), { status });
-    });
-
-  it('reports support and unsupported environments', () => {
-    expect(
-      mount({ locale: 'en', onTranscript: vi.fn(), getEnv: () => env }).current.isSupported,
-    ).toBe(true);
-    const none = mount({ locale: 'en', onTranscript: vi.fn(), getEnv: () => null });
-    expect(none.current.isSupported).toBe(false);
-    void none.current.start();
-    expect(none.current.error).toBe('unknown');
-  });
-
-  it('reports insecure contexts', async () => {
-    const hook = mount({
+    const insecure = mount({
       locale: 'en',
       onTranscript: vi.fn(),
       getEnv: () => ({ ...env, isSecureContext: false }),
     });
-    await hook.current.start();
-    expect(hook.current.error).toBe('insecureContext');
-    hook.current.clearError();
-    expect(hook.current.error).toBeNull();
+    await insecure.current.start();
+    expect(insecure.current.error).toBe('insecureContext');
+    expect(mocks.startAudioCapture).not.toHaveBeenCalled();
   });
+  it('maps capture failures and ignores failures from a cancelled capture', async () => {
+    mocks.startAudioCapture.mockRejectedValueOnce({ name: 'NotAllowedError' });
+    const denied = mount({ locale: 'en', onTranscript: vi.fn(), getEnv: () => env });
+    await denied.current.start();
+    expect(denied.current.error).toBe('permissionDenied');
 
-  it('maps microphone permission errors and returns to idle', async () => {
-    mocks.startAudioCapture.mockRejectedValue(new DOMException('no', 'NotAllowedError'));
+    let rejectCapture: ((reason: Error) => void) | undefined;
+    mocks.startAudioCapture.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectCapture = reject;
+        }),
+    );
+    const cancelled = mount({ locale: 'en', onTranscript: vi.fn(), getEnv: () => env });
+    const starting = cancelled.current.start();
+    await flush();
+    cancelled.current.cancel();
+    rejectCapture?.(new Error('late capture failure'));
+    await starting;
+    expect(cancelled.current.error).toBeNull();
+    expect(cancelled.current.status).toBe('idle');
+  });
+  it('starts recording from the idle toggle and clears errors on request', async () => {
+    fakeCapture(16_000);
     const hook = mount({ locale: 'en', onTranscript: vi.fn(), getEnv: () => env });
-    await hook.current.start();
-    expect(hook.current.error).toBe('permissionDenied');
-    expect(hook.current.status).toBe('idle');
-  });
-
-  it('records, transcribes on stop and delivers the text', async () => {
-    const release = fakeCapture(16_000);
-    const onTranscript = vi.fn();
-    const fetchFn = okFetch({ text: ' hola mundo ' });
-    const hook = mount({ locale: 'es', onTranscript, getEnv: () => env, fetchFn });
-
-    await hook.current.start();
-    expect(hook.current.status).toBe('recording');
-    await hook.current.start();
-    expect(mocks.startAudioCapture).toHaveBeenCalledTimes(1);
-
-    vi.advanceTimersByTime(3000);
-    expect(hook.current.elapsedSeconds).toBe(3);
 
     hook.current.toggle();
     await flush();
-
-    expect(release).toHaveBeenCalled();
-    expect(fetchFn).toHaveBeenCalledTimes(2);
-    const body = JSON.parse(String(fetchFn.mock.calls[1][1]?.body)) as {
-      audio: string;
-      sampleRate: number;
-    };
-    expect(body.sampleRate).toBe(16_000);
-    expect(body.audio.length).toBeGreaterThan(0);
-    expect(onTranscript).toHaveBeenCalledWith('hola mundo');
-    expect(hook.current.status).toBe('idle');
+    expect(hook.current.status).toBe('recording');
+    expect(mocks.startAudioCapture).toHaveBeenCalledOnce();
+    hook.current.cancel();
+    hook.current.clearError();
+    expect(hook.current.error).toBeNull();
   });
-
-  it('falls back to full-recording transcription when live dictation is unavailable', async () => {
+  it('preserves recognized live phrases when the gateway finish request fails', async () => {
     fakeCapture(16_000);
-    const fetchFn = okFetch({ text: 'fallback transcript' });
+    const fetchFn = vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
+      const request = JSON.parse(String(init?.body)) as { action: string };
+      if (request.action === 'start') {
+        return Response.json({ ok: true, sessionId: 'finish-failed', chunkMaxSeconds: 2 });
+      }
+      if (request.action === 'chunk') {
+        return Response.json({ ok: true, finals: ['recognized'], partial: '' });
+      }
+      if (request.action === 'finish') {
+        return Response.json({ ok: false });
+      }
+      return Response.json({ ok: true });
+    });
     const onTranscript = vi.fn();
     const hook = mount({ locale: 'en', onTranscript, getEnv: () => env, fetchFn });
+
     await hook.current.start();
-    expect(hook.current.isLive).toBe(false);
     await hook.current.stop();
-    expect(onTranscript).toHaveBeenCalledWith('fallback transcript');
-    expect(fetchFn.mock.calls.map(([url]) => String(url))).toEqual([
-      '/api/extensions/agent/dictation',
-      '/api/extensions/agent/transcribe',
-    ]);
+
+    expect(hook.current.error).toBe('liveDictationFailed');
+    expect(onTranscript).toHaveBeenCalledWith('recognized');
+    expect(hook.current.status).toBe('idle');
+  });
+  it('reports a live chunk failure without inserting an empty transcript', async () => {
+    fakeCapture(16_000);
+    const fetchFn = vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
+      const request = JSON.parse(String(init?.body)) as { action: string };
+      if (request.action === 'start') {
+        return Response.json({ ok: true, sessionId: 'chunk-failed', chunkMaxSeconds: 2 });
+      }
+      return Promise.reject(new Error('offline'));
+    });
+    const onTranscript = vi.fn();
+    const hook = mount({ locale: 'en', onTranscript, getEnv: () => env, fetchFn });
+
+    await hook.current.start();
+    await vi.advanceTimersByTimeAsync(300);
+    await flush();
+
+    expect(hook.current.error).toBe('liveDictationFailed');
+    expect(onTranscript).not.toHaveBeenCalled();
+    expect(hook.current.status).toBe('idle');
+  });
+  it('leaves the composer unchanged when a live finish has no recognized words', async () => {
+    for (const failed of [true, false]) {
+      fakeCapture(16_000);
+      const fetchFn = vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
+        const request = JSON.parse(String(init?.body)) as { action: string };
+        if (request.action === 'start') {
+          return Response.json({ ok: true, sessionId: 'empty-finish', chunkMaxSeconds: 2 });
+        }
+        if (request.action === 'finish' && failed) {
+          return Response.json({ ok: false });
+        }
+        if (request.action === 'chunk') {
+          return Response.json({ ok: true, finals: [], partial: '' });
+        }
+        return Response.json({ ok: true, finals: [] });
+      });
+      const onTranscript = vi.fn();
+      const hook = mount({ locale: 'en', onTranscript, getEnv: () => env, fetchFn });
+
+      await hook.current.start();
+      await hook.current.stop();
+
+      expect(onTranscript).not.toHaveBeenCalled();
+      expect(hook.current.status).toBe('idle');
+    }
+  });
+  it('releases a capture that resolves after the recording was cancelled', async () => {
+    let resolveCapture:
+      ((capture: { sampleRate: number; release: () => void }) => void) | undefined;
+    const release = vi.fn();
+    mocks.startAudioCapture.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCapture = resolve;
+        }),
+    );
+    const fetchFn = vi.fn<typeof fetch>();
+    const hook = mount({ locale: 'en', onTranscript: vi.fn(), getEnv: () => env, fetchFn });
+
+    const starting = hook.current.start();
+    await flush();
+    await hook.current.stop();
+    hook.current.cancel();
+    resolveCapture?.({ sampleRate: 16_000, release });
+    await starting;
+
+    expect(release).toHaveBeenCalledOnce();
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(hook.current.status).toBe('idle');
+  });
+  it('throttles frequent microphone level updates while allowing later updates', async () => {
+    let onFrame: ((frame: Float32Array) => void) | undefined;
+    mocks.startAudioCapture.mockImplementation(async (_env, callback) => {
+      onFrame = callback;
+      return { sampleRate: 16_000, release: vi.fn() };
+    });
+    const hook = mount({
+      locale: 'en',
+      onTranscript: vi.fn(),
+      getEnv: () => env,
+    });
+
+    await hook.current.start();
+    await hook.current.start();
+    vi.advanceTimersByTime(100);
+    onFrame?.(new Float32Array(16_000).fill(0.1));
+    onFrame?.(new Float32Array(16_000).fill(0.1));
+
+    expect(mocks.startAudioCapture).toHaveBeenCalledOnce();
+    expect(hook.current.level).toBeGreaterThan(0);
+    hook.current.cancel();
   });
 
-  it('sends the chat selection and exposes the engine that transcribed', async () => {
+  it('stops recording when toggled and reports a failed transcription request', async () => {
     fakeCapture(16_000);
-    const fetchFn = okFetch({ text: 'hi', engine: 'openai' });
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(async () => Response.json({ ok: false }, { status: 503 }))
+      .mockRejectedValueOnce(new Error('offline'));
     const hook = mount({
       locale: 'en',
       onTranscript: vi.fn(),
       getEnv: () => env,
       fetchFn,
-      provider: 'openai',
-      model: 'gpt-x',
     });
-    expect(hook.current.engine).toBeNull();
-    await hook.current.start();
-    await hook.current.stop();
-    expect(JSON.parse(String(fetchFn.mock.calls[1][1]?.body))).toMatchObject({
-      provider: 'openai',
-      model: 'gpt-x',
-    });
-    expect(hook.current.engine).toBe('openai');
 
-    const noProvider = okFetch({ text: 'hi', engine: 'local' });
-    const second = mount({
-      locale: 'en',
-      onTranscript: vi.fn(),
-      getEnv: () => env,
-      fetchFn: noProvider,
-      provider: '',
-      model: 'ignored',
-    });
-    await second.current.start();
-    await second.current.stop();
-    const sent = JSON.parse(String(noProvider.mock.calls[1][1]?.body)) as object;
-    expect(sent).not.toHaveProperty('provider');
-    expect(sent).not.toHaveProperty('model');
-    expect(second.current.engine).toBe('local');
-  });
-
-  it('uses the global fetch and ignores empty transcripts', async () => {
-    fakeCapture(16_000);
-    const onTranscript = vi.fn();
-    const globalFetch = okFetch({ text: '   ' });
-    vi.stubGlobal('fetch', globalFetch);
-    const hook = mount({ locale: 'en', onTranscript, getEnv: () => env });
     await hook.current.start();
-    await hook.current.stop();
-    expect(globalFetch).toHaveBeenCalled();
-    expect(onTranscript).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
-  });
+    hook.current.toggle();
+    await flush();
 
-  it('skips transcription and reports no speech for short recordings', async () => {
-    fakeCapture(100);
-    const fetchFn = okFetch({ text: 'x' });
-    const hook = mount({ locale: 'en', onTranscript: vi.fn(), getEnv: () => env, fetchFn });
-    await hook.current.start();
-    await hook.current.stop();
-    expect(fetchFn.mock.calls.map(([url]) => String(url))).toEqual([
-      '/api/extensions/agent/dictation',
-    ]);
-    expect(hook.current.error).toBe('noSpeech');
     expect(hook.current.status).toBe('idle');
+    expect(hook.current.error).toBe('transcriptionFailed');
   });
 
-  it('skips transcription for silent recordings', async () => {
+  it('skips silent fallback recordings and maps an unsuccessful transcription response', async () => {
     mocks.startAudioCapture.mockImplementation(
       async (_env: AudioCaptureEnv, onFrame: (frame: Float32Array) => void) => {
         onFrame(new Float32Array(16_000).fill(0.001));
         return { sampleRate: 16_000, release: vi.fn() };
       },
     );
-    const fetchFn = okFetch({ text: 'you you' });
-    const hook = mount({ locale: 'en', onTranscript: vi.fn(), getEnv: () => env, fetchFn });
-    await hook.current.start();
-    await hook.current.stop();
-    expect(fetchFn.mock.calls.map(([url]) => String(url))).toEqual([
-      '/api/extensions/agent/dictation',
-    ]);
-    expect(hook.current.error).toBe('noSpeech');
-  });
-
-  it.each([
-    [413, { code: 'AUDIO_TOO_LONG' }, 'tooLong'],
-    [503, { code: 'TRANSCRIPTION_UNAVAILABLE' }, 'transcriptionUnavailable'],
-    [502, {}, 'transcriptionFailed'],
-  ])('maps a %i response to %s', async (status, body, code) => {
-    fakeCapture(16_000);
-    const hook = mount({
+    const silentFetch = okFetch({ text: 'ignored' });
+    const silent = mount({
       locale: 'en',
       onTranscript: vi.fn(),
       getEnv: () => env,
-      fetchFn: okFetch(body, status),
+      fetchFn: silentFetch,
     });
+    await silent.current.start();
+    await silent.current.stop();
+    expect(silent.current.error).toBe('noSpeech');
+    expect(silentFetch).toHaveBeenCalledOnce();
+
+    fakeCapture(16_000);
+    const failedFetch = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      if (String(input).endsWith('/dictation')) {
+        return Response.json({ ok: false }, { status: 503 });
+      }
+      return Response.json({ code: 'AUDIO_TOO_LONG' }, { status: 413 });
+    });
+    const failed = mount({
+      locale: 'en',
+      onTranscript: vi.fn(),
+      getEnv: () => env,
+      fetchFn: failedFetch,
+    });
+    await failed.current.start();
+    await failed.current.stop();
+    expect(failed.current.error).toBe('tooLong');
+
+    fakeCapture(16_000);
+    const unavailableFetch = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async (input) =>
+        String(input).endsWith('/dictation')
+          ? Response.json({ ok: false }, { status: 503 })
+          : Response.json({}, { status: 503 }),
+      );
+    const unavailable = mount({
+      locale: 'en',
+      onTranscript: vi.fn(),
+      getEnv: () => env,
+      fetchFn: unavailableFetch,
+    });
+    await unavailable.current.start();
+    await unavailable.current.stop();
+    expect(unavailable.current.error).toBe('transcriptionUnavailable');
+  });
+
+  it('uses global fetch when no replacement is supplied', async () => {
+    fakeCapture(16_000);
+    const actions: string[] = [];
+    const globalFetch = vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as { action?: string };
+      if (body.action) {
+        actions.push(body.action);
+        return Response.json({ ok: false }, { status: 503 });
+      }
+      return Response.json({ text: 'global words', engine: 'local' });
+    });
+    vi.stubGlobal('fetch', globalFetch);
+    const onTranscript = vi.fn();
+    const hook = mount({ locale: 'en', onTranscript, getEnv: () => env });
+
     await hook.current.start();
     await hook.current.stop();
-    expect(hook.current.error).toBe(code);
+
+    expect(onTranscript).toHaveBeenCalledWith('global words');
+    expect(hook.current.engine).toBe('local');
+    expect(actions).toEqual(['start']);
+  });
+
+  it('continues with an empty body when the transcription response JSON is invalid', async () => {
+    fakeCapture(16_000);
+    const invalidJsonResponse = Response.json({});
+    vi.spyOn(invalidJsonResponse, 'json').mockRejectedValue(new Error('invalid json'));
+    const fetchFn = createFallbackDictationFetch({});
+    vi.mocked(fetchFn).mockImplementation(async (input) =>
+      String(input).endsWith('/dictation')
+        ? Response.json({ ok: false }, { status: 503 })
+        : invalidJsonResponse,
+    );
+    const onTranscript = vi.fn();
+    const hook = mount({ locale: 'en', onTranscript, getEnv: () => env, fetchFn });
+
+    await hook.current.start();
+    await hook.current.stop();
+
+    expect(onTranscript).not.toHaveBeenCalled();
     expect(hook.current.status).toBe('idle');
   });
 
-  it('reports network failures and unparsable responses', async () => {
+  it('stops automatically at the maximum recording duration', async () => {
     fakeCapture(16_000);
+    const onTranscript = vi.fn();
     const hook = mount({
       locale: 'en',
-      onTranscript: vi.fn(),
+      onTranscript,
       getEnv: () => env,
-      fetchFn: vi.fn<typeof fetch>().mockRejectedValue(new Error('offline')),
+      fetchFn: okFetch({ text: 'timed recording' }),
     });
+
+    await hook.current.start();
+    await vi.advanceTimersByTimeAsync(120_000);
+    await flush();
+
+    expect(onTranscript).toHaveBeenCalledWith('timed recording');
+    expect(hook.current.status).toBe('idle');
+  });
+
+  it('records the engine returned by the full transcription route', async () => {
+    fakeCapture(16_000);
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async (input) =>
+        String(input).endsWith('/dictation')
+          ? Response.json({ ok: false, code: 'LIVE_DICTATION_UNAVAILABLE' }, { status: 503 })
+          : Response.json({ text: 'transcribed', engine: 'google' }),
+      );
+    const onTranscript = vi.fn();
+    const hook = mount({
+      locale: 'en',
+      onTranscript,
+      getEnv: () => env,
+      provider: 'openai',
+      model: 'whisper-1',
+      fetchFn,
+    });
+
     await hook.current.start();
     await hook.current.stop();
-    expect(hook.current.error).toBe('transcriptionFailed');
 
-    const bad = mount({
+    expect(onTranscript).toHaveBeenCalledWith('transcribed');
+    expect(hook.current.engine).toBe('google');
+    expect(JSON.parse(String(fetchFn.mock.calls[1][1]?.body))).toMatchObject({
+      provider: 'openai',
+      model: 'whisper-1',
+    });
+  });
+
+  it('ignores whitespace transcription and an unsupported engine value', async () => {
+    fakeCapture(16_000);
+    const empty = mount({
       locale: 'en',
       onTranscript: vi.fn(),
       getEnv: () => env,
-      fetchFn: vi.fn<typeof fetch>().mockResolvedValue(new Response('<html>', { status: 200 })),
+      fetchFn: okFetch({ text: '   ', engine: 'openai' }),
     });
-    await bad.current.start();
-    await bad.current.stop();
-    expect(bad.current.error).toBeNull();
-  });
+    await empty.current.start();
+    await empty.current.stop();
+    expect(empty.current.engine).toBeNull();
 
-  it('auto-stops at 120 seconds', async () => {
     fakeCapture(16_000);
-    const fetchFn = okFetch({ text: 'ok' });
-    const hook = mount({ locale: 'en', onTranscript: vi.fn(), getEnv: () => env, fetchFn });
-    await hook.current.start();
-    vi.advanceTimersByTime(120_500);
-    await vi.waitFor(() => expect(hook.current.status).toBe('idle'));
-    expect(fetchFn).toHaveBeenCalledTimes(2);
+    const onTranscript = vi.fn();
+    const unsupportedEngine = mount({
+      locale: 'en',
+      onTranscript,
+      getEnv: () => env,
+      fetchFn: okFetch({ text: 'heard words', engine: 'unsupported' }),
+    });
+    await unsupportedEngine.current.start();
+    await unsupportedEngine.current.stop();
+
+    expect(onTranscript).toHaveBeenCalledWith('heard words');
+    expect(unsupportedEngine.current.engine).toBeNull();
   });
 
-  it('cancel releases the microphone and aborts the request', async () => {
-    const release = fakeCapture(16_000);
-    let signal: AbortSignal | null | undefined;
-    const fetchFn = vi.fn<typeof fetch>().mockImplementation((url, init) => {
-      if (String(url).endsWith('/dictation')) {
+  it('ignores a transcription response after cancellation', async () => {
+    fakeCapture(16_000);
+    let resolveResponse: ((response: Response) => void) | undefined;
+    const fetchFn = vi.fn<typeof fetch>().mockImplementation((input) => {
+      if (String(input).endsWith('/dictation')) {
         return Promise.resolve(Response.json({ ok: false }, { status: 503 }));
       }
-      return new Promise((_resolve, reject) => {
-        signal = init?.signal;
-        signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      return new Promise<Response>((resolve) => {
+        resolveResponse = resolve;
       });
     });
     const onTranscript = vi.fn();
-    const hook = mount({ locale: 'en', onTranscript, getEnv: () => env, fetchFn });
+    const hook = mount({
+      locale: 'en',
+      onTranscript,
+      getEnv: () => env,
+      fetchFn,
+    });
+
     await hook.current.start();
-    const pending = hook.current.stop();
+    const stopping = hook.current.stop();
     await flush();
-    expect(hook.current.status).toBe('transcribing');
+    hook.current.toggle();
     hook.current.cancel();
-    await pending;
-    expect(signal?.aborted).toBe(true);
-    expect(release).toHaveBeenCalled();
+    resolveResponse?.(Response.json({ text: 'too late' }));
+    await stopping;
+
+    expect(onTranscript).not.toHaveBeenCalled();
     expect(hook.current.status).toBe('idle');
-    expect(hook.current.error).toBeNull();
+
+    fakeCapture(16_000);
+    let rejectResponse: ((reason: Error) => void) | undefined;
+    const rejectedFetch = vi.fn<typeof fetch>().mockImplementation((input) => {
+      if (String(input).endsWith('/dictation')) {
+        return Promise.resolve(Response.json({ ok: false }, { status: 503 }));
+      }
+      return new Promise<Response>((_resolve, reject) => {
+        rejectResponse = reject;
+      });
+    });
+    const rejected = mount({
+      locale: 'en',
+      onTranscript,
+      getEnv: () => env,
+      fetchFn: rejectedFetch,
+    });
+    await rejected.current.start();
+    const rejecting = rejected.current.stop();
+    await flush();
+    rejected.current.cancel();
+    rejectResponse?.(new Error('cancelled request'));
+    await rejecting;
+    expect(rejected.current.error).toBeNull();
   });
 
-  it('releases a capture that resolves after cancel and on unmount', async () => {
+  it('cancels a live session that starts after recording was cancelled', async () => {
     const release = vi.fn();
-    let resolveCapture: (value: unknown) => void = () => undefined;
-    mocks.startAudioCapture.mockReturnValue(
-      new Promise((resolve) => {
-        resolveCapture = resolve;
-      }),
-    );
-    const hook = mount({ locale: 'en', onTranscript: vi.fn(), getEnv: () => env });
+    mocks.startAudioCapture.mockResolvedValue({ sampleRate: 16_000, release });
+    let resolveStart: ((response: Response) => void) | undefined;
+    const fetchFn = vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
+      const request = JSON.parse(String(init?.body)) as { action: string };
+      if (request.action === 'start') {
+        return new Promise<Response>((resolve) => {
+          resolveStart = resolve;
+        });
+      }
+      return Promise.reject(new Error('offline'));
+    });
+    const hook = mount({
+      locale: 'en',
+      onTranscript: vi.fn(),
+      getEnv: () => env,
+      fetchFn,
+    });
+
     const starting = hook.current.start();
+    await flush();
     hook.current.cancel();
-    resolveCapture({ sampleRate: 16_000, release });
+    resolveStart?.(Response.json({ ok: true, sessionId: 'late-live', chunkMaxSeconds: 2 }));
     await starting;
-    expect(release).toHaveBeenCalled();
+    await flush();
 
-    const late = vi.fn();
-    mocks.startAudioCapture.mockRejectedValueOnce(new DOMException('x', 'NotFoundError'));
-    const second = mount({ locale: 'en', onTranscript: late, getEnv: () => env });
-    const secondStart = second.current.start();
-    second.current.cancel();
-    await secondStart;
-    expect(second.current.error).toBeNull();
-
-    const releaseThird = fakeCapture(16_000);
-    const third = mount({ locale: 'en', onTranscript: late, getEnv: () => env });
-    await third.current.start();
-    third.unmount();
-    expect(releaseThird).toHaveBeenCalled();
-  });
-
-  it('ignores toggle and stop while idle or transcribing', async () => {
-    const hook = mount({ locale: 'en', onTranscript: vi.fn(), getEnv: () => env });
-    await hook.current.stop();
-    expect(hook.current.status).toBe('idle');
+    expect(release).toHaveBeenCalledOnce();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(fetchFn.mock.calls[1][1]?.body))).toEqual({
+      action: 'cancel',
+      sessionId: 'late-live',
+    });
   });
 });

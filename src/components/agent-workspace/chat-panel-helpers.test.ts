@@ -59,6 +59,10 @@ describe('chat-panel-helpers', () => {
 
     const badJsonRes = new Response('plain error', { status: 500 });
     await expect(readHttpErrorCode(badJsonRes)).resolves.toBeNull();
+    await expect(readHttpErrorCode(Response.json(null, { status: 500 }))).resolves.toBeNull();
+    await expect(
+      readHttpErrorCode(Response.json({ code: 502 }, { status: 500 })),
+    ).resolves.toBeNull();
   });
 
   it('merges browser-only sensitive outputs while deduplicating exact key/value pairs', () => {

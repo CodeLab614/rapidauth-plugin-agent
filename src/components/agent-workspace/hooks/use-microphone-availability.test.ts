@@ -202,4 +202,81 @@ describe('useMicrophoneAvailability', () => {
   it('uses the browser environment by default', () => {
     expect(mount().current.status).toBe('checking');
   });
+
+  it('ignores a permission result that arrives after unmount', async () => {
+    let resolvePermission: ((value: PermissionStatus) => void) | undefined;
+    const queryPermission = vi.fn(
+      () =>
+        new Promise<PermissionStatus>((resolve) => {
+          resolvePermission = resolve;
+        }),
+    );
+    const hook = mount(() => env({ queryPermission }));
+
+    hook.unmount();
+    resolvePermission?.(permission('granted') as unknown as PermissionStatus);
+    await flush();
+
+    expect(hook.current.status).toBe('checking');
+  });
+
+  it('swallows unexpected probe failures from the initial, permission and device checks', async () => {
+    const initialFailure = Object.defineProperty(env(), 'isSecureContext', {
+      get: () => {
+        throw new Error('probe failed');
+      },
+    });
+    const initial = mount(() => initialFailure);
+    await flush();
+    expect(initial.current.status).toBe('checking');
+
+    const status = permission('granted');
+    let shouldFail = false;
+    const permissionEnv = Object.defineProperty(
+      env({
+        queryPermission: vi.fn().mockResolvedValue(status as unknown as PermissionStatus),
+      }),
+      'isSecureContext',
+      {
+        get: () => {
+          if (shouldFail) {
+            throw new Error('permission probe failed');
+          }
+          return true;
+        },
+      },
+    );
+    const permissionHook = mount(() => permissionEnv);
+    await flush();
+    shouldFail = true;
+    status.listeners[0]();
+    await flush();
+    expect(permissionHook.current.status).toBe('available');
+
+    shouldFail = false;
+    let deviceListener: (() => void) | undefined;
+    const deviceEnv = Object.defineProperty(
+      env({
+        onDeviceChange: (listener) => {
+          deviceListener = listener;
+          return vi.fn();
+        },
+      }),
+      'isSecureContext',
+      {
+        get: () => {
+          if (shouldFail) {
+            throw new Error('device probe failed');
+          }
+          return true;
+        },
+      },
+    );
+    const deviceHook = mount(() => deviceEnv);
+    await flush();
+    shouldFail = true;
+    deviceListener?.();
+    await flush();
+    expect(deviceHook.current.status).toBe('available');
+  });
 });
