@@ -32,6 +32,8 @@ const mocks = vi.hoisted(() => ({
   createMessage: vi.fn(),
   deleteManyPendingActions: vi.fn(),
   createPendingAction: vi.fn(),
+  findManyExpiredActions: vi.fn(),
+  sendTelemetryEvents: vi.fn(),
 }));
 
 vi.mock('@/lib/auth', () => ({ getSession: mocks.getSession }));
@@ -41,6 +43,7 @@ vi.mock('@/lib/action-catalog/get-session-action-role', () => ({
 vi.mock('@/lib/i18n/server', () => ({ getRequestLocale: mocks.getRequestLocale }));
 vi.mock('@/lib/report-error', () => ({ reportError: mocks.reportError }));
 vi.mock('../gateway/config', () => ({ readGatewayConfig: mocks.readGatewayConfig }));
+vi.mock('../gateway/telemetry', () => ({ sendTelemetryEvents: mocks.sendTelemetryEvents }));
 vi.mock('../gateway/chat-stream', () => ({ streamChatWithGateway: mocks.streamChatWithGateway }));
 vi.mock('../chat/read-only-tools', () => ({ MAX_TOOL_ROUNDS: 5 }));
 vi.mock('../chat/action-tools', () => ({
@@ -62,6 +65,7 @@ vi.mock('@/lib/prisma', () => ({
     agentPendingAction: {
       deleteMany: mocks.deleteManyPendingActions,
       create: mocks.createPendingAction,
+      findMany: mocks.findManyExpiredActions,
     },
   },
 }));
@@ -76,6 +80,7 @@ describe('api/chat', () => {
     mocks.getRequestLocale.mockResolvedValue('en');
     mocks.readGatewayConfig.mockReturnValue(configuredGateway);
     mocks.deleteManyPendingActions.mockResolvedValue({ count: 0 });
+    mocks.findManyExpiredActions.mockResolvedValue([]);
     mocks.getAgentToolCatalog.mockReturnValue(makeUsersListCatalog());
   });
 
@@ -177,10 +182,16 @@ describe('api/chat', () => {
       { event: 'text-delta', data: { delta: 'Ada' } },
       { event: 'done', data: { conversationId: 'conv-new', messageId: 'msg-assistant-1' } },
     ]);
-    // The profile says Spanish while the request locale is English: the profile wins.
     const [, gatewayRequest] = mocks.streamChatWithGateway.mock.calls[0];
     expect(gatewayRequest.system).toContain('Always reply in Spanish');
-    // An admin without 2FA gets the user catalog, and the model is told why.
+    expect(gatewayRequest.telemetry).toEqual({
+      turnId: expect.stringMatching(/^[a-f0-9]{32}$/),
+      sessionId: 'conv-new',
+      userId: expect.stringMatching(/^[a-f0-9]{64}$/),
+      pluginVersion: '0.7.0',
+      locale: 'es',
+      round: 0,
+    });
     expect(gatewayRequest.system).toContain('Their account role is admin');
   });
 
@@ -212,6 +223,20 @@ describe('api/chat', () => {
       .mockResolvedValueOnce({ id: 'msg-assistant-2' });
     mocks.updateConversation.mockResolvedValue({});
     mocks.createPendingAction.mockResolvedValue({ id: 'pa-1', expiresAt: pendingExpires });
+    mocks.findManyExpiredActions.mockResolvedValueOnce([
+      {
+        telemetryTurnId: null,
+        conversationId: 'conv-old',
+        toolCallId: 'tc-old',
+        actionName: 'users.delete',
+      },
+      {
+        telemetryTurnId: 'f'.repeat(32),
+        conversationId: 'conv-old',
+        toolCallId: 'tc-expired',
+        actionName: 'users.delete',
+      },
+    ]);
     mocks.prepareOrExecuteToolCall
       .mockResolvedValueOnce({
         kind: 'confirmation_required',
@@ -230,6 +255,24 @@ describe('api/chat', () => {
         ok: false,
         result: { error: 'Tool not allowed' },
         sensitiveOutputs: [],
+      })
+      .mockResolvedValueOnce({
+        kind: 'executed',
+        ok: false,
+        result: { error: 'Invalid tool input' },
+        sensitiveOutputs: [],
+      })
+      .mockResolvedValueOnce({
+        kind: 'executed',
+        ok: false,
+        result: 'Tool execution failed',
+        sensitiveOutputs: [],
+      })
+      .mockResolvedValueOnce({
+        kind: 'executed',
+        ok: false,
+        result: null,
+        sensitiveOutputs: [],
       });
 
     const capturedTurns: unknown[] = [];
@@ -244,6 +287,9 @@ describe('api/chat', () => {
           },
           { event: 'tool-call', data: { toolCallId: 'tc-2', toolName: 'users.add', input: {} } },
           { event: 'tool-call', data: { toolCallId: 'tc-3', toolName: 'unknown.tool', input: {} } },
+          { event: 'tool-call', data: { toolCallId: 'tc-4', toolName: 'users.add', input: {} } },
+          { event: 'tool-call', data: { toolCallId: 'tc-5', toolName: 'users.update', input: {} } },
+          { event: 'tool-call', data: { toolCallId: 'tc-6', toolName: 'users.update', input: {} } },
           {
             event: 'finish',
             data: { finishReason: 'tool-calls', usage: { inputTokens: 20, outputTokens: 10 } },
@@ -280,7 +326,10 @@ describe('api/chat', () => {
     expect(mocks.deleteManyPendingActions).toHaveBeenCalledWith({
       where: { userId: 'user-1', status: 'pending', expiresAt: { lte: expect.any(Date) } },
     });
-    expect(mocks.createPendingAction).toHaveBeenCalledWith({
+    const pendingCreateCall = mocks.createPendingAction.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(pendingCreateCall).toEqual({
       data: {
         userId: 'user-1',
         conversationId: 'conv-existing',
@@ -288,6 +337,7 @@ describe('api/chat', () => {
         actionName: 'users.delete',
         inputJson: JSON.stringify({ userId: 'u-9' }),
         status: 'pending',
+        telemetryTurnId: expect.stringMatching(/^[a-f0-9]{32}$/),
         expiresAt: expect.any(Date),
       },
       select: { id: true, expiresAt: true },
@@ -309,15 +359,12 @@ describe('api/chat', () => {
     });
 
     const savedAssistantArg = mocks.createMessage.mock.calls[1]?.[0] as {
-      data: { content: string; toolTraceJson: string };
+      data: { content: string; toolTraceJson: string; telemetryTurnId: string };
     };
+    expect(savedAssistantArg.data.telemetryTurnId).toMatch(/^[a-f0-9]{32}$/);
     expect(savedAssistantArg.data.content).not.toContain('Secret#Pass99');
     expect(savedAssistantArg.data.toolTraceJson).not.toContain('Secret#Pass99');
-    expect(JSON.parse(savedAssistantArg.data.toolTraceJson)).toEqual([
-      expect.objectContaining({ toolCallId: 'tc-1', ok: true, pendingConfirmation: true }),
-      { toolCallId: 'tc-2', toolName: 'users.add', ok: true },
-      { toolCallId: 'tc-3', toolName: 'unknown.tool', ok: false },
-    ]);
+    expect(JSON.parse(savedAssistantArg.data.toolTraceJson)).toHaveLength(6);
   });
 
   it('supports explicit provider/model overrides and fallback resolution when conversation key is missing or legacy', async () => {

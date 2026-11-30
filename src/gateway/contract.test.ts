@@ -16,6 +16,9 @@ import {
   plaintextApiKeySchema,
   providerModelSchema,
   agentProviderSchema,
+  chatTelemetryContextSchema,
+  telemetryEventsRequestSchema,
+  telemetryScoreRequestSchema,
 } from './contract';
 
 describe('gateway/contract', () => {
@@ -191,5 +194,79 @@ describe('gateway/contract', () => {
     expect(extractApiKeyLast4('1234')).toBe('1234');
     expect(extractApiKeyLast4('xy')).toBe('xy');
     expect(extractApiKeyLast4('')).toBe('');
+  });
+
+  it('validates chat context, content-free events, and feedback scores from the telemetry contract', () => {
+    const common = {
+      turnId: 'a'.repeat(32),
+      sessionId: 'conversation-1',
+      userId: 'b'.repeat(64),
+    };
+    expect(
+      chatTelemetryContextSchema.parse({
+        ...common,
+        pluginVersion: '0.8.0',
+        locale: 'es',
+        round: 0,
+      }),
+    ).toMatchObject({ turnId: common.turnId, round: 0 });
+    expect(
+      chatTelemetryContextSchema.safeParse({
+        ...common,
+        pluginVersion: '0.8.0',
+        locale: 'fr',
+        round: -1,
+      }).success,
+    ).toBe(false);
+    expect(
+      telemetryEventsRequestSchema.parse({
+        ...common,
+        events: [
+          {
+            type: 'confirmation',
+            toolCallId: 'call-1',
+            actionName: 'users.delete',
+            outcome: 'expired',
+            decidedAt: '2026-11-30T12:00:00.000Z',
+          },
+          {
+            type: 'turn',
+            totalMs: 20,
+            rounds: 1,
+            toolCalls: 0,
+            aborted: false,
+          },
+        ],
+      }).events,
+    ).toHaveLength(2);
+    expect(telemetryEventsRequestSchema.safeParse({ ...common, events: [] }).success).toBe(false);
+    expect(
+      telemetryEventsRequestSchema.safeParse({
+        ...common,
+        events: Array.from({ length: 51 }, () => ({
+          type: 'turn',
+          totalMs: 0,
+          rounds: 0,
+          toolCalls: 0,
+          aborted: false,
+        })),
+      }).success,
+    ).toBe(false);
+    expect(
+      telemetryScoreRequestSchema.parse({
+        ...common,
+        name: 'user-feedback',
+        value: -1,
+        comment: 'Needs work',
+      }).value,
+    ).toBe(-1);
+    expect(
+      telemetryScoreRequestSchema.safeParse({
+        ...common,
+        name: 'user-feedback',
+        value: 0,
+        comment: 'x'.repeat(501),
+      }).success,
+    ).toBe(false);
   });
 });

@@ -50,6 +50,7 @@ export interface ConversationMessageItem {
   content: string;
   toolTrace: ToolTraceEntry[];
   createdAt: string;
+  telemetryTurnId?: string | null;
 }
 
 // Full conversation payload including its bounded ordered messages and pending actions.
@@ -255,6 +256,7 @@ export async function getConversationAction(
           role: true,
           content: true,
           toolTraceJson: true,
+          telemetryTurnId: true,
           createdAt: true,
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -291,6 +293,7 @@ export async function getConversationAction(
         content: row.content,
         toolTrace: parseToolTrace(row.toolTraceJson),
         createdAt: row.createdAt.toISOString(),
+        telemetryTurnId: row.telemetryTurnId,
       })),
       pendingActions: pendingActionRows.map((row) => ({
         id: row.id,

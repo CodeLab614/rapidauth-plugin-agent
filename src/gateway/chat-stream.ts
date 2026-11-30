@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import type { GatewayConfig } from './config';
 import { gatewayErrorCodeSchema, gatewayErrorSchema } from './contract';
-import type { AgentProvider, GatewayErrorCode, ReasoningEffort } from './contract';
+import type {
+  AgentProvider,
+  ChatTelemetryContext,
+  GatewayErrorCode,
+  ReasoningEffort,
+} from './contract';
 
 // One tool invocation requested by the model during a streaming turn.
 export interface ChatToolCall {
@@ -32,6 +37,7 @@ export interface ChatStreamRequest {
   system?: string;
   messages: ChatMessage[];
   tools?: ChatToolDefinition[];
+  telemetry?: ChatTelemetryContext;
 }
 
 // Normalized finish reason emitted in the gateway SSE `finish` event.
@@ -41,6 +47,14 @@ export type ChatFinishReason = 'stop' | 'tool-calls' | 'length' | 'other';
 export interface ChatUsage {
   inputTokens: number;
   outputTokens: number;
+  cachedInputTokens?: number;
+  reasoningTokens?: number;
+}
+
+// Optional elapsed-time measurements emitted with a completed gateway generation.
+export interface ChatTimings {
+  firstTokenMs: number;
+  totalMs: number;
 }
 
 // Closed error code emitted when a chat stream fails before or during streaming.
@@ -52,7 +66,7 @@ export type ChatSseEvent =
   | { event: 'tool-call'; data: ChatToolCall }
   | {
       event: 'finish';
-      data: { finishReason: ChatFinishReason; usage: ChatUsage };
+      data: { finishReason: ChatFinishReason; usage: ChatUsage; timings?: ChatTimings };
     }
   | { event: 'error'; data: { code: ChatStreamErrorCode; message: string } };
 
@@ -86,7 +100,15 @@ const finishDataSchema = z.object({
   usage: z.object({
     inputTokens: z.number(),
     outputTokens: z.number(),
+    cachedInputTokens: z.number().optional(),
+    reasoningTokens: z.number().optional(),
   }),
+  timings: z
+    .object({
+      firstTokenMs: z.number(),
+      totalMs: z.number(),
+    })
+    .optional(),
 });
 
 // Zod schema for SSE `error` event payloads.
