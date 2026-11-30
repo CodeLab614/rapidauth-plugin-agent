@@ -242,7 +242,10 @@ describe('actions/conversations', () => {
           id: 'msg-2',
           role: 'assistant',
           content: 'There are 10 users.',
-          toolTraceJson: JSON.stringify([{ toolCallId: 'tc-1', toolName: 'users.list', ok: true }]),
+          toolTraceJson: JSON.stringify([
+            { toolCallId: 'tc-1', toolName: 'users_list', actionName: 'users.list', ok: true },
+            { toolCallId: 'tc-0', toolName: 'users.list', ok: true },
+          ]),
           createdAt: createdAt2,
         },
         {
@@ -286,7 +289,10 @@ describe('actions/conversations', () => {
               id: 'msg-2',
               role: 'assistant',
               content: 'There are 10 users.',
-              toolTrace: [{ toolCallId: 'tc-1', toolName: 'users.list', ok: true }],
+              toolTrace: [
+                { toolCallId: 'tc-1', toolName: 'users_list', actionName: 'users.list', ok: true },
+                { toolCallId: 'tc-0', toolName: 'users.list', ok: true },
+              ],
               createdAt: createdAt2.toISOString(),
             },
             {

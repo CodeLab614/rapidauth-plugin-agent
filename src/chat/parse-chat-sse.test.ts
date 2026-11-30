@@ -23,6 +23,17 @@ async function collectEvents(stream: ReadableStream<Uint8Array>): Promise<AgentC
 }
 
 describe('parseChatSseFrame', () => {
+  it('keeps the optional original action name on tool-status events', () => {
+    expect(
+      parseChatSseFrame(
+        'event: tool-status\ndata: {"toolCallId":"t1","toolName":"users_list","actionName":"users.list","status":"done"}',
+      ),
+    ).toEqual({
+      event: 'tool-status',
+      data: { toolCallId: 't1', toolName: 'users_list', actionName: 'users.list', status: 'done' },
+    });
+  });
+
   it('parses all valid event types including confirmation-required, sensitive-output, and pending_confirmation status', () => {
     expect(
       parseChatSseFrame(

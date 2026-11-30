@@ -28,8 +28,13 @@ describe('ChatMessageList', () => {
         streamingAssistant={{
           content: '',
           toolStatuses: [
-            { toolCallId: 't1', toolName: 'get_profile', status: 'running' },
-            { toolCallId: 't2', toolName: 'list_users', status: 'done' },
+            {
+              toolCallId: 't1',
+              toolName: 'profile_get',
+              actionName: 'profile.get',
+              status: 'running',
+            },
+            { toolCallId: 't2', toolName: 'users_list', actionName: 'users.list', status: 'done' },
             { toolCallId: 't3', toolName: 'get_logs', status: 'error' },
             {
               toolCallId: 't4',
@@ -45,10 +50,14 @@ describe('ChatMessageList', () => {
     const { chat } = agentMessages.es;
 
     expect(html).toContain(chat.thinking);
-    expect(html).toContain(chat.toolRunning.replace('{tool}', 'get_profile'));
-    expect(html).toContain(chat.toolDone.replace('{tool}', 'list_users'));
-    expect(html).toContain(chat.toolError.replace('{tool}', 'get_logs'));
-    expect(html).toContain(chat.toolPendingConfirmation.replace('{tool}', 'delete_user'));
+    expect(html).toContain(
+      chat.toolRunning.replace('{tool}', agentMessages.es.actionLabels.profileGet),
+    );
+    expect(html).toContain(
+      chat.toolDone.replace('{tool}', agentMessages.es.actionLabels.usersList),
+    );
+    expect(html).toContain(chat.toolError.replace('{tool}', 'get logs'));
+    expect(html).toContain(chat.toolPendingConfirmation.replace('{tool}', 'delete user'));
     expect(html).toContain('bg-data-orange/12');
   });
 

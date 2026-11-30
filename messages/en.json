@@ -241,5 +241,35 @@
         "fifth": "Ready"
       }
     }
+  },
+  "actionLabels": {
+    "dashboardOverview": "the dashboard overview",
+    "monitorVisitsIndicator": "the visits indicator",
+    "monitorSeoCheck": "the SEO check",
+    "usersAdd": "adding a user",
+    "usersEdit": "editing a user",
+    "usersChangeRole": "changing a user's role",
+    "usersToggleStatus": "changing a user's status",
+    "usersDelete": "deleting a user",
+    "usersBulkChangeRole": "changing the role of several users",
+    "usersBulkToggleStatus": "changing the status of several users",
+    "usersBulkDelete": "deleting several users",
+    "usersResetPassword": "resetting a user's password",
+    "usersResendInvitation": "resending a user's invitation",
+    "usersRecentActivity": "the recent user activity",
+    "usersSummary": "the user summary",
+    "profileGet": "your profile",
+    "profileUpdate": "updating your profile",
+    "profileSetLocale": "changing your language",
+    "profileUploadAvatar": "uploading your avatar",
+    "profileRemoveAvatar": "removing your avatar",
+    "usersList": "the user list",
+    "activityList": "the activity list",
+    "systemLogsList": "the system logs",
+    "profileListActivity": "your activity",
+    "profileListSessions": "your sessions",
+    "sessionsRevoke": "closing a session",
+    "sessionsRevokeSelected": "closing the selected sessions",
+    "sessionsRevokeOthers": "closing your other sessions"
   }
 }

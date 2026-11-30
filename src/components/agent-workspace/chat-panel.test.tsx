@@ -80,7 +80,7 @@ const sampleMessages: ConversationMessageItem[] = [
     role: 'assistant',
     content: 'There are 12 active users in total.',
     toolTrace: [
-      { toolCallId: 'call-1', toolName: 'get_users_summary', ok: true },
+      { toolCallId: 'call-1', toolName: 'users_summary', actionName: 'users.summary', ok: true },
       { toolCallId: 'call-2', toolName: 'get_system_logs', ok: false },
     ],
     createdAt: '2026-11-29T05:00:05.000Z',
@@ -183,8 +183,10 @@ describe('ChatPanel', () => {
     expect(html).toContain(chat.userLabel);
     expect(html).not.toContain('lucide-trash');
     expect(html).toContain(chat.assistantLabel);
-    expect(html).toContain(chat.toolDone.replace('{tool}', 'get_users_summary'));
-    expect(html).toContain(chat.toolError.replace('{tool}', 'get_system_logs'));
+    expect(html).toContain(
+      chat.toolDone.replace('{tool}', agentMessages.en.actionLabels.usersSummary),
+    );
+    expect(html).toContain(chat.toolError.replace('{tool}', 'get system logs'));
   });
 
   it('shows notices and link to /dashboard/extensions/agent when gateway is down or no keys are connected', () => {
@@ -253,7 +255,7 @@ describe('ChatPanel', () => {
     const { chat } = agentMessages.es;
 
     expect(html).toContain(chat.confirmationTitle);
-    expect(html).toContain('users.resetPassword');
+    expect(html).toContain(agentMessages.es.actionLabels.usersResetPassword);
     expect(html).toContain('user-7');
     expect(html).toContain(chat.confirmButton);
     expect(html).toContain(chat.cancelActionButton);

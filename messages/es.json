@@ -241,5 +241,35 @@
         "fifth": "Listo"
       }
     }
+  },
+  "actionLabels": {
+    "dashboardOverview": "el resumen del panel",
+    "monitorVisitsIndicator": "el indicador de visitas",
+    "monitorSeoCheck": "la revisión SEO",
+    "usersAdd": "agregar un usuario",
+    "usersEdit": "editar un usuario",
+    "usersChangeRole": "cambiar el rol de un usuario",
+    "usersToggleStatus": "cambiar el estado de un usuario",
+    "usersDelete": "eliminar un usuario",
+    "usersBulkChangeRole": "cambiar el rol de varios usuarios",
+    "usersBulkToggleStatus": "cambiar el estado de varios usuarios",
+    "usersBulkDelete": "eliminar varios usuarios",
+    "usersResetPassword": "restablecer la contraseña de un usuario",
+    "usersResendInvitation": "reenviar la invitación de un usuario",
+    "usersRecentActivity": "la actividad reciente de usuarios",
+    "usersSummary": "el resumen de usuarios",
+    "profileGet": "tu perfil",
+    "profileUpdate": "actualizar tu perfil",
+    "profileSetLocale": "cambiar tu idioma",
+    "profileUploadAvatar": "subir tu avatar",
+    "profileRemoveAvatar": "quitar tu avatar",
+    "usersList": "la lista de usuarios",
+    "activityList": "la lista de actividad",
+    "systemLogsList": "los registros del sistema",
+    "profileListActivity": "tu actividad",
+    "profileListSessions": "tus sesiones",
+    "sessionsRevoke": "cerrar una sesión",
+    "sessionsRevokeSelected": "cerrar las sesiones seleccionadas",
+    "sessionsRevokeOthers": "cerrar tus otras sesiones"
   }
 }

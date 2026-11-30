@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type { ActionDescriptor } from '@/lib/action-catalog/types';
-import type { ChatSseEvent } from '../gateway/chat-stream';
+import { makeRequest, parseSseFrames, stopFinish, yieldEvents } from '../testing/chat-sse';
 import { formatSseEvent, POST } from './chat';
 
 const mocks = vi.hoisted(() => ({
@@ -65,39 +65,6 @@ const configuredGateway = {
     keyFingerprint: 'a'.repeat(64),
   },
 };
-
-const stopFinish: ChatSseEvent = {
-  event: 'finish',
-  data: { finishReason: 'stop', usage: { inputTokens: 10, outputTokens: 5 } },
-};
-
-function makeRequest(body: unknown): Request {
-  return new Request('https://app.example.com/api/extensions/agent/chat', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: typeof body === 'string' ? body : JSON.stringify(body),
-  });
-}
-
-async function* yieldEvents(events: ChatSseEvent[]): AsyncGenerator<ChatSseEvent> {
-  for (const event of events) {
-    yield event;
-  }
-}
-
-function parseSseFrames(text: string): { event: string; data: unknown }[] {
-  return text
-    .trim()
-    .split('\n\n')
-    .filter((frame) => frame.length > 0)
-    .map((frame) => {
-      const [eventLine, dataLine] = frame.split('\n');
-      return {
-        event: eventLine.replace(/^event:\s*/, ''),
-        data: JSON.parse(dataLine.replace(/^data:\s*/, '')),
-      };
-    });
-}
 
 describe('api/chat', () => {
   beforeEach(() => {
@@ -256,6 +223,11 @@ describe('api/chat', () => {
       encryptedKey: 'cipher-openai',
       defaultModel: 'gpt-4o-mini',
     });
+    const knownDelete = { name: 'users.delete' } as ActionDescriptor;
+    mocks.getAgentToolCatalog.mockReturnValueOnce({
+      definitions: [],
+      byName: new Map([['users.delete', knownDelete]]),
+    });
     mocks.findManyMessages.mockResolvedValue([
       { role: 'assistant', content: 'Previous reply' },
       { role: 'assistant', content: '' },
@@ -330,7 +302,12 @@ describe('api/chat', () => {
       { event: 'text-delta', data: { delta: 'Working… ' } },
       {
         event: 'tool-status',
-        data: { toolCallId: 'tc-1', toolName: 'users.delete', status: 'running' },
+        data: {
+          toolCallId: 'tc-1',
+          toolName: 'users.delete',
+          actionName: 'users.delete',
+          status: 'running',
+        },
       },
       {
         event: 'confirmation-required',
@@ -344,7 +321,12 @@ describe('api/chat', () => {
       },
       {
         event: 'tool-status',
-        data: { toolCallId: 'tc-1', toolName: 'users.delete', status: 'pending_confirmation' },
+        data: {
+          toolCallId: 'tc-1',
+          toolName: 'users.delete',
+          actionName: 'users.delete',
+          status: 'pending_confirmation',
+        },
       },
       {
         event: 'tool-status',
@@ -408,7 +390,7 @@ describe('api/chat', () => {
     expect(savedAssistantArg.data.content).not.toContain('Secret#Pass99');
     expect(savedAssistantArg.data.toolTraceJson).not.toContain('Secret#Pass99');
     expect(JSON.parse(savedAssistantArg.data.toolTraceJson)).toEqual([
-      { toolCallId: 'tc-1', toolName: 'users.delete', ok: true },
+      { toolCallId: 'tc-1', toolName: 'users.delete', actionName: 'users.delete', ok: true },
       { toolCallId: 'tc-2', toolName: 'users.add', ok: true },
       { toolCallId: 'tc-3', toolName: 'unknown.tool', ok: false },
     ]);

@@ -278,6 +278,7 @@ export function ChatPanel({
           toolTrace: liveTools.map((item) => ({
             toolCallId: item.toolCallId,
             toolName: item.toolName,
+            actionName: item.actionName,
             ok: item.status === 'done',
           })),
           createdAt: new Date().toISOString(),
@@ -302,6 +303,7 @@ export function ChatPanel({
               .map((item) => ({
                 toolCallId: item.toolCallId,
                 toolName: item.toolName,
+                actionName: item.actionName,
                 ok: item.status === 'done',
               })),
             createdAt: new Date().toISOString(),

@@ -14,6 +14,7 @@ import type {
   PendingActionSummary,
   ResolvedPendingActionData,
 } from '../../actions/pending-actions';
+import { getActionLabel } from '../../chat/get-action-label';
 import { agentMessages } from '../../messages';
 
 // User decision submitted from a pending confirmation card.
@@ -61,6 +62,7 @@ export function PendingActionCard({
   const [busyDecision, setBusyDecision] = useState<PendingDecision | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const actionLabel = getActionLabel(locale, pendingAction.actionName);
   const inputEntries = Object.entries(pendingAction.input);
   const isBusy = busyDecision !== null;
 
@@ -95,12 +97,12 @@ export function PendingActionCard({
       className="flex w-full flex-col gap-3 rounded-[18px] bg-piece p-5"
     >
       <PanelHeading title={chat.confirmationTitle} description={chat.confirmationDescription}>
-        <StatusBadge tone="warning" variant="pill" label={pendingAction.actionName} />
+        <StatusBadge tone="warning" variant="pill" label={actionLabel} />
       </PanelHeading>
 
       <DetailsBlock title={inputEntries.length > 0 ? chat.confirmationDetailsLabel : undefined}>
         <DetailsField label={chat.confirmationActionLabel}>
-          <code className="font-mono text-xs text-foreground">{pendingAction.actionName}</code>
+          <span className="text-xs text-foreground">{actionLabel}</span>
         </DetailsField>
         {inputEntries.map(([key, value]) => (
           <DetailsField key={key} label={key}>

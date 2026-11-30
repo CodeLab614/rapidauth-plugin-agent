@@ -21,6 +21,8 @@ export type AgentChatSseEvent =
       data: {
         toolCallId: string;
         toolName: string;
+        // Original action name; absent when the tool is not in the catalog.
+        actionName?: string;
         status: ChatToolStatus;
       };
     }
@@ -68,6 +70,7 @@ const textDeltaDataSchema = z.object({
 const toolStatusDataSchema = z.object({
   toolCallId: z.string().min(1),
   toolName: z.string().min(1),
+  actionName: z.string().min(1).optional(),
   status: z.enum(['running', 'done', 'error', 'pending_confirmation']),
 });
 

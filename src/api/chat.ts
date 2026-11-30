@@ -9,6 +9,7 @@ import {
   PENDING_ACTION_TTL_MS,
   prepareOrExecuteToolCall,
 } from '../chat/action-tools';
+import { withActionName } from '../chat/with-action-name';
 import { MAX_TOOL_ROUNDS } from '../chat/read-only-tools';
 import type { ToolTraceEntry } from '../chat/read-only-tools';
 import { resolveReplyLocale } from '../chat/resolve-reply-locale';
@@ -375,9 +376,11 @@ export async function POST(request: Request): Promise<Response> {
             });
 
             for (const call of roundToolCalls) {
+              const actionRef = withActionName(toolCatalog.byName, call.toolName);
               emit('tool-status', {
                 toolCallId: call.toolCallId,
                 toolName: call.toolName,
+                ...actionRef,
                 status: 'running',
               });
               const outcome = await prepareOrExecuteToolCall(toolCatalog.byName, call);
@@ -413,11 +416,13 @@ export async function POST(request: Request): Promise<Response> {
                 toolTrace.push({
                   toolCallId: call.toolCallId,
                   toolName: call.toolName,
+                  ...actionRef,
                   ok: true,
                 });
                 emit('tool-status', {
                   toolCallId: call.toolCallId,
                   toolName: call.toolName,
+                  ...actionRef,
                   status: 'pending_confirmation',
                 });
                 turnMessages.push({
@@ -440,11 +445,13 @@ export async function POST(request: Request): Promise<Response> {
                 toolTrace.push({
                   toolCallId: call.toolCallId,
                   toolName: call.toolName,
+                  ...actionRef,
                   ok: outcome.ok,
                 });
                 emit('tool-status', {
                   toolCallId: call.toolCallId,
                   toolName: call.toolName,
+                  ...actionRef,
                   status: outcome.ok ? 'done' : 'error',
                 });
                 turnMessages.push({

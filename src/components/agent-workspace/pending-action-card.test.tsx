@@ -39,7 +39,8 @@ describe('PendingActionCard', () => {
       expect(html).toContain(chat.confirmationDescription);
       expect(html).toContain(chat.confirmationActionLabel);
       expect(html).toContain(chat.confirmationDetailsLabel);
-      expect(html).toContain('users.delete');
+      expect(html).toContain(agentMessages[locale].actionLabels.usersDelete);
+      expect(html).not.toContain('users.delete');
       expect(html).toContain('userId');
       expect(html).toContain('user-42');
       expect(html).toContain('true');
@@ -63,7 +64,7 @@ describe('PendingActionCard', () => {
       />,
     );
 
-    expect(html).toContain('sessions.revokeAll');
+    expect(html).toContain('revoke all');
     expect(html).not.toContain(agentMessages.en.chat.confirmationDetailsLabel);
   });
 
