@@ -15,7 +15,9 @@ const mocks = vi.hoisted(() => ({
   captureSaved: vi.fn<(props: ComponentProps<typeof SavedProviderKeysPanel>) => void>(),
 }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: mocks.refresh }),
+}));
 vi.mock('./dashboard-view-toggle-panel', () => ({
   DashboardViewTogglePanel: (props: ComponentProps<typeof DashboardViewTogglePanel>) => {
     mocks.captureToggle(props);
@@ -47,24 +49,23 @@ describe('AgentKeysContent', () => {
     vi.clearAllMocks();
   });
 
-  it('renders the compact ready banner, view toggle panel, and wires router.refresh to child callbacks', () => {
+  it('renders the view toggle, connect, and saved panels when gateway is ready and wires router.refresh to child callbacks', () => {
     const html = renderToStaticMarkup(
       <AgentKeysContent locale="en" initialState={baseState} dashboardView="dashboard" />,
     );
 
-    expect(html).toContain(agentMessages.en.gateway.ready.title);
-    expect(html).toContain(agentMessages.en.gateway.ready.description);
-    expect(html).toContain('Version 1.0.0');
+    expect(html).not.toContain(agentMessages.en.gateway.notConfigured.title);
     expect(html).toContain('data-panel="view-toggle"');
     expect(mocks.captureToggle).toHaveBeenCalledWith({
       locale: 'en',
       currentView: 'dashboard',
+      hasProviderKeys: false,
     });
     expect(mocks.captureConnect).toHaveBeenCalledWith(
       expect.objectContaining({ locale: 'en', gatewayReady: true }),
     );
     expect(mocks.captureSaved).toHaveBeenCalledWith(
-      expect.objectContaining({ locale: 'en', gatewayReady: true, keys: [] }),
+      expect.objectContaining({ locale: 'en', keys: [] }),
     );
 
     mocks.captureConnect.mock.calls[0][0].onSaved();
@@ -91,6 +92,7 @@ describe('AgentKeysContent', () => {
     expect(mocks.captureToggle).toHaveBeenCalledWith({
       locale: 'es',
       currentView: 'agent',
+      hasProviderKeys: false,
     });
     expect(mocks.captureConnect).toHaveBeenCalledWith(
       expect.objectContaining({ gatewayReady: false }),

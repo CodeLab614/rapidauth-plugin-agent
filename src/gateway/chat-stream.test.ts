@@ -77,7 +77,10 @@ describe('gateway/chat-stream', () => {
     );
 
     const events = await collectEvents(
-      streamChatWithGateway(config, baseRequest, { fetchFn, signal: abortController.signal }),
+      streamChatWithGateway(config, baseRequest, {
+        fetchFn,
+        signal: abortController.signal,
+      }),
     );
 
     expect(events).toEqual([
@@ -85,11 +88,18 @@ describe('gateway/chat-stream', () => {
       { event: 'text-delta', data: { delta: 'mundo 🌍' } },
       {
         event: 'tool-call',
-        data: { toolCallId: 'tc-1', toolName: 'users.list', input: { limit: 10 } },
+        data: {
+          toolCallId: 'tc-1',
+          toolName: 'users.list',
+          input: { limit: 10 },
+        },
       },
       {
         event: 'finish',
-        data: { finishReason: 'tool-calls', usage: { inputTokens: 42, outputTokens: 18 } },
+        data: {
+          finishReason: 'tool-calls',
+          usage: { inputTokens: 42, outputTokens: 18 },
+        },
       },
     ]);
 
@@ -121,11 +131,11 @@ describe('gateway/chat-stream', () => {
       'event: text-delta\ndata: {"delta":"trailing"}',
     ].join('');
 
-    const fetchFn = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(
-        new Response(createChunkedStream([encoder.encode(rawPayload)]), { status: 200 }),
-      );
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(createChunkedStream([encoder.encode(rawPayload)]), {
+        status: 200,
+      }),
+    );
 
     const events = await collectEvents(streamChatWithGateway(config, baseRequest, { fetchFn }));
 
@@ -195,7 +205,9 @@ describe('gateway/chat-stream', () => {
     );
     expect(
       await collectEvents(
-        streamChatWithGateway({ ...config, token: '' }, baseRequest, { fetchFn: cleanErrorFetch }),
+        streamChatWithGateway({ ...config, token: '' }, baseRequest, {
+          fetchFn: cleanErrorFetch,
+        }),
       ),
     ).toEqual([
       {
@@ -215,20 +227,34 @@ describe('gateway/chat-stream', () => {
     expect(
       await collectEvents(streamChatWithGateway(config, baseRequest, { fetchFn: nonJsonFetch })),
     ).toEqual([
-      { event: 'error', data: { code: 'GATEWAY_UNREACHABLE', message: 'Gateway request failed' } },
+      {
+        event: 'error',
+        data: {
+          code: 'GATEWAY_UNREACHABLE',
+          message: 'Gateway request failed',
+        },
+      },
     ]);
 
-    const invalidErrorSchemaFetch = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ ok: false, code: 'OTHER' }), { status: 500 }),
-      );
+    const invalidErrorSchemaFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ ok: false, code: 'OTHER' }), {
+        status: 500,
+      }),
+    );
     expect(
       await collectEvents(
-        streamChatWithGateway(config, baseRequest, { fetchFn: invalidErrorSchemaFetch }),
+        streamChatWithGateway(config, baseRequest, {
+          fetchFn: invalidErrorSchemaFetch,
+        }),
       ),
     ).toEqual([
-      { event: 'error', data: { code: 'GATEWAY_UNREACHABLE', message: 'Gateway request failed' } },
+      {
+        event: 'error',
+        data: {
+          code: 'GATEWAY_UNREACHABLE',
+          message: 'Gateway request failed',
+        },
+      },
     ]);
 
     const rejectedFetch = vi
@@ -238,7 +264,13 @@ describe('gateway/chat-stream', () => {
       streamChatWithGateway(config, baseRequest, { fetchFn: rejectedFetch }),
     );
     expect(networkEvents).toEqual([
-      { event: 'error', data: { code: 'GATEWAY_UNREACHABLE', message: 'Gateway request failed' } },
+      {
+        event: 'error',
+        data: {
+          code: 'GATEWAY_UNREACHABLE',
+          message: 'Gateway request failed',
+        },
+      },
     ]);
     expect(JSON.stringify(networkEvents)).not.toContain(config.token);
 
@@ -250,7 +282,10 @@ describe('gateway/chat-stream', () => {
     ).toEqual([
       {
         event: 'error',
-        data: { code: 'GATEWAY_UNREACHABLE', message: 'Gateway response stream was empty' },
+        data: {
+          code: 'GATEWAY_UNREACHABLE',
+          message: 'Gateway response stream was empty',
+        },
       },
     ]);
 
@@ -263,12 +298,17 @@ describe('gateway/chat-stream', () => {
       .fn<typeof fetch>()
       .mockResolvedValue(new Response(failingStream, { status: 200 }));
     const brokenEvents = await collectEvents(
-      streamChatWithGateway(config, baseRequest, { fetchFn: brokenStreamFetch }),
+      streamChatWithGateway(config, baseRequest, {
+        fetchFn: brokenStreamFetch,
+      }),
     );
     expect(brokenEvents).toEqual([
       {
         event: 'error',
-        data: { code: 'GATEWAY_UNREACHABLE', message: 'Gateway stream interrupted' },
+        data: {
+          code: 'GATEWAY_UNREACHABLE',
+          message: 'Gateway stream interrupted',
+        },
       },
     ]);
     expect(JSON.stringify(brokenEvents)).not.toContain(baseRequest.encryptedKey);
@@ -296,7 +336,10 @@ describe('gateway/chat-stream', () => {
       expect(events).toEqual([
         {
           event: 'finish',
-          data: { finishReason: 'stop', usage: { inputTokens: 1, outputTokens: 2 } },
+          data: {
+            finishReason: 'stop',
+            usage: { inputTokens: 1, outputTokens: 2 },
+          },
         },
       ]);
     } finally {

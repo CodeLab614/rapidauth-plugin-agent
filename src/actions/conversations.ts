@@ -141,6 +141,15 @@ export async function setDashboardViewAction(
       return actionFailure(messages.errors.invalid);
     }
 
+    if (parsed.data.view === 'agent') {
+      const providerCount = await prisma.agentProviderKey.count({
+        where: { userId: authCheck.userId },
+      });
+      if (providerCount === 0) {
+        return actionFailure(messages.errors.providerRequired);
+      }
+    }
+
     await prisma.user.update({
       where: { id: authCheck.userId },
       data: { dashboardView: parsed.data.view },

@@ -10,7 +10,10 @@ describe('chat/system-prompt', () => {
     });
 
     expect(prompt).toContain('Current user: Ana Garcia (role: admin).');
-    expect(prompt).toContain('defaulting to Spanish');
+    expect(prompt).toContain(
+      "Always reply in Spanish, the language saved in the user's RapidAuth profile",
+    );
+    expect(prompt).toContain('whatever language the user writes in');
     expect(prompt).toContain('read and write tools');
     expect(prompt).toContain('ask concise follow-up questions');
     expect(prompt).toContain('Never fabricate metrics, counts, or records.');
@@ -20,11 +23,35 @@ describe('chat/system-prompt', () => {
 
   it('defaults to English for en locale and omits name when blank or missing', () => {
     const withoutName = buildAgentSystemPrompt({ locale: 'en', role: 'user' });
-    const blankName = buildAgentSystemPrompt({ locale: 'en', role: 'user', userName: '   ' });
+    const blankName = buildAgentSystemPrompt({
+      locale: 'en',
+      role: 'user',
+      userName: '   ',
+    });
 
     expect(withoutName).toContain('Current user role: user.');
-    expect(withoutName).toContain('defaulting to English');
+    expect(withoutName).toContain('Always reply in English');
     expect(withoutName).not.toContain('Current user:');
     expect(blankName).toBe(withoutName);
+  });
+
+  it('tells the model that an admin without 2FA must turn it on instead of calling them a user', () => {
+    const prompt = buildAgentSystemPrompt({
+      locale: 'es',
+      role: 'user',
+      userName: 'Admin Preview',
+      adminNeedsTwoFactor: true,
+    });
+    const unnamed = buildAgentSystemPrompt({
+      locale: 'en',
+      role: 'user',
+      adminNeedsTwoFactor: true,
+    });
+
+    expect(prompt).toContain('Current user: Admin Preview. Their account role is admin');
+    expect(prompt).toContain('turn on two-factor authentication in Profile > Security');
+    expect(prompt).toContain('never say their role is user');
+    expect(prompt).not.toContain('(role: user)');
+    expect(unnamed).toContain('Current user: an administrator.');
   });
 });

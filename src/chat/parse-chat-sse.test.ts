@@ -30,7 +30,12 @@ describe('parseChatSseFrame', () => {
       ),
     ).toEqual({
       event: 'conversation',
-      data: { conversationId: 'c1', title: 'Hi', provider: 'openai', model: 'gpt-4.1' },
+      data: {
+        conversationId: 'c1',
+        title: 'Hi',
+        provider: 'openai',
+        model: 'gpt-4.1',
+      },
     });
 
     expect(
@@ -46,7 +51,11 @@ describe('parseChatSseFrame', () => {
       ),
     ).toEqual({
       event: 'tool-status',
-      data: { toolCallId: 't1', toolName: 'users.delete', status: 'pending_confirmation' },
+      data: {
+        toolCallId: 't1',
+        toolName: 'users.delete',
+        status: 'pending_confirmation',
+      },
     });
 
     expect(
@@ -148,7 +157,11 @@ describe('parseChatSseStream', () => {
       },
       {
         event: 'tool-status',
-        data: { toolCallId: 'call-1', toolName: 'list_users', status: 'running' },
+        data: {
+          toolCallId: 'call-1',
+          toolName: 'list_users',
+          status: 'running',
+        },
       },
       {
         event: 'confirmation-required',
@@ -162,7 +175,11 @@ describe('parseChatSseStream', () => {
       },
       {
         event: 'tool-status',
-        data: { toolCallId: 'call-1', toolName: 'list_users', status: 'pending_confirmation' },
+        data: {
+          toolCallId: 'call-1',
+          toolName: 'list_users',
+          status: 'pending_confirmation',
+        },
       },
       {
         event: 'sensitive-output',

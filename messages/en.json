@@ -4,7 +4,7 @@
   },
   "page": {
     "title": "AI Agent",
-    "description": "Connect your AI provider keys and choose default models."
+    "description": "Connect your AI provider keys and activate the AI Agent workspace."
   },
   "providers": {
     "anthropic": "Anthropic",
@@ -37,36 +37,26 @@
   },
   "connect": {
     "title": "Connect provider key",
-    "description": "Test an API key with the gateway, then select a default model to save it.",
+    "description": "Paste your API key to verify and save it. You can choose the model and reasoning level directly in the chat.",
     "providerLabel": "Provider",
     "providerPlaceholder": "Select a provider",
     "apiKeyLabel": "API key",
     "apiKeyPlaceholder": "Paste your provider API key",
     "apiKeyHint": "Encrypted on the server before verification. The key is never shown again.",
-    "testButton": "Test connection",
-    "testingButton": "Testing connection…",
-    "verifiedTitle": "Key verified",
-    "verifiedDescription": "Key {masked} is valid for {provider}. Choose a default model to save.",
-    "modelLabel": "Default model",
-    "modelPlaceholder": "Select a model",
-    "saveButton": "Save key",
-    "savingButton": "Saving…",
-    "cancelButton": "Cancel"
+    "showKey": "Show API key",
+    "hideKey": "Hide API key",
+    "testButton": "Connect key",
+    "testingButton": "Connecting…",
+    "modelLabel": "Default model"
   },
   "saved": {
     "title": "Connected providers",
-    "description": "Manage your saved AI providers and default models.",
+    "description": "Active API keys available in the AI Agent chat.",
     "emptyTitle": "No provider keys connected",
-    "emptyDescription": "Test and save an API key above to connect your first AI provider.",
+    "emptyDescription": "Connect an API key on the left to unlock the AI Agent workspace.",
+    "connectedBadge": "Connected",
     "maskedPrefix": "••••",
-    "activeModelLabel": "Default model",
     "keyMismatchBadge": "Key mismatch",
-    "changeModelButton": "Change model",
-    "loadingModelsButton": "Loading models…",
-    "modelSelectLabel": "Default model",
-    "saveModelButton": "Save model",
-    "savingModelButton": "Saving…",
-    "cancelButton": "Cancel",
     "removeButton": "Remove",
     "confirmRemove": {
       "title": "Remove {provider} key?",
@@ -79,22 +69,21 @@
   "viewToggle": {
     "title": "Dashboard view",
     "description": "Choose whether to open the classic dashboard or the AI Agent workspace by default.",
+    "ariaLabel": "Dashboard view",
+    "classicOption": "Classic",
+    "agentOption": "AI Agent",
     "activeDashboard": "Classic dashboard active",
     "activeAgent": "AI Agent view active",
-    "switchToAgent": "Switch to AI Agent view",
-    "switchToDashboard": "Switch to classic dashboard",
-    "switching": "Switching view…"
+    "switching": "Switching view…",
+    "requiresProviderTitle": "Connect a provider first",
+    "requiresProviderDescription": "Add at least one AI provider key below before switching to the AI Agent view."
   },
   "workspace": {
     "title": "AI Agent",
     "newChat": "New chat",
-    "backToDashboard": "Back to dashboard",
+    "backToDashboard": "Classic dashboard",
     "providerKeys": "Provider keys",
     "conversationsHeading": "Conversations",
-    "emptyConversations": "No conversations yet. Start a new chat to see your history here.",
-    "openMenu": "Open conversations menu",
-    "menuTitle": "Conversations",
-    "menuDescription": "Switch between saved chats or return to the classic dashboard.",
     "deleteConversationAria": "Delete conversation {title}",
     "confirmDelete": {
       "title": "Delete conversation?",
@@ -108,16 +97,28 @@
     "noKeysAction": "Connect provider keys",
     "gatewayUnavailableTitle": "Agent gateway is currently unavailable",
     "gatewayUnavailableDescription": "You can still browse saved conversations or review your gateway settings.",
-    "gatewayUnavailableAction": "Open settings"
+    "gatewayUnavailableAction": "Open settings",
+    "description": "Ask in plain language. The agent checks or changes only what your account allows.",
+    "chatDescription": "Answers and actions use your account permissions."
   },
   "chat": {
     "emptyTitle": "Ask anything about your workspace",
-    "emptyDescription": "Start a conversation below. The assistant can run read-only checks allowed for your account.",
+    "emptyDescription": "Start a conversation below. The assistant can run checks and guided actions allowed for your account.",
+    "suggestions": {
+      "users": "List the latest users",
+      "activity": "Show recent account activity",
+      "sessions": "Summarize my active sessions"
+    },
     "inputLabel": "Message",
-    "inputPlaceholder": "Write a message… (Enter to send, Shift+Enter for a new line)",
+    "inputPlaceholder": "Ask the agent…",
     "sendButton": "Send",
     "stopButton": "Stop",
-    "providerLabel": "Provider",
+    "reasoningOptions": {
+      "auto": "Auto",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
     "loadingConversation": "Loading conversation…",
     "thinking": "Thinking…",
     "toolRunning": "Checking {tool}…",
@@ -142,16 +143,42 @@
     "assistantLabel": "Assistant",
     "voice": {
       "startButton": "Start voice dictation",
-      "stopButton": "Stop voice dictation",
-      "listening": "Listening…",
-      "unsupported": "Voice dictation is not supported in this browser.",
+      "stopButton": "Stop and transcribe",
+      "transcribing": "Transcribing…",
+      "engineProvider": "Dictation uses your {provider} key",
+      "engineLocal": "Dictation runs on the agent server (local Whisper)",
+      "unavailableLabel": "Microphone unavailable",
+      "unavailableReasons": {
+        "noMicrophone": "No microphone was found on this device. Connect one to dictate.",
+        "permissionDenied": "Microphone access is blocked. Allow it in your browser settings to dictate.",
+        "insecureContext": "The microphone only works on a secure (HTTPS) connection.",
+        "unsupported": "This browser cannot record audio."
+      },
       "errors": {
         "permissionDenied": "Microphone permission was denied. Allow microphone access in your browser to use voice dictation.",
         "noSpeech": "No speech was detected. Try speaking again.",
         "noMicrophone": "No microphone was found on this device.",
-        "network": "Voice recognition failed due to a network error.",
-        "unsupported": "Voice dictation is not supported in this browser.",
+        "insecureContext": "The microphone only works on a secure (HTTPS) connection.",
+        "tooLong": "The recording is too long. Dictate up to two minutes at a time.",
+        "transcriptionFailed": "The audio could not be transcribed. Please try again.",
+        "transcriptionUnavailable": "Transcription is temporarily unavailable. Try again in a moment.",
         "unknown": "Voice dictation could not be completed. Please try again."
+      }
+    },
+    "composerHint": "Enter to send · Shift+Enter for a new line",
+    "modelPicker": {
+      "triggerLabel": "Choose model and reasoning",
+      "searchPlaceholder": "Search models…",
+      "empty": "No models match your search.",
+      "loading": "Loading models…",
+      "effortLabel": "Reasoning",
+      "descriptions": {
+        "opus": "For complex work and everyday tasks",
+        "fable": "For your toughest challenges",
+        "mythos": "For the most demanding work",
+        "sonnet": "Most efficient for simpler tasks",
+        "haiku": "Fastest for quick answers",
+        "previous": "Earlier version"
       }
     }
   },
@@ -173,6 +200,7 @@
     "pendingActionExpired": "This confirmation request expired or was already resolved.",
     "actionForbidden": "You no longer have permission to run this action.",
     "actionFailed": "The action could not be completed. Review the details and try again.",
+    "providerRequired": "Connect at least one AI provider key before switching to the AI Agent view.",
     "unexpected": "Something went wrong while processing your request. Try again."
   },
   "success": {
@@ -187,5 +215,31 @@
     "conversationDeleted": "Conversation deleted.",
     "actionConfirmed": "Action confirmed and completed.",
     "actionCancelled": "Action cancelled."
+  },
+  "viewTransition": {
+    "progressLabel": "Switching progress",
+    "finishing": "Finishing up…",
+    "toAgent": {
+      "title": "Switching to the AI Agent",
+      "description": "Assembling your conversational workspace.",
+      "steps": {
+        "first": "Saving your preference",
+        "second": "Loading your conversations",
+        "third": "Connecting to the agent gateway",
+        "fourth": "Assembling the workspace",
+        "fifth": "Ready"
+      }
+    },
+    "toDashboard": {
+      "title": "Returning to the classic dashboard",
+      "description": "Rebuilding your panels and metrics.",
+      "steps": {
+        "first": "Saving your preference",
+        "second": "Loading your metrics",
+        "third": "Restoring the panels",
+        "fourth": "Assembling the dashboard",
+        "fifth": "Ready"
+      }
+    }
   }
 }

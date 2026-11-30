@@ -2,29 +2,38 @@
 
 import type * as React from 'react';
 import { useId, useState } from 'react';
-import { KeyRound, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Panel } from '@/components/panel';
 import { PanelHeading } from '@/components/panel-heading';
 import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@/components/ui/input-group';
 import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
 import type { Locale } from '@/lib/i18n/locale';
 import { saveProviderKeyAction, testProviderKeyAction } from '../actions/provider-keys';
-import type { TestedProviderKeyData } from '../actions/shared';
 import { AGENT_PROVIDERS, agentProviderSchema } from '../gateway/contract';
 import type { AgentProvider } from '../gateway/contract';
 import { agentMessages } from '../messages';
 
-// Props accepted by the two-step provider key connection panel.
+// Shared RapidAuth panel-height select trigger matching InputGroup size="panel" (42 px, bg-piece, no border).
+const PANEL_SELECT_TRIGGER_CLASS =
+  'h-[42px] w-full rounded-xl border-0 bg-piece px-3 text-sm shadow-none focus-visible:ring-2 focus-visible:ring-[var(--data-violet)]/45';
+
+// Props accepted by the one-step provider key connection panel.
 export interface ConnectProviderKeyPanelProps {
   locale: Locale;
   gatewayReady: boolean;
@@ -32,8 +41,8 @@ export interface ConnectProviderKeyPanelProps {
 }
 
 /**
- * Guides the user through testing a provider API key with the gateway and
- * selecting a verified default model before persisting the encrypted key.
+ * Verifies a provider API key with the gateway and persists it immediately in one
+ * step. Model and reasoning effort are selected directly inside the chat workspace.
  */
 export function ConnectProviderKeyPanel({
   locale,
@@ -44,15 +53,12 @@ export function ConnectProviderKeyPanel({
   const providerId = useId();
   const apiKeyId = useId();
   const hintId = useId();
-  const modelId = useId();
 
   const [provider, setProvider] = useState<AgentProvider>('anthropic');
   const [apiKey, setApiKey] = useState('');
-  const [isTesting, setIsTesting] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [verifiedTrial, setVerifiedTrial] = useState<TestedProviderKeyData | null>(null);
-  const [selectedModelId, setSelectedModelId] = useState('');
 
   const handleProviderChange = (nextValue: string) => {
     const parsed = agentProviderSchema.safeParse(nextValue);
@@ -62,106 +68,90 @@ export function ConnectProviderKeyPanel({
     }
   };
 
-  const handleTestSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleConnectSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!gatewayReady || isTesting) {
+    if (!gatewayReady || isConnecting) {
       return;
     }
 
     setErrorMessage(null);
-    setIsTesting(true);
+    setIsConnecting(true);
     try {
-      const result = await testProviderKeyAction({ provider, apiKey });
-      if (result.response === 'error') {
-        setErrorMessage(result.message);
+      const testResult = await testProviderKeyAction({ provider, apiKey });
+      if (testResult.response === 'error') {
+        setErrorMessage(testResult.message);
         return;
       }
 
-      // Clear plaintext immediately once the server has verified and stored the trial.
-      setApiKey('');
-      setVerifiedTrial(result.data);
-      setSelectedModelId(result.data.models[0]?.id ?? '');
-    } catch {
-      setErrorMessage(copy.errors.unexpected);
-    } finally {
-      setIsTesting(false);
-    }
-  };
+      const defaultModelId = testResult.data.models[0]?.id;
+      if (!defaultModelId) {
+        setErrorMessage(copy.errors.noModels);
+        return;
+      }
 
-  const handleSaveSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!verifiedTrial || !selectedModelId || isSaving) {
-      return;
-    }
-
-    setErrorMessage(null);
-    setIsSaving(true);
-    try {
-      const result = await saveProviderKeyAction({
-        trialId: verifiedTrial.trialId,
-        modelId: selectedModelId,
+      const saveResult = await saveProviderKeyAction({
+        trialId: testResult.data.trialId,
+        modelId: defaultModelId,
       });
-      if (result.response === 'error') {
-        setErrorMessage(result.message);
+      if (saveResult.response === 'error') {
+        setErrorMessage(saveResult.message);
         return;
       }
 
-      setVerifiedTrial(null);
-      setSelectedModelId('');
-      toast.success(result.message);
+      // Clear plaintext immediately once verified and persisted.
+      setApiKey('');
+      setRevealed(false);
+      toast.success(saveResult.message);
       onSaved();
     } catch {
       setErrorMessage(copy.errors.unexpected);
     } finally {
-      setIsSaving(false);
+      setIsConnecting(false);
     }
   };
-
-  const handleCancel = () => {
-    setVerifiedTrial(null);
-    setSelectedModelId('');
-    setErrorMessage(null);
-  };
-
-  const verifiedDescription = verifiedTrial
-    ? copy.connect.verifiedDescription
-        .replace('{masked}', `${copy.saved.maskedPrefix}${verifiedTrial.last4}`)
-        .replace('{provider}', copy.providers[verifiedTrial.provider])
-    : '';
 
   return (
     <Panel className="flex flex-col gap-4">
       <PanelHeading title={copy.connect.title} description={copy.connect.description} />
 
-      {verifiedTrial === null ? (
-        <form onSubmit={handleTestSubmit} className="flex flex-col gap-4" noValidate>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[200px_minmax(0,1fr)]">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={providerId}>{copy.connect.providerLabel}</Label>
-              <Select
-                value={provider}
-                onValueChange={handleProviderChange}
-                disabled={!gatewayReady || isTesting}
-              >
-                <SelectTrigger id={providerId} className="w-full bg-piece">
-                  <SelectValue placeholder={copy.connect.providerPlaceholder} />
-                </SelectTrigger>
-                <SelectContent>
+      <form onSubmit={handleConnectSubmit} className="flex flex-col gap-4" noValidate>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-[7px]">
+            <Label htmlFor={providerId} className="text-[13px] font-normal text-muted-foreground">
+              {copy.connect.providerLabel}
+            </Label>
+            <Select
+              value={provider}
+              onValueChange={handleProviderChange}
+              disabled={!gatewayReady || isConnecting}
+            >
+              <SelectTrigger id={providerId} className={PANEL_SELECT_TRIGGER_CLASS}>
+                <SelectValue placeholder={copy.connect.providerPlaceholder} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
                   {AGENT_PROVIDERS.map((item) => (
                     <SelectItem key={item} value={item}>
                       {copy.providers[item]}
                     </SelectItem>
                   ))}
-                </SelectContent>
-              </Select>
-            </div>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={apiKeyId}>{copy.connect.apiKeyLabel}</Label>
-              <Input
+          <div className="flex flex-col gap-[7px]">
+            <Label htmlFor={apiKeyId} className="text-[13px] font-normal text-muted-foreground">
+              {copy.connect.apiKeyLabel}
+            </Label>
+            <InputGroup size="panel">
+              <InputGroupAddon>
+                <KeyRound strokeWidth={1.5} aria-hidden="true" />
+              </InputGroupAddon>
+              <InputGroupInput
                 id={apiKeyId}
                 name="apiKey"
-                type="password"
+                type={revealed ? 'text' : 'password'}
                 value={apiKey}
                 onChange={(event) => {
                   setApiKey(event.target.value);
@@ -170,76 +160,48 @@ export function ConnectProviderKeyPanel({
                 placeholder={copy.connect.apiKeyPlaceholder}
                 autoComplete="off"
                 spellCheck={false}
-                disabled={!gatewayReady || isTesting}
+                disabled={!gatewayReady || isConnecting}
                 aria-describedby={hintId}
-                className="bg-piece"
               />
-              <p id={hintId} className="text-xs text-muted-foreground">
-                {copy.connect.apiKeyHint}
-              </p>
-            </div>
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  size="icon-xs"
+                  aria-label={revealed ? copy.connect.hideKey : copy.connect.showKey}
+                  aria-pressed={revealed}
+                  disabled={!gatewayReady || isConnecting}
+                  onClick={() => setRevealed((current) => !current)}
+                >
+                  {revealed ? (
+                    <EyeOff strokeWidth={1.5} aria-hidden="true" />
+                  ) : (
+                    <Eye strokeWidth={1.5} aria-hidden="true" />
+                  )}
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
+            <p id={hintId} className="text-xs text-muted-foreground">
+              {copy.connect.apiKeyHint}
+            </p>
           </div>
-
-          {errorMessage ? <StatusNotice tone="error" title={errorMessage} /> : null}
-
-          <div className="flex items-center gap-2">
-            <Button
-              type="submit"
-              disabled={!gatewayReady || isTesting || apiKey.trim().length === 0}
-            >
-              {isTesting ? (
-                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-              ) : (
-                <KeyRound aria-hidden="true" className="size-4" />
-              )}
-              {isTesting ? copy.connect.testingButton : copy.connect.testButton}
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <div className="flex flex-col gap-4">
-          <StatusNotice
-            tone="success"
-            layout="stacked"
-            title={copy.connect.verifiedTitle}
-            description={verifiedDescription}
-          />
-
-          <form onSubmit={handleSaveSubmit} className="flex flex-col gap-4" noValidate>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={modelId}>{copy.connect.modelLabel}</Label>
-              <Select
-                value={selectedModelId}
-                onValueChange={setSelectedModelId}
-                disabled={isSaving}
-              >
-                <SelectTrigger id={modelId} className="w-full bg-piece">
-                  <SelectValue placeholder={copy.connect.modelPlaceholder} />
-                </SelectTrigger>
-                <SelectContent>
-                  {verifiedTrial.models.map((model) => (
-                    <SelectItem key={model.id} value={model.id}>
-                      {model.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {errorMessage ? <StatusNotice tone="error" title={errorMessage} /> : null}
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" disabled={isSaving || selectedModelId.length === 0}>
-                {isSaving ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : null}
-                {isSaving ? copy.connect.savingButton : copy.connect.saveButton}
-              </Button>
-              <Button type="button" variant="piece" disabled={isSaving} onClick={handleCancel}>
-                {copy.connect.cancelButton}
-              </Button>
-            </div>
-          </form>
         </div>
-      )}
+
+        {errorMessage ? <StatusNotice tone="error" title={errorMessage} /> : null}
+
+        <div className="flex items-center justify-end gap-2.5">
+          <Button
+            type="submit"
+            size="lg"
+            disabled={!gatewayReady || isConnecting || apiKey.trim().length === 0}
+          >
+            {isConnecting ? (
+              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+            ) : (
+              <KeyRound aria-hidden="true" strokeWidth={1.5} className="size-4" />
+            )}
+            {isConnecting ? copy.connect.testingButton : copy.connect.testButton}
+          </Button>
+        </div>
+      </form>
     </Panel>
   );
 }

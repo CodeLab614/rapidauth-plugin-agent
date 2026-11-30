@@ -1,15 +1,33 @@
+import type * as React from 'react';
 import type { ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { AgentWorkspaceState } from './chat/read-workspace-state';
-import type { AgentWorkspaceShell } from './components/agent-workspace/agent-workspace-shell';
+import type { AgentDashboardShell } from './components/agent-workspace/agent-dashboard-shell';
 import agentDashboardView from './dashboard-view';
 
 const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
+  countProviderKeys: vi.fn(),
   getSession: vi.fn(),
   readAgentWorkspaceState: vi.fn(),
-  captureShell: vi.fn<(props: ComponentProps<typeof AgentWorkspaceShell>) => void>(),
+  captureShell: vi.fn<(props: ComponentProps<typeof AgentDashboardShell>) => void>(),
+  sidebarCookie: undefined as string | undefined,
+  monitorMode: 'clickhouse',
+  getPluginNavigationItems: vi.fn(() => [{ href: '/dashboard/extensions/agent', title: 'AI' }]),
+}));
+
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === 'sidebar_state' && mocks.sidebarCookie !== undefined
+        ? { value: mocks.sidebarCookie }
+        : undefined,
+  }),
+}));
+vi.mock('@/lib/monitor/mode', () => ({ getMonitorMode: () => mocks.monitorMode }));
+vi.mock('@/lib/plugins/get-navigation-items', () => ({
+  getPluginNavigationItems: mocks.getPluginNavigationItems,
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -17,17 +35,20 @@ vi.mock('@/lib/prisma', () => ({
     user: {
       findUnique: mocks.findUnique,
     },
+    agentProviderKey: {
+      count: mocks.countProviderKeys,
+    },
   },
 }));
 vi.mock('@/lib/auth', () => ({ getSession: mocks.getSession }));
 vi.mock('./chat/read-workspace-state', () => ({
   readAgentWorkspaceState: mocks.readAgentWorkspaceState,
 }));
-vi.mock('./components/agent-workspace/agent-workspace-shell', () => ({
-  AgentWorkspaceShell: (props: ComponentProps<typeof AgentWorkspaceShell>) => {
+vi.mock('./components/agent-workspace/agent-dashboard-shell', () => ({
+  AgentDashboardShell: (props: ComponentProps<typeof AgentDashboardShell>) => {
     mocks.captureShell(props);
     const { children } = props;
-    return <div data-testid="agent-workspace-shell">{children}</div>;
+    return <div data-testid="agent-dashboard-shell">{children}</div>;
   },
 }));
 
@@ -54,24 +75,35 @@ const sampleUser = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.sidebarCookie = undefined;
+  mocks.monitorMode = 'clickhouse';
 });
 
-it('returns true when the user dashboardView preference is agent', async () => {
+it('returns true when the user dashboardView preference is agent and at least one provider key exists', async () => {
   mocks.findUnique.mockResolvedValue({ dashboardView: 'agent' });
+  mocks.countProviderKeys.mockResolvedValue(1);
 
   await expect(agentDashboardView.isActive({ id: 'user-1' })).resolves.toBe(true);
   expect(mocks.findUnique).toHaveBeenCalledWith({
     where: { id: 'user-1' },
     select: { dashboardView: true },
   });
+  expect(mocks.countProviderKeys).toHaveBeenCalledWith({
+    where: { userId: 'user-1' },
+  });
 });
 
-it('returns false when dashboardView is dashboard or the user row is missing', async () => {
+it('returns false when dashboardView is dashboard, the user row is missing, or no provider keys exist', async () => {
   mocks.findUnique.mockResolvedValueOnce({ dashboardView: 'dashboard' });
+  mocks.countProviderKeys.mockResolvedValueOnce(1);
   mocks.findUnique.mockResolvedValueOnce(null);
+  mocks.countProviderKeys.mockResolvedValueOnce(1);
+  mocks.findUnique.mockResolvedValueOnce({ dashboardView: 'agent' });
+  mocks.countProviderKeys.mockResolvedValueOnce(0);
 
   await expect(agentDashboardView.isActive({ id: 'user-1' })).resolves.toBe(false);
   await expect(agentDashboardView.isActive({ id: 'user-2' })).resolves.toBe(false);
+  await expect(agentDashboardView.isActive({ id: 'user-3' })).resolves.toBe(false);
 });
 
 it('loads workspace state for the signed-in user and resolves supported locales', async () => {
@@ -86,12 +118,18 @@ it('loads workspace state for the signed-in user and resolves supported locales'
   });
   const html = renderToStaticMarkup(element);
 
-  expect(html).toContain('data-testid="agent-workspace-shell"');
+  expect(html).toContain('data-testid="agent-dashboard-shell"');
   expect(html).toContain('<section>Agent route</section>');
   expect(mocks.readAgentWorkspaceState).toHaveBeenCalledWith('user-1');
+  expect(mocks.getPluginNavigationItems).toHaveBeenCalledWith('es', { user: { id: 'user-1' } });
   expect(mocks.captureShell).toHaveBeenCalledWith(
     expect.objectContaining({
       user: sampleUser,
+      hasAdminAccess: false,
+      monitorOff: false,
+      defaultSidebarOpen: true,
+      version: expect.any(String),
+      pluginNavigation: [{ href: '/dashboard/extensions/agent', title: 'AI' }],
       locale: 'es',
       initialState: sampleWorkspaceState,
     }),
@@ -100,6 +138,8 @@ it('loads workspace state for the signed-in user and resolves supported locales'
 
 it('falls back to empty workspace state and English locale when session is missing or locale is unsupported', async () => {
   mocks.getSession.mockResolvedValue(null);
+  mocks.sidebarCookie = 'false';
+  mocks.monitorMode = 'off';
 
   const element = await agentDashboardView.Shell({
     user: sampleUser,
@@ -113,7 +153,8 @@ it('falls back to empty workspace state and English locale when session is missi
   expect(mocks.readAgentWorkspaceState).not.toHaveBeenCalled();
   expect(mocks.captureShell).toHaveBeenCalledWith(
     expect.objectContaining({
-      user: sampleUser,
+      monitorOff: true,
+      defaultSidebarOpen: false,
       locale: 'en',
       initialState: {
         dashboardView: 'agent',

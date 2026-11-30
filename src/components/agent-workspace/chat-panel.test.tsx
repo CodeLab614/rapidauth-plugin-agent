@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConversationMessageItem } from '../../actions/conversations';
@@ -5,19 +6,15 @@ import type { PendingActionSummary } from '../../actions/pending-actions';
 import type { ProviderKeySummary } from '../../keys/read-provider-keys';
 import { agentMessages } from '../../messages';
 import { ChatPanel } from './chat-panel';
-import type { UseVoiceDictationResult } from './hooks/use-voice-dictation';
+import type { ModelPicker } from './model-picker';
+import type { VoiceDictationButton } from './voice-dictation-button';
 
-const voiceMock = vi.hoisted((): { state: UseVoiceDictationResult } => ({
-  state: {
-    isSupported: false,
-    isListening: false,
-    interimTranscript: '',
-    error: null,
-    start: vi.fn(),
-    stop: vi.fn(),
-    toggle: vi.fn(),
-    clearError: vi.fn(),
-  },
+const pickerMock = vi.hoisted(() => ({
+  capturePicker: vi.fn<(props: ComponentProps<typeof ModelPicker>) => void>(),
+}));
+
+const voiceMock = vi.hoisted(() => ({
+  captureVoice: vi.fn<(props: ComponentProps<typeof VoiceDictationButton>) => void>(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -28,8 +25,25 @@ vi.mock('../../actions/pending-actions', () => ({
   resolvePendingActionAction: vi.fn(),
 }));
 
-vi.mock('./hooks/use-voice-dictation', () => ({
-  useVoiceDictation: () => voiceMock.state,
+vi.mock('../../actions/provider-keys', () => ({
+  listSavedProviderModelsAction: vi.fn(),
+}));
+
+vi.mock('./model-picker', async (importOriginal) => {
+  const actual = await importOriginal<{ ModelPicker: typeof ModelPicker }>();
+  return {
+    ModelPicker: (props: ComponentProps<typeof ModelPicker>) => {
+      pickerMock.capturePicker(props);
+      return actual.ModelPicker(props);
+    },
+  };
+});
+
+vi.mock('./voice-dictation-button', () => ({
+  VoiceDictationButton: (props: ComponentProps<typeof VoiceDictationButton>) => {
+    voiceMock.captureVoice(props);
+    return <div data-testid="voice-dictation-button" />;
+  },
 }));
 
 const sampleKeys: ProviderKeySummary[] = [
@@ -75,16 +89,7 @@ const sampleMessages: ConversationMessageItem[] = [
 
 describe('ChatPanel', () => {
   beforeEach(() => {
-    voiceMock.state = {
-      isSupported: false,
-      isListening: false,
-      interimTranscript: '',
-      error: null,
-      start: vi.fn(),
-      stop: vi.fn(),
-      toggle: vi.fn(),
-      clearError: vi.fn(),
-    };
+    vi.clearAllMocks();
   });
 
   it.each(['en', 'es'] as const)(
@@ -108,10 +113,53 @@ describe('ChatPanel', () => {
       expect(html).toContain(copy.chat.emptyDescription);
       expect(html).toContain(copy.chat.inputPlaceholder);
       expect(html).toContain(copy.chat.sendButton);
-      expect(html).toContain(copy.chat.providerLabel);
-      expect(html).toContain(copy.chat.voice.unsupported);
+      expect(html).toContain(copy.chat.composerHint);
+      expect(html).toContain(`aria-label="${copy.chat.modelPicker.triggerLabel}"`);
+      expect(html).toContain(copy.workspace.chatDescription);
+      expect(html).toContain('data-testid="voice-dictation-button"');
+      expect(voiceMock.captureVoice).toHaveBeenCalledWith(
+        expect.objectContaining({
+          locale,
+          disabled: false,
+          provider: 'anthropic',
+          connectedProviders: ['anthropic', 'openai'],
+          onTranscript: expect.any(Function),
+        }),
+      );
     },
   );
+
+  it('wires the model picker with the connected keys, the saved models and the active selection', () => {
+    renderToStaticMarkup(
+      <ChatPanel
+        locale="en"
+        gatewayReady
+        keys={sampleKeys}
+        conversationId="conv-1"
+        conversationProvider="openai"
+        conversationModel="gpt-4.1"
+        messages={[]}
+        onConversationUpsert={vi.fn()}
+        onMessagesChange={vi.fn()}
+      />,
+    );
+
+    expect(pickerMock.capturePicker).toHaveBeenCalledWith(
+      expect.objectContaining({
+        locale: 'en',
+        keys: sampleKeys,
+        provider: 'openai',
+        model: 'gpt-4.1',
+        disabled: false,
+        modelsByProvider: {
+          anthropic: [{ id: 'claude-sonnet-4-5', name: 'Claude Sonnet 4.5' }],
+          openai: [{ id: 'gpt-4.1', name: 'GPT-4.1' }],
+        },
+        onModelChange: expect.any(Function),
+        onReasoningChange: expect.any(Function),
+      }),
+    );
+  });
 
   it('renders conversation history with user and assistant messages plus read-only tool pills', () => {
     const html = renderToStaticMarkup(
@@ -133,6 +181,7 @@ describe('ChatPanel', () => {
     expect(html).toContain('How many users signed up today?');
     expect(html).toContain('There are 12 active users in total.');
     expect(html).toContain(chat.userLabel);
+    expect(html).not.toContain('lucide-trash');
     expect(html).toContain(chat.assistantLabel);
     expect(html).toContain(chat.toolDone.replace('{tool}', 'get_users_summary'));
     expect(html).toContain(chat.toolError.replace('{tool}', 'get_system_logs'));
@@ -210,62 +259,27 @@ describe('ChatPanel', () => {
     expect(html).toContain(chat.cancelActionButton);
   });
 
-  it.each(['en', 'es'] as const)(
-    'renders the live listening bar with interim transcript and stop voice button in %s',
-    (locale) => {
-      voiceMock.state = {
-        ...voiceMock.state,
-        isSupported: true,
-        isListening: true,
-        interimTranscript: 'Check active sessions',
-      };
-
-      const html = renderToStaticMarkup(
+  it('shows the delete button only when the workspace provides onDeleteConversation', () => {
+    const render = (onDeleteConversation?: () => void) =>
+      renderToStaticMarkup(
         <ChatPanel
-          locale={locale}
+          locale="es"
           gatewayReady
           keys={sampleKeys}
           conversationId="conv-1"
+          conversationTitle="Resumen"
           messages={[]}
+          onDeleteConversation={onDeleteConversation}
           onConversationUpsert={vi.fn()}
           onMessagesChange={vi.fn()}
         />,
       );
-      const { voice } = agentMessages[locale].chat;
 
-      expect(html).toContain('aria-live="polite"');
-      expect(html).toContain(voice.listening);
-      expect(html).toContain('Check active sessions');
-      expect(html).toContain(`aria-label="${voice.stopButton}"`);
-      expect(html).toContain('aria-pressed="true"');
-    },
-  );
-
-  it.each(['en', 'es'] as const)(
-    'renders a localized error notice when voice dictation reports an error in %s',
-    (locale) => {
-      voiceMock.state = {
-        ...voiceMock.state,
-        isSupported: true,
-        isListening: false,
-        error: 'permissionDenied',
-      };
-
-      const html = renderToStaticMarkup(
-        <ChatPanel
-          locale={locale}
-          gatewayReady
-          keys={sampleKeys}
-          conversationId="conv-1"
-          messages={[]}
-          onConversationUpsert={vi.fn()}
-          onMessagesChange={vi.fn()}
-        />,
-      );
-      const { voice } = agentMessages[locale].chat;
-
-      expect(html).toContain(voice.errors.permissionDenied);
-      expect(html).toContain(`aria-label="${voice.startButton}"`);
-    },
-  );
+    const withDelete = render(vi.fn());
+    expect(withDelete).toContain(
+      `aria-label="${agentMessages.es.workspace.deleteConversationAria.replace('{title}', 'Resumen')}"`,
+    );
+    expect(withDelete).toContain('lucide-trash');
+    expect(render()).not.toContain('lucide-trash');
+  });
 });

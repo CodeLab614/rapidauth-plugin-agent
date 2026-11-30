@@ -3,6 +3,15 @@ import { z } from 'zod';
 // Closed list of LLM providers supported by the v1 gateway contract.
 export const AGENT_PROVIDERS = ['anthropic', 'openai', 'google', 'openrouter'] as const;
 
+// Closed list of unified reasoning effort levels supported across providers.
+export const REASONING_EFFORTS = ['auto', 'low', 'medium', 'high'] as const;
+
+// Zod schema for unified reasoning effort levels.
+export const reasoningEffortSchema = z.enum(REASONING_EFFORTS);
+
+// Unified reasoning effort level forwarded to the gateway.
+export type ReasoningEffort = z.infer<typeof reasoningEffortSchema>;
+
 // Closed list of error codes returned by the v1 gateway endpoints.
 export const GATEWAY_ERROR_CODES = [
   'INVALID_REQUEST',
@@ -10,6 +19,8 @@ export const GATEWAY_ERROR_CODES = [
   'DECRYPT_FAILED',
   'INVALID_KEY',
   'PROVIDER_UNAVAILABLE',
+  'AUDIO_TOO_LONG',
+  'TRANSCRIPTION_UNAVAILABLE',
 ] as const;
 
 // Maximum allowed character length for a plaintext provider API key.
@@ -73,6 +84,31 @@ export const gatewayErrorSchema = z.object({
 
 // Validated error payload from a gateway endpoint.
 export type GatewayErrorResponse = z.infer<typeof gatewayErrorSchema>;
+
+// Sample rate in hertz of the mono PCM16 audio sent to POST /v1/audio/transcriptions.
+export const TRANSCRIPTION_SAMPLE_RATE = 16_000;
+
+// Maximum audio duration in seconds accepted for one transcription request.
+export const MAX_TRANSCRIPTION_SECONDS = 120;
+
+// Closed list of engines the gateway reports for a finished transcription.
+export const TRANSCRIPTION_ENGINES = ['openai', 'google', 'openrouter', 'local'] as const;
+
+// Zod schema for the engine that transcribed a recording.
+export const transcriptionEngineSchema = z.enum(TRANSCRIPTION_ENGINES);
+
+// Engine that transcribed a recording: a provider the user connected or the local Whisper.
+export type TranscriptionEngine = z.infer<typeof transcriptionEngineSchema>;
+
+// Zod schema for successful POST /v1/audio/transcriptions responses.
+export const gatewayTranscriptionSuccessSchema = z.object({
+  ok: z.literal(true),
+  text: z.string(),
+  engine: transcriptionEngineSchema,
+});
+
+// Validated success payload from POST /v1/audio/transcriptions.
+export type GatewayTranscriptionSuccessResponse = z.infer<typeof gatewayTranscriptionSuccessSchema>;
 
 // Zod schema for plaintext provider API keys before client-side RSA-OAEP encryption.
 export const plaintextApiKeySchema = z

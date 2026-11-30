@@ -4,7 +4,7 @@
   },
   "page": {
     "title": "Agente de IA",
-    "description": "Conecta las claves de tus proveedores de IA y elige los modelos predeterminados."
+    "description": "Conecta las claves de tus proveedores de IA y activa el espacio del Agente de IA."
   },
   "providers": {
     "anthropic": "Anthropic",
@@ -37,36 +37,26 @@
   },
   "connect": {
     "title": "Conectar clave de proveedor",
-    "description": "Prueba una clave de API con el gateway y luego elige un modelo predeterminado para guardarla.",
+    "description": "Pega tu clave de API para verificarla y guardarla. El modelo y el nivel de razonamiento los eliges directo en el chat.",
     "providerLabel": "Proveedor",
     "providerPlaceholder": "Selecciona un proveedor",
     "apiKeyLabel": "Clave de API",
     "apiKeyPlaceholder": "Pega la clave de API de tu proveedor",
     "apiKeyHint": "Se cifra en el servidor antes de verificarse. La clave nunca vuelve a mostrarse.",
-    "testButton": "Probar conexión",
-    "testingButton": "Probando conexión…",
-    "verifiedTitle": "Clave verificada",
-    "verifiedDescription": "La clave {masked} es válida para {provider}. Elige un modelo predeterminado para guardarla.",
-    "modelLabel": "Modelo predeterminado",
-    "modelPlaceholder": "Selecciona un modelo",
-    "saveButton": "Guardar clave",
-    "savingButton": "Guardando…",
-    "cancelButton": "Cancelar"
+    "showKey": "Mostrar clave de API",
+    "hideKey": "Ocultar clave de API",
+    "testButton": "Conectar clave",
+    "testingButton": "Conectando…",
+    "modelLabel": "Modelo predeterminado"
   },
   "saved": {
     "title": "Proveedores conectados",
-    "description": "Administra tus proveedores de IA guardados y sus modelos predeterminados.",
+    "description": "Claves de API activas disponibles para usar en el chat del Agente de IA.",
     "emptyTitle": "No hay claves de proveedor conectadas",
-    "emptyDescription": "Prueba y guarda una clave de API arriba para conectar tu primer proveedor de IA.",
+    "emptyDescription": "Conecta una clave de API para desbloquear el espacio del Agente de IA.",
+    "connectedBadge": "Conectado",
     "maskedPrefix": "••••",
-    "activeModelLabel": "Modelo predeterminado",
     "keyMismatchBadge": "Clave desfasada",
-    "changeModelButton": "Cambiar modelo",
-    "loadingModelsButton": "Cargando modelos…",
-    "modelSelectLabel": "Modelo predeterminado",
-    "saveModelButton": "Guardar modelo",
-    "savingModelButton": "Guardando…",
-    "cancelButton": "Cancelar",
     "removeButton": "Eliminar",
     "confirmRemove": {
       "title": "¿Eliminar la clave de {provider}?",
@@ -79,22 +69,21 @@
   "viewToggle": {
     "title": "Vista del panel",
     "description": "Elige si quieres abrir el panel clásico o el espacio de trabajo del Agente de IA de forma predeterminada.",
+    "ariaLabel": "Vista del panel",
+    "classicOption": "Clásico",
+    "agentOption": "Agente de IA",
     "activeDashboard": "Panel clásico activo",
     "activeAgent": "Vista de Agente de IA activa",
-    "switchToAgent": "Cambiar a vista de Agente de IA",
-    "switchToDashboard": "Cambiar al panel clásico",
-    "switching": "Cambiando vista…"
+    "switching": "Cambiando vista…",
+    "requiresProviderTitle": "Conecta un proveedor primero",
+    "requiresProviderDescription": "Agrega al menos una clave de proveedor de IA abajo antes de activar la vista del Agente de IA."
   },
   "workspace": {
     "title": "Agente de IA",
     "newChat": "Nuevo chat",
-    "backToDashboard": "Volver al panel",
+    "backToDashboard": "Dashboard clásico",
     "providerKeys": "Claves de proveedor",
     "conversationsHeading": "Conversaciones",
-    "emptyConversations": "Aún no hay conversaciones. Inicia un nuevo chat para ver tu historial aquí.",
-    "openMenu": "Abrir menú de conversaciones",
-    "menuTitle": "Conversaciones",
-    "menuDescription": "Cambia entre chats guardados o vuelve al panel clásico.",
     "deleteConversationAria": "Eliminar conversación {title}",
     "confirmDelete": {
       "title": "¿Eliminar conversación?",
@@ -108,16 +97,28 @@
     "noKeysAction": "Conectar claves de proveedor",
     "gatewayUnavailableTitle": "El gateway del agente no está disponible en este momento",
     "gatewayUnavailableDescription": "Aún puedes consultar tus conversaciones guardadas o revisar la configuración del gateway.",
-    "gatewayUnavailableAction": "Abrir configuración"
+    "gatewayUnavailableAction": "Abrir configuración",
+    "description": "Pregunta en lenguaje natural. El agente consulta o cambia solo lo que tu cuenta permite.",
+    "chatDescription": "Las respuestas y acciones usan los permisos de tu cuenta."
   },
   "chat": {
     "emptyTitle": "Pregunta lo que necesites sobre tu espacio de trabajo",
-    "emptyDescription": "Inicia una conversación abajo. El asistente puede ejecutar consultas de solo lectura permitidas para tu cuenta.",
+    "emptyDescription": "Inicia una conversación abajo. El asistente puede ejecutar consultas y acciones guiadas permitidas para tu cuenta.",
+    "suggestions": {
+      "users": "Lista los últimos usuarios",
+      "activity": "Muestra la actividad reciente",
+      "sessions": "Resume mis sesiones activas"
+    },
     "inputLabel": "Mensaje",
-    "inputPlaceholder": "Escribe un mensaje… (Enter para enviar, Shift+Enter para nueva línea)",
+    "inputPlaceholder": "Pregúntale al agente…",
     "sendButton": "Enviar",
     "stopButton": "Detener",
-    "providerLabel": "Proveedor",
+    "reasoningOptions": {
+      "auto": "Auto",
+      "low": "Bajo",
+      "medium": "Medio",
+      "high": "Alto"
+    },
     "loadingConversation": "Cargando conversación…",
     "thinking": "Pensando…",
     "toolRunning": "Consultando {tool}…",
@@ -142,16 +143,42 @@
     "assistantLabel": "Asistente",
     "voice": {
       "startButton": "Iniciar dictado por voz",
-      "stopButton": "Detener dictado por voz",
-      "listening": "Escuchando…",
-      "unsupported": "Este navegador no soporta dictado por voz.",
+      "stopButton": "Detener y transcribir",
+      "transcribing": "Transcribiendo…",
+      "engineProvider": "Dictado con tu llave de {provider}",
+      "engineLocal": "Dictado en el servidor del agente (Whisper local)",
+      "unavailableLabel": "Micrófono no disponible",
+      "unavailableReasons": {
+        "noMicrophone": "No se encontró ningún micrófono en este dispositivo. Conecta uno para dictar.",
+        "permissionDenied": "El acceso al micrófono está bloqueado. Permítelo en la configuración del navegador para dictar.",
+        "insecureContext": "El micrófono solo funciona con una conexión segura (HTTPS).",
+        "unsupported": "Este navegador no puede grabar audio."
+      },
       "errors": {
         "permissionDenied": "Se denegó el permiso del micrófono. Permite el acceso al micrófono en tu navegador para dictar.",
         "noSpeech": "No se detectó voz. Intenta hablar de nuevo.",
         "noMicrophone": "No se encontró ningún micrófono en este dispositivo.",
-        "network": "El reconocimiento de voz falló por un error de red.",
-        "unsupported": "Este navegador no soporta dictado por voz.",
+        "insecureContext": "El micrófono solo funciona en una conexión segura (HTTPS).",
+        "tooLong": "La grabación es demasiado larga. Dicta hasta dos minutos cada vez.",
+        "transcriptionFailed": "No se pudo transcribir el audio. Inténtalo de nuevo.",
+        "transcriptionUnavailable": "La transcripción no está disponible temporalmente. Inténtalo de nuevo en un momento.",
         "unknown": "No se pudo completar el dictado por voz. Inténtalo de nuevo."
+      }
+    },
+    "composerHint": "Enter para enviar · Shift+Enter para otra línea",
+    "modelPicker": {
+      "triggerLabel": "Elegir modelo y razonamiento",
+      "searchPlaceholder": "Buscar modelos…",
+      "empty": "Ningún modelo coincide con tu búsqueda.",
+      "loading": "Cargando modelos…",
+      "effortLabel": "Razonamiento",
+      "descriptions": {
+        "opus": "Para trabajo complejo y tareas del día a día",
+        "fable": "Para tus retos más difíciles",
+        "mythos": "Para el trabajo más exigente",
+        "sonnet": "El más eficiente para tareas sencillas",
+        "haiku": "El más rápido para respuestas cortas",
+        "previous": "Versión anterior"
       }
     }
   },
@@ -173,6 +200,7 @@
     "pendingActionExpired": "Esta solicitud de confirmación expiró o ya fue resuelta.",
     "actionForbidden": "Ya no tienes permiso para ejecutar esta acción.",
     "actionFailed": "No se pudo completar la acción. Revisa los detalles e inténtalo de nuevo.",
+    "providerRequired": "Conecta al menos una clave de proveedor de IA antes de cambiar a la vista del Agente de IA.",
     "unexpected": "Ocurrió un problema al procesar tu solicitud. Inténtalo de nuevo."
   },
   "success": {
@@ -187,5 +215,31 @@
     "conversationDeleted": "Conversación eliminada.",
     "actionConfirmed": "Acción confirmada y completada.",
     "actionCancelled": "Acción cancelada."
+  },
+  "viewTransition": {
+    "progressLabel": "Progreso del cambio",
+    "finishing": "Terminando…",
+    "toAgent": {
+      "title": "Cambiando al Agente de IA",
+      "description": "Armando tu espacio de conversación.",
+      "steps": {
+        "first": "Guardando tu preferencia",
+        "second": "Cargando tus conversaciones",
+        "third": "Conectando con el gateway del agente",
+        "fourth": "Armando el espacio de trabajo",
+        "fifth": "Listo"
+      }
+    },
+    "toDashboard": {
+      "title": "Volviendo al dashboard clásico",
+      "description": "Reconstruyendo tus paneles y métricas.",
+      "steps": {
+        "first": "Guardando tu preferencia",
+        "second": "Cargando tus métricas",
+        "third": "Restaurando los paneles",
+        "fourth": "Armando el dashboard",
+        "fifth": "Listo"
+      }
+    }
   }
 }

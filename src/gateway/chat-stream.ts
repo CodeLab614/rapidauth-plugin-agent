@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { GatewayConfig } from './config';
 import { gatewayErrorCodeSchema, gatewayErrorSchema } from './contract';
-import type { AgentProvider, GatewayErrorCode } from './contract';
+import type { AgentProvider, GatewayErrorCode, ReasoningEffort } from './contract';
 
 // One tool invocation requested by the model during a streaming turn.
 export interface ChatToolCall {
@@ -28,6 +28,7 @@ export interface ChatStreamRequest {
   provider: AgentProvider;
   encryptedKey: string;
   model: string;
+  reasoningEffort?: ReasoningEffort;
   system?: string;
   messages: ChatMessage[];
   tools?: ChatToolDefinition[];
@@ -49,7 +50,10 @@ export type ChatStreamErrorCode = GatewayErrorCode | 'GATEWAY_UNREACHABLE';
 export type ChatSseEvent =
   | { event: 'text-delta'; data: { delta: string } }
   | { event: 'tool-call'; data: ChatToolCall }
-  | { event: 'finish'; data: { finishReason: ChatFinishReason; usage: ChatUsage } }
+  | {
+      event: 'finish';
+      data: { finishReason: ChatFinishReason; usage: ChatUsage };
+    }
   | { event: 'error'; data: { code: ChatStreamErrorCode; message: string } };
 
 // Optional overrides for fetch implementation and cancellation signal.

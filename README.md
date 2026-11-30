@@ -4,13 +4,13 @@ An official RapidAuth plugin that lets signed-in users connect their own AI
 provider API keys (Anthropic, OpenAI, Google, and OpenRouter), verify them
 through [`CodeLab614/rapidauth-agent-gateway`](https://github.com/CodeLab614/rapidauth-agent-gateway),
 switch between the standard dashboard and a conversational AI Agent dashboard
-view, dictate messages with browser-native voice input, and run streaming chat
+view, dictate messages with the microphone, and run streaming chat
 backed by persisted conversation history and guided RapidAuth actions (reads and
 confirmed writes) in English and Spanish.
 
-## What `0.4.0` contributes
+## What `0.5.0` contributes
 
-Version `0.4.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`,
+Version `0.5.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`,
 `coreRange.before: "3.0.0"`) and installs under `plugins/agent/`.
 
 - **Dashboard page and navigation**: Mounts the provider keys and view settings
@@ -20,23 +20,42 @@ Version `0.4.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`
 - **Alternative dashboard view (`dashboardView`)**: Contributes
   [`src/dashboard-view.tsx`](src/dashboard-view.tsx) backed by
   `User.dashboardView` (`"dashboard"` | `"agent"`). When `"agent"` is active,
-  signed-in users see the full conversational workspace with a conversation
-  sidebar, streaming chat panel, browser-native voice dictation, inline action
-  confirmation cards, one-time sensitive output banners, and an always-visible
-  control to return to the standard dashboard.
-- **Browser-native voice dictation**: Adds a microphone toggle directly in the
-  chat composer powered by the browser's **Web Speech API** (`SpeechRecognition`
-  / `webkitSpeechRecognition`) with zero extra dependencies or external audio
-  servers. Automatically matches the active application locale (`es-ES` for
-  Spanish, `en-US` for English), streams live interim transcription while
-  speaking, appends finalized text into the composer, stops automatically when
-  sending a message, switching conversations, or unmounting, and displays
-  localized permission, microphone, network, and unsupported-browser notices.
+  the whole layout changes: the main dashboard sidebar is replaced by a
+  conversations sidebar built with RapidAuth's own `AppSidebar` pieces (brand
+  and collapse button, **New chat**, one `AppSidebarItem` per conversation,
+  provider keys and the theme selector), next to RapidAuth's `Header`
+  (breadcrumb, Go to, account menu) and `CommandPalette`. Each conversation has
+  its own route, `/dashboard/extensions/agent/chat/[conversationId]`, so the
+  sidebar marks it and the link can be reloaded or shared. The chat shows a
+  `PageHeader`, one model and reasoning picker in the composer (Popover +
+  Command + Segmented; models in the CLI order, latest of each family first), microphone dictation, inline action
+  confirmation cards, one-time sensitive output banners, a delete action and a
+  header action to return to the classic dashboard. The agent replies in the
+  language saved on the user's profile (`User.locale`). The view can
+  only be activated once at least one provider key is connected.
+- **Animated view switch**: Switching between the classic dashboard and the
+  agent view shows a full-screen transition of about five seconds: a GSAP-driven
+  blueprint of the target layout assembles itself (violet outlines, layered
+  surfaces, scan line, details), with a progress bar and a five-step checklist.
+  The view changes underneath and the overlay fades out once it is painted;
+  reduced motion shortens it to 1.2 seconds without animation.
+- **Microphone dictation**: The composer's microphone records audio with
+  `getUserMedia` and an `AudioWorklet` (16 kHz mono PCM16, up to 120 s), skips
+  silent recordings, and sends the audio to `POST /api/extensions/agent/transcribe`
+  ([`src/api/transcribe.ts`](src/api/transcribe.ts)). The route checks the
+  session and picks the transcription key on the server: the provider selected
+  in the chat when it can hear audio, otherwise the first saved key in the order
+  OpenAI → Google → OpenRouter (Anthropic has no audio input). It forwards the
+  audio to `POST /v1/audio/transcriptions` on the gateway, which falls back to
+  its local Whisper model and detects English or Spanish when no key can be
+  used. A tooltip on the microphone tells which engine transcribes. It works in
+  any browser with microphone access, including Electron-based browsers, Arc
+  and Brave.
 - **Full action catalog (`read` + `write`) with strict `sensitive.input`
   filtering**: Contributes `POST /api/extensions/agent/chat`
   ([`src/api/chat.ts`](src/api/chat.ts)), which authenticates the user and role,
   persists messages, and streams responses from `POST /v1/chat/stream` on
-  `rapidauth-agent-gateway` (`0.2.0` or later). RapidAuth builds the tool
+  `rapidauth-agent-gateway` (`0.3.0` or later). RapidAuth builds the tool
   catalog from `getActionCatalog(role)` across RapidAuth core and any installed
   plugins (both `effect: "read"` and `effect: "write"`), automatically excluding
   any descriptor that declares `sensitive.input` so passwords or other sensitive
@@ -180,7 +199,7 @@ dashboard view to start a conversation.
 | [`src/gateway/contract.ts`](src/gateway/contract.ts)                                                                                           | Closed provider enum, error codes, and Zod schemas for gateway Contract v1                                                                      |
 | [`src/gateway/config.ts`](src/gateway/config.ts)                                                                                               | Environment variable validation, HTTPS enforcement, and public key fingerprint derivation                                                       |
 | [`src/gateway/crypto.ts`](src/gateway/crypto.ts)                                                                                               | PEM normalization, canonical SPKI DER SHA-256 fingerprint, and RSA-OAEP SHA-256 encryption                                                      |
-| [`src/gateway/client.ts`](src/gateway/client.ts)                                                                                               | Typed HTTP client for `GET /v1/health` and `POST /v1/keys/test`                                                                                 |
+| [`src/gateway/client.ts`](src/gateway/client.ts)                                                                                               | Typed HTTP client for `GET /v1/health`, `POST /v1/keys/test` and `POST /v1/audio/transcriptions`                                                                                 |
 | [`src/gateway/chat-stream.ts`](src/gateway/chat-stream.ts)                                                                                     | Typed SSE client for `POST /v1/chat/stream` with secret redaction and chunked frame parsing                                                     |
 | [`src/chat/action-tools.ts`](src/chat/action-tools.ts)                                                                                         | Full `getActionCatalog(role)` filtering (excludes `sensitive.input`), `needsConfirmation` gating, `sensitive.output` extraction, and runner     |
 | [`src/chat/read-only-tools.ts`](src/chat/read-only-tools.ts)                                                                                   | Read-only `getActionCatalog(role)` helpers and recursive `sensitive.output` key stripping                                                       |
@@ -188,14 +207,15 @@ dashboard view to start a conversation.
 | [`src/chat/read-workspace-state.ts`](src/chat/read-workspace-state.ts)                                                                         | Server-side loader for workspace state (dashboard view, gateway readiness, saved keys, recent conversations, pending actions)                   |
 | [`src/chat/parse-chat-sse.ts`](src/chat/parse-chat-sse.ts)                                                                                     | Client-side SSE parser for `/api/extensions/agent/chat` streams (including `confirmation-required` and `sensitive-output`)                      |
 | [`src/chat/map-chat-error.ts`](src/chat/map-chat-error.ts)                                                                                     | Maps structured chat and gateway error codes to localized UI copy                                                                               |
-| [`src/chat/voice-recognition.ts`](src/chat/voice-recognition.ts)                                                                               | Pure Web Speech API helpers for locale tag mapping (`es-ES` / `en-US`), constructor detection, error normalization, and transcript merging      |
+| [`src/chat/audio/`](src/chat/audio/) | Microphone capture (`AudioWorklet`), 16 kHz downsampling, PCM16 base64 encoding, level metering, error mapping, and transcription key selection |
 | [`src/keys/read-provider-keys.ts`](src/keys/read-provider-keys.ts)                                                                             | Server-side page state loader combining gateway health, dashboard view preference, and sanitized saved keys                                     |
 | [`src/actions/provider-keys.ts`](src/actions/provider-keys.ts)                                                                                 | Server actions to test, save, refresh models, update default model, and remove provider keys                                                    |
 | [`src/actions/conversations.ts`](src/actions/conversations.ts)                                                                                 | Server actions to toggle `User.dashboardView` and list, load, or delete user-owned conversations                                                |
 | [`src/actions/pending-actions.ts`](src/actions/pending-actions.ts)                                                                             | Server action (`resolvePendingActionAction`) to atomically confirm or cancel pending actions without an extra AI turn                           |
 | [`src/actions/shared.ts`](src/actions/shared.ts)                                                                                               | Shared session checks, error mapping, and trial helpers for server actions                                                                      |
-| [`src/components/agent-workspace/hooks/use-voice-dictation.ts`](src/components/agent-workspace/hooks/use-voice-dictation.ts)                   | Client hook managing Web Speech API dictation lifecycle, live interim transcript, normalized errors, and safe unmount cleanup                   |
-| [`src/components/agent-workspace/voice-dictation-button.tsx`](src/components/agent-workspace/voice-dictation-button.tsx)                       | Composer microphone toggle button with listening state, accessible labels, and unsupported-browser indicator                                    |
+| [`src/components/agent-workspace/hooks/use-audio-dictation.ts`](src/components/agent-workspace/hooks/use-audio-dictation.ts) | Client hook for the recording lifecycle, level and timer, silence guard, transcription request, and microphone cleanup |
+| [`src/api/transcribe.ts`](src/api/transcribe.ts) | `POST /api/extensions/agent/transcribe`: session checks, payload limits, server-side key selection, and gateway forwarding |
+| [`src/components/agent-workspace/voice-dictation-button.tsx`](src/components/agent-workspace/voice-dictation-button.tsx) | Composer microphone button with level ring, timer, transcribing state, engine tooltip, and localized errors |
 | [`src/components/`](src/components/)                                                                                                           | Client UI for provider keys, view toggle, and `agent-workspace/` (chat shell, sidebar, inline confirmation cards, and sensitive output banners) |
 | [`prisma/schema.prisma`](prisma/schema.prisma)                                                                                                 | Prisma models `AgentProviderKey`, `AgentKeyTrial`, `AgentConversation`, `AgentMessage`, and `AgentPendingAction`                                |
 | [`prisma/migrations/20261129000000_agent_provider_keys/migration.sql`](prisma/migrations/20261129000000_agent_provider_keys/migration.sql)     | Initial PostgreSQL migration (`0.1.0`) for provider keys and temporary verification trials                                                      |
@@ -243,7 +263,7 @@ publishing details:
 4. Check the installed version and commit in `.setup/plugins.lock.json`. Point
    the host at a disposable PostgreSQL database, run `bun run db:deploy`, set
    `AGENT_GATEWAY_URL`, `AGENT_GATEWAY_TOKEN`, and `AGENT_KEYS_PUBLIC_KEY` to a
-   running local `rapidauth-agent-gateway` (`0.2.0` or later), and open
+   running local `rapidauth-agent-gateway` (`0.3.0` or later), and open
    `/dashboard/extensions/agent` with a test account.
 
 Some host tests exercise a pristine template and assume the plugin registry is

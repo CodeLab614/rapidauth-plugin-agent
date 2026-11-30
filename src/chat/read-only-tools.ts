@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { getActionCatalog } from '@/lib/action-catalog/get-action-catalog';
 import type { ActionDescriptor, ActionRole } from '@/lib/action-catalog/types';
 import type { ChatToolCall, ChatToolDefinition } from '../gateway/chat-stream';
+import { toProviderToolName } from './to-provider-tool-name';
 
 // Maximum number of consecutive model-tool execution rounds allowed per chat turn.
 export const MAX_TOOL_ROUNDS = 5;
@@ -99,12 +100,14 @@ export function getReadOnlyToolCatalog(
 
   for (const descriptor of source) {
     if (descriptor.effect === 'read') {
+      // Providers reject dots in tool names, so the model sees a safe name mapped back here.
+      const toolName = toProviderToolName(descriptor.name, new Set(byName.keys()));
       definitions.push({
-        name: descriptor.name,
+        name: toolName,
         description: descriptor.description,
         inputSchema: toToolInputSchema(descriptor.schema),
       });
-      byName.set(descriptor.name, descriptor);
+      byName.set(toolName, descriptor);
     }
   }
 

@@ -8,6 +8,9 @@ import {
   gatewayErrorSchema,
   gatewayHealthSchema,
   gatewayKeyTestSuccessSchema,
+  gatewayTranscriptionSuccessSchema,
+  MAX_TRANSCRIPTION_SECONDS,
+  TRANSCRIPTION_SAMPLE_RATE,
   KEY_TRIAL_TTL_MS,
   MAX_API_KEY_LENGTH,
   plaintextApiKeySchema,
@@ -24,9 +27,26 @@ describe('gateway/contract', () => {
       'DECRYPT_FAILED',
       'INVALID_KEY',
       'PROVIDER_UNAVAILABLE',
+      'AUDIO_TOO_LONG',
+      'TRANSCRIPTION_UNAVAILABLE',
     ]);
     expect(MAX_API_KEY_LENGTH).toBe(400);
     expect(KEY_TRIAL_TTL_MS).toBe(30 * 60 * 1000);
+  });
+
+  it('defines transcription limits and validates the transcription success payload', () => {
+    expect(TRANSCRIPTION_SAMPLE_RATE).toBe(16_000);
+    expect(MAX_TRANSCRIPTION_SECONDS).toBe(120);
+    expect(
+      gatewayTranscriptionSuccessSchema.parse({ ok: true, text: 'hi', engine: 'openai' }),
+    ).toEqual({ ok: true, text: 'hi', engine: 'openai' });
+    expect(gatewayTranscriptionSuccessSchema.safeParse({ ok: true, text: 'hi' }).success).toBe(
+      false,
+    );
+    expect(
+      gatewayTranscriptionSuccessSchema.safeParse({ ok: true, text: 'hi', engine: 'anthropic' })
+        .success,
+    ).toBe(false);
   });
 
   it('validates supported providers and rejects unknown providers', () => {
@@ -55,13 +75,25 @@ describe('gateway/contract', () => {
     }
 
     expect(
-      gatewayErrorSchema.safeParse({ ok: true, code: 'INVALID_KEY', message: 'nope' }).success,
+      gatewayErrorSchema.safeParse({
+        ok: true,
+        code: 'INVALID_KEY',
+        message: 'nope',
+      }).success,
     ).toBe(false);
     expect(
-      gatewayErrorSchema.safeParse({ ok: false, code: 'UNKNOWN', message: 'nope' }).success,
+      gatewayErrorSchema.safeParse({
+        ok: false,
+        code: 'UNKNOWN',
+        message: 'nope',
+      }).success,
     ).toBe(false);
     expect(
-      gatewayErrorSchema.safeParse({ ok: false, code: 'INVALID_KEY', message: '' }).success,
+      gatewayErrorSchema.safeParse({
+        ok: false,
+        code: 'INVALID_KEY',
+        message: '',
+      }).success,
     ).toBe(false);
   });
 
@@ -111,7 +143,10 @@ describe('gateway/contract', () => {
   });
 
   it('validates provider models and POST /v1/keys/test success responses', () => {
-    const model = { id: 'claude-3-7-sonnet-20250219', name: 'Claude 3.7 Sonnet' };
+    const model = {
+      id: 'claude-3-7-sonnet-20250219',
+      name: 'Claude 3.7 Sonnet',
+    };
     expect(providerModelSchema.parse(model)).toEqual(model);
     expect(providerModelSchema.safeParse({ id: '', name: 'Test' }).success).toBe(false);
     expect(providerModelSchema.safeParse({ id: 'gpt-4o', name: '' }).success).toBe(false);

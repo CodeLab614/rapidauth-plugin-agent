@@ -6,11 +6,13 @@ Guidelines for engineers and AI coding agents working in
 ## Plugin identity & compatibility
 
 - **Plugin ID**: `agent` (declared in [`plugin.json`](plugin.json))
-- **Current version**: `0.4.0`
+- **Current version**: `0.5.0`
 - **Host compatibility (`coreRange`)**: `since: "2.12.0"`, `before: "3.0.0"`
 - **Installed path inside RapidAuth**: `plugins/agent/`
 - **Dashboard route**: `/dashboard/extensions/agent`
 - **Streaming chat API route**: `POST /api/extensions/agent/chat`
+- **Dictation API route**: `POST /api/extensions/agent/transcribe`
+- **Conversation route**: `/dashboard/extensions/agent/chat/[conversationId]`
 - **Alternative dashboard view**: `src/dashboard-view.tsx` (`User.dashboardView`
   = `"dashboard"` | `"agent"`)
 - **Required host environment variables**: `AGENT_GATEWAY_URL`,
@@ -138,7 +140,7 @@ the browser stream emits two guided-action events parsed by
   one-time Copy/Dismiss display without ever sending them to the gateway or
   storing them in `AgentMessage`.
 
-## 4-piece roadmap
+## Roadmap
 
 1. **Piece 1 (`0.1.0` — completed)**: Encrypted per-user AI provider keys
    (`AgentProviderKey`, `AgentKeyTrial`), gateway health and key verification
@@ -157,6 +159,14 @@ the browser stream emits two guided-action events parsed by
    transcription, automatic stop on send/switch/unmount, and localized
    permission/device error notices) with zero extra dependencies or audio
    servers.
+5. **`0.5.0`**: The agent view replaces the main sidebar with a conversations
+   `AppSidebar` (one route per conversation) next to RapidAuth's `Header`, and
+   requires a connected provider key; provider, model and reasoning are chosen
+   in the chat. Dictation replaces the Web Speech API (it failed in
+   Electron-based browsers, Arc and Brave) with microphone capture sent to
+   `POST /api/extensions/agent/transcribe`, which uses the user's audio-capable
+   key (OpenAI → Google → OpenRouter; never Anthropic) or the gateway's local
+   Whisper (`rapidauth-agent-gateway` `0.3.0` or later).
 
 ## Code & quality standards
 

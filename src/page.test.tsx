@@ -17,7 +17,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 vi.mock('@/lib/auth', () => ({ getSession: mocks.getSession }));
-vi.mock('@/lib/i18n/server', () => ({ getRequestLocale: mocks.getRequestLocale }));
+vi.mock('@/lib/i18n/server', () => ({
+  getRequestLocale: mocks.getRequestLocale,
+}));
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     user: {
@@ -39,7 +41,17 @@ const sampleState: AgentKeysPageState = {
   gatewayStatus: 'ready',
   missingVariables: [],
   gatewayVersion: '1.0.0',
-  keys: [],
+  keys: [
+    {
+      id: 'key-1',
+      provider: 'anthropic',
+      last4: '4321',
+      defaultModel: 'claude-sonnet-4-5',
+      defaultModelName: 'Claude Sonnet 4.5',
+      keyMismatch: false,
+      updatedAt: '2026-11-29T04:00:00.000Z',
+    },
+  ],
 };
 
 beforeEach(() => {
@@ -74,13 +86,24 @@ it.each(['en', 'es'] as const)(
   },
 );
 
-it('defaults dashboardView to dashboard when user preference is not agent', async () => {
-  mocks.findUniqueUser.mockResolvedValue(null);
+it('defaults dashboardView to dashboard when user preference is not agent or no provider keys are saved', async () => {
+  mocks.findUniqueUser.mockResolvedValueOnce(null);
   renderToStaticMarkup(await AgentPage());
 
   expect(mocks.captureContent).toHaveBeenCalledWith({
     locale: 'en',
     initialState: sampleState,
+    dashboardView: 'dashboard',
+  });
+
+  const emptyKeysState: AgentKeysPageState = { ...sampleState, keys: [] };
+  mocks.readAgentKeysPageState.mockResolvedValueOnce(emptyKeysState);
+  mocks.findUniqueUser.mockResolvedValueOnce({ dashboardView: 'agent' });
+  renderToStaticMarkup(await AgentPage());
+
+  expect(mocks.captureContent).toHaveBeenLastCalledWith({
+    locale: 'en',
+    initialState: emptyKeysState,
     dashboardView: 'dashboard',
   });
 });

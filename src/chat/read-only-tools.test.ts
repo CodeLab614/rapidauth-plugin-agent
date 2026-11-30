@@ -89,15 +89,21 @@ describe('chat/read-only-tools', () => {
 
   describe('getReadOnlyToolCatalog', () => {
     it('loads descriptors from getActionCatalog(role) and filters strictly to read actions', () => {
-      const readDescriptor = createDescriptor({ name: 'users.list', effect: 'read' });
-      const writeDescriptor = createDescriptor({ name: 'users.delete', effect: 'write' });
+      const readDescriptor = createDescriptor({
+        name: 'users.list',
+        effect: 'read',
+      });
+      const writeDescriptor = createDescriptor({
+        name: 'users.delete',
+        effect: 'write',
+      });
       mocks.getActionCatalog.mockReturnValue([readDescriptor, writeDescriptor]);
 
       const catalog = getReadOnlyToolCatalog('admin');
 
       expect(mocks.getActionCatalog).toHaveBeenCalledWith('admin');
       expect(catalog.definitions).toHaveLength(1);
-      expect(catalog.definitions[0]?.name).toBe('users.list');
+      expect(catalog.definitions[0]?.name).toBe('users_list');
       expect(catalog.definitions[0]?.description).toBe('Description for users.list');
       expect(catalog.definitions[0]?.inputSchema).toMatchObject({
         type: 'object',
@@ -105,7 +111,7 @@ describe('chat/read-only-tools', () => {
           limit: { type: 'integer', minimum: 1 },
         },
       });
-      expect(catalog.byName.get('users.list')).toBe(readDescriptor);
+      expect(catalog.byName.get('users_list')).toBe(readDescriptor);
       expect(catalog.byName.has('users.delete')).toBe(false);
     });
 
@@ -129,7 +135,10 @@ describe('chat/read-only-tools', () => {
 
   describe('executeReadOnlyTool', () => {
     it('rejects unknown tools and write tools', async () => {
-      const writeDescriptor = createDescriptor({ name: 'users.delete', effect: 'write' });
+      const writeDescriptor = createDescriptor({
+        name: 'users.delete',
+        effect: 'write',
+      });
       const byName = new Map<string, ActionDescriptor>([['users.delete', writeDescriptor]]);
 
       expect(
@@ -146,7 +155,10 @@ describe('chat/read-only-tools', () => {
           toolName: 'users.delete',
           input: {},
         }),
-      ).toEqual({ ok: false, result: { error: 'Write tools are not permitted' } });
+      ).toEqual({
+        ok: false,
+        result: { error: 'Write tools are not permitted' },
+      });
     });
 
     it('rejects invalid input before invoking descriptor.run', async () => {
@@ -165,7 +177,10 @@ describe('chat/read-only-tools', () => {
         input: { limit: 0 },
       });
 
-      expect(outcome).toEqual({ ok: false, result: { error: 'Invalid tool input' } });
+      expect(outcome).toEqual({
+        ok: false,
+        result: { error: 'Invalid tool input' },
+      });
       expect(run).not.toHaveBeenCalled();
     });
 
@@ -216,7 +231,10 @@ describe('chat/read-only-tools', () => {
         input: {},
       });
 
-      expect(outcome).toEqual({ ok: false, result: { error: 'Tool execution failed' } });
+      expect(outcome).toEqual({
+        ok: false,
+        result: { error: 'Tool execution failed' },
+      });
     });
   });
 });

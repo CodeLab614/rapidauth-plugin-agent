@@ -31,7 +31,11 @@ export type GatewayConfigErrorReason =
 // Discriminated union returned when reading and validating gateway environment variables.
 export type GatewayConfigResult =
   | { configured: true; config: GatewayConfig }
-  | { configured: false; reason: GatewayConfigErrorReason; missing: GatewayEnvVar[] };
+  | {
+      configured: false;
+      reason: GatewayConfigErrorReason;
+      missing: GatewayEnvVar[];
+    };
 
 /**
  * Validates and normalizes an agent gateway base URL, enforcing HTTPS for remote

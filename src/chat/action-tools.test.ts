@@ -123,7 +123,10 @@ describe('chat/action-tools', () => {
 
   describe('getAgentToolCatalog', () => {
     it('includes both read and write actions while excluding descriptors with sensitive inputs', () => {
-      const readDescriptor = createDescriptor({ name: 'users.list', effect: 'read' });
+      const readDescriptor = createDescriptor({
+        name: 'users.list',
+        effect: 'read',
+      });
       const writeDescriptor = createDescriptor({
         name: 'users.add',
         effect: 'write',
@@ -143,10 +146,12 @@ describe('chat/action-tools', () => {
       const catalog = getAgentToolCatalog('admin');
 
       expect(mocks.getActionCatalog).toHaveBeenCalledWith('admin');
-      expect(catalog.definitions.map((item) => item.name)).toEqual(['users.list', 'users.add']);
-      expect(catalog.byName.get('users.list')).toBe(readDescriptor);
-      expect(catalog.byName.get('users.add')).toBe(writeDescriptor);
-      expect(catalog.byName.has('account.changePassword')).toBe(false);
+      expect(catalog.definitions.map((item) => item.name)).toEqual(['users_list', 'users_add']);
+      expect(catalog.byName.get('users_list')).toBe(readDescriptor);
+      expect(catalog.byName.get('users_add')).toBe(writeDescriptor);
+      expect(catalog.byName.has('account_changePassword')).toBe(false);
+      // Provider-safe names only: Anthropic and OpenAI reject dots in tool names.
+      catalog.definitions.forEach((item) => expect(item.name).toMatch(/^[a-zA-Z0-9_-]{1,64}$/));
     });
 
     it('uses explicit descriptors and falls back to an empty object schema when serialization fails', () => {
@@ -244,7 +249,10 @@ describe('chat/action-tools', () => {
         effect: 'write',
         confirmation: false,
         confirmWhen: (values) => (values as { role?: string }).role === 'admin',
-        schema: z.object({ email: z.string().email(), role: z.enum(['user', 'admin']) }),
+        schema: z.object({
+          email: z.string().email(),
+          role: z.enum(['user', 'admin']),
+        }),
         run: runConditional,
       });
       const scalarSchemaDescriptor = createDescriptor({
@@ -313,7 +321,10 @@ describe('chat/action-tools', () => {
         effect: 'write',
         confirmation: false,
         confirmWhen: (values) => (values as { role?: string }).role === 'admin',
-        schema: z.object({ email: z.string().email(), role: z.enum(['user', 'admin']) }),
+        schema: z.object({
+          email: z.string().email(),
+          role: z.enum(['user', 'admin']),
+        }),
         sensitive: { input: [], output: ['tempPassword'] },
         run,
       });
@@ -335,7 +346,10 @@ describe('chat/action-tools', () => {
         input: { email: 'member@example.com', role: 'user' },
       });
 
-      expect(run).toHaveBeenCalledWith({ email: 'member@example.com', role: 'user' });
+      expect(run).toHaveBeenCalledWith({
+        email: 'member@example.com',
+        role: 'user',
+      });
       expect(executed).toEqual({
         kind: 'executed',
         ok: true,

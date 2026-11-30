@@ -9,8 +9,6 @@ import { SavedProviderKeysPanel } from './saved-provider-keys-panel';
 const mocks = vi.hoisted(() => ({
   captureDialog: vi.fn<(props: ComponentProps<typeof ConfirmDialog>) => void>(),
   deleteProviderKeyAction: vi.fn(),
-  listSavedProviderModelsAction: vi.fn(),
-  updateProviderModelAction: vi.fn(),
 }));
 
 vi.mock('@/components/dashboard/confirm-dialog', () => ({
@@ -21,8 +19,6 @@ vi.mock('@/components/dashboard/confirm-dialog', () => ({
 }));
 vi.mock('../actions/provider-keys', () => ({
   deleteProviderKeyAction: mocks.deleteProviderKeyAction,
-  listSavedProviderModelsAction: mocks.listSavedProviderModelsAction,
-  updateProviderModelAction: mocks.updateProviderModelAction,
 }));
 
 const sampleKeys: ProviderKeySummary[] = [
@@ -53,7 +49,7 @@ describe('SavedProviderKeysPanel', () => {
 
   it.each(['en', 'es'] as const)('renders empty state when no keys are saved in %s', (locale) => {
     const html = renderToStaticMarkup(
-      <SavedProviderKeysPanel locale={locale} gatewayReady keys={[]} onChanged={vi.fn()} />,
+      <SavedProviderKeysPanel locale={locale} keys={[]} onChanged={vi.fn()} />,
     );
     const { saved } = agentMessages[locale];
 
@@ -70,34 +66,18 @@ describe('SavedProviderKeysPanel', () => {
     );
   });
 
-  it('renders connected provider rows with masked keys, active models, mismatch badge, and action controls', () => {
+  it('renders connected provider rows with masked keys, status badges, and remove buttons', () => {
     const html = renderToStaticMarkup(
-      <SavedProviderKeysPanel locale="en" gatewayReady keys={sampleKeys} onChanged={vi.fn()} />,
+      <SavedProviderKeysPanel locale="en" keys={sampleKeys} onChanged={vi.fn()} />,
     );
     const { saved } = agentMessages.en;
 
     expect(html).toContain('Anthropic');
     expect(html).toContain(`${saved.maskedPrefix}4321`);
-    expect(html).toContain('Claude Sonnet 4.5');
+    expect(html).toContain(saved.connectedBadge);
     expect(html).toContain('OpenAI');
     expect(html).toContain(`${saved.maskedPrefix}9876`);
-    expect(html).toContain('GPT-4.1');
     expect(html).toContain(saved.keyMismatchBadge);
-    expect(html).toContain(saved.changeModelButton);
     expect(html).toContain(saved.removeButton);
-  });
-
-  it('disables the change-model button when the gateway is not ready while keeping remove enabled', () => {
-    const html = renderToStaticMarkup(
-      <SavedProviderKeysPanel
-        locale="en"
-        gatewayReady={false}
-        keys={[sampleKeys[0]]}
-        onChanged={vi.fn()}
-      />,
-    );
-
-    expect(html).toContain('disabled=""');
-    expect(html).toContain(agentMessages.en.saved.removeButton);
   });
 });

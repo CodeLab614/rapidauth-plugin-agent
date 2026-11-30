@@ -2,10 +2,7 @@
 
 import type * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { CircleCheck } from 'lucide-react';
-import { Panel } from '@/components/panel';
 import { StatusNotice } from '@/components/status-notice';
-import { Badge } from '@/components/ui/badge';
 import type { Locale } from '@/lib/i18n/locale';
 import type { DashboardViewMode } from '../actions/conversations';
 import type { AgentKeysPageState, GatewayConnectionStatus } from '../keys/read-provider-keys';
@@ -34,9 +31,9 @@ export interface AgentKeysContentProps {
 }
 
 /**
- * Composes the gateway status banner, the dashboard view toggle, the provider
- * key connection panel, and the saved provider keys panel, refreshing server
- * state after mutations.
+ * Composes the gateway error notice (when offline), the dashboard view switcher,
+ * the provider key connection panel, and the saved provider keys panel in the
+ * full-width RapidAuth panel grid.
  */
 export function AgentKeysContent({
   locale,
@@ -46,6 +43,7 @@ export function AgentKeysContent({
   const router = useRouter();
   const copy = agentMessages[locale];
   const gatewayReady = initialState.gatewayStatus === 'ready';
+  const hasProviderKeys = initialState.keys.length > 0;
   const gatewayCopy = copy.gateway[GATEWAY_STATUS_COPY_KEY[initialState.gatewayStatus]];
   const gatewayDescription =
     initialState.gatewayStatus === 'not_configured'
@@ -57,49 +55,35 @@ export function AgentKeysContent({
   };
 
   return (
-    <div className="flex min-w-0 max-w-3xl flex-col gap-3">
-      {gatewayReady ? (
-        <Panel className="flex flex-wrap items-center justify-between gap-3 py-4">
-          <div className="flex min-w-0 items-start gap-3">
-            <CircleCheck
-              aria-hidden="true"
-              strokeWidth={1.5}
-              className="mt-0.5 size-4 shrink-0 text-data-teal"
-            />
-            <div className="min-w-0">
-              <p className="text-sm font-medium">{gatewayCopy.title}</p>
-              <p className="text-xs text-muted-foreground">{gatewayDescription}</p>
-            </div>
-          </div>
-          {initialState.gatewayVersion ? (
-            <Badge variant="secondary">
-              {copy.gateway.version.replace('{version}', initialState.gatewayVersion)}
-            </Badge>
-          ) : null}
-        </Panel>
-      ) : (
+    <div className="flex min-w-0 flex-col gap-3">
+      {!gatewayReady ? (
         <StatusNotice
           tone="error"
           layout="stacked"
           title={gatewayCopy.title}
           description={gatewayDescription}
         />
-      )}
+      ) : null}
 
-      <DashboardViewTogglePanel locale={locale} currentView={dashboardView} />
-
-      <ConnectProviderKeyPanel
+      <DashboardViewTogglePanel
         locale={locale}
-        gatewayReady={gatewayReady}
-        onSaved={handleRefresh}
+        currentView={dashboardView}
+        hasProviderKeys={hasProviderKeys}
       />
 
-      <SavedProviderKeysPanel
-        locale={locale}
-        gatewayReady={gatewayReady}
-        keys={initialState.keys}
-        onChanged={handleRefresh}
-      />
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+        <ConnectProviderKeyPanel
+          locale={locale}
+          gatewayReady={gatewayReady}
+          onSaved={handleRefresh}
+        />
+
+        <SavedProviderKeysPanel
+          locale={locale}
+          keys={initialState.keys}
+          onChanged={handleRefresh}
+        />
+      </div>
     </div>
   );
 }

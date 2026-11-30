@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "agent",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "coreRange": {
     "since": "2.12.0",
     "before": "3.0.0"
@@ -15,10 +15,22 @@
       "source": "src/page.tsx"
     },
     {
+      "kind": "page",
+      "surface": "dashboard",
+      "path": "chat/[conversationId]",
+      "source": "src/conversation-page.tsx"
+    },
+    {
       "kind": "api",
       "path": "chat",
       "methods": ["POST"],
       "source": "src/api/chat.ts"
+    },
+    {
+      "kind": "api",
+      "path": "transcribe",
+      "methods": ["POST"],
+      "source": "src/api/transcribe.ts"
     },
     {
       "kind": "navigation",
@@ -70,5 +82,9 @@
         "prisma/migrations/20261129020000_agent_pending_actions/migration.sql"
       ]
     }
-  ]
+  ],
+  "dependencies": {
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1"
+  }
 }
