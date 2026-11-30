@@ -11,14 +11,18 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { Locale } from '@/lib/i18n/locale';
+import { cn } from '@/lib/utils';
 import { REASONING_EFFORTS } from '../../gateway/contract';
 import type { AgentProvider, ProviderModel, ReasoningEffort } from '../../gateway/contract';
 import type { ProviderKeySummary } from '../../keys/read-provider-keys';
 import { agentMessages } from '../../messages';
 
-// Shared borderless compact select trigger matching RapidAuth's bg-piece controls.
+// Select trigger shaped like RapidAuth's list filter pieces: white, 40px tall, rounded, no border.
 const CHAT_SELECT_TRIGGER_CLASS =
-  'h-9 rounded-xl border-0 bg-piece px-3 text-xs shadow-none focus-visible:ring-2 focus-visible:ring-[var(--data-violet)]/45';
+  'h-10 gap-2 rounded-xl border-0 bg-piece px-3 text-sm shadow-none focus-visible:ring-2 focus-visible:ring-data-violet/45 data-[size=default]:h-10 dark:bg-piece dark:hover:bg-piece/80';
+
+// Muted name shown before each selected value, like an applied filter's name; hidden on phones so the pieces fit one row.
+const CHAT_SELECT_NAME_CLASS = 'hidden text-muted-foreground sm:inline';
 
 // Props accepted by the chat toolbar's Provider, Model, and Reasoning selectors.
 export interface ChatModelControlsProps {
@@ -37,7 +41,7 @@ export interface ChatModelControlsProps {
 
 /**
  * Renders the three live chat selectors (Provider, Model, and Reasoning effort)
- * in the chat header bar using RapidAuth's borderless bg-piece surfaces.
+ * as RapidAuth filter pieces: a muted name followed by the selected value.
  */
 export function ChatModelControls({
   locale,
@@ -65,13 +69,11 @@ export function ChatModelControls({
         onValueChange={(value) => onProviderChange(value as AgentProvider)}
         disabled={disabled}
       >
-        <SelectTrigger
-          aria-label={copy.chat.providerLabel}
-          className={`${CHAT_SELECT_TRIGGER_CLASS} min-w-[125px]`}
-        >
+        <SelectTrigger aria-label={copy.chat.providerLabel} className={CHAT_SELECT_TRIGGER_CLASS}>
+          <span className={CHAT_SELECT_NAME_CLASS}>{copy.chat.providerLabel}</span>
           <SelectValue placeholder={copy.chat.providerLabel} />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="bg-piece">
           <SelectGroup>
             {keys.map((item) => (
               <SelectItem key={item.id} value={item.provider}>
@@ -89,13 +91,14 @@ export function ChatModelControls({
       >
         <SelectTrigger
           aria-label={copy.chat.modelLabel}
-          className={`${CHAT_SELECT_TRIGGER_CLASS} min-w-[175px] max-w-[230px]`}
+          className={cn(CHAT_SELECT_TRIGGER_CLASS, 'max-w-72')}
         >
+          <span className={CHAT_SELECT_NAME_CLASS}>{copy.chat.modelLabel}</span>
           <SelectValue
             placeholder={isLoadingModels ? copy.chat.loadingModels : copy.chat.modelLabel}
           />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="bg-piece">
           <SelectGroup>
             {models.map((model) => (
               <SelectItem key={model.id} value={model.id}>
@@ -111,18 +114,12 @@ export function ChatModelControls({
         onValueChange={(value) => onReasoningChange(value as ReasoningEffort)}
         disabled={disabled}
       >
-        <SelectTrigger
-          aria-label={copy.chat.reasoningLabel}
-          className={`${CHAT_SELECT_TRIGGER_CLASS} min-w-[125px]`}
-        >
-          <Brain
-            aria-hidden="true"
-            strokeWidth={1.5}
-            className="mr-1.5 size-3.5 shrink-0 text-muted-foreground"
-          />
+        <SelectTrigger aria-label={copy.chat.reasoningLabel} className={CHAT_SELECT_TRIGGER_CLASS}>
+          <Brain aria-hidden="true" strokeWidth={1.5} className="text-muted-foreground" />
+          <span className={CHAT_SELECT_NAME_CLASS}>{copy.chat.reasoningLabel}</span>
           <SelectValue placeholder={copy.chat.reasoningLabel} />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="bg-piece">
           <SelectGroup>
             {REASONING_EFFORTS.map((level) => (
               <SelectItem key={level} value={level}>

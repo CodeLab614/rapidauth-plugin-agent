@@ -21,6 +21,12 @@
       "source": "src/api/chat.ts"
     },
     {
+      "kind": "api",
+      "path": "transcribe",
+      "methods": ["POST"],
+      "source": "src/api/transcribe.ts"
+    },
+    {
       "kind": "navigation",
       "path": "",
       "labelKey": "navigation.title"

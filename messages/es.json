@@ -96,15 +96,8 @@
   "workspace": {
     "title": "Agente de IA",
     "newChat": "Nuevo chat",
-    "backToDashboard": "Volver al panel",
+    "backToDashboard": "Dashboard clásico",
     "providerKeys": "Claves de proveedor",
-    "profile": "Perfil",
-    "logOut": "Cerrar sesión",
-    "accountMenu": "Menú de cuenta",
-    "themeLabel": "Tema",
-    "themeLight": "Claro",
-    "themeDark": "Oscuro",
-    "themeSystem": "Sistema",
     "conversationsHeading": "Conversaciones",
     "emptyConversations": "Aún no hay conversaciones. Inicia un nuevo chat para ver tu historial aquí.",
     "openMenu": "Abrir menú de conversaciones",
@@ -123,7 +116,9 @@
     "noKeysAction": "Conectar claves de proveedor",
     "gatewayUnavailableTitle": "El gateway del agente no está disponible en este momento",
     "gatewayUnavailableDescription": "Aún puedes consultar tus conversaciones guardadas o revisar la configuración del gateway.",
-    "gatewayUnavailableAction": "Abrir configuración"
+    "gatewayUnavailableAction": "Abrir configuración",
+    "description": "Pregunta en lenguaje natural. El agente consulta o cambia solo lo que tu cuenta permite.",
+    "chatDescription": "Las respuestas y acciones usan los permisos de tu cuenta."
   },
   "chat": {
     "emptyTitle": "Pregunta lo que necesites sobre tu espacio de trabajo",
@@ -134,7 +129,7 @@
       "sessions": "Resume mis sesiones activas"
     },
     "inputLabel": "Mensaje",
-    "inputPlaceholder": "Escribe un mensaje… (Enter para enviar, Shift+Enter para nueva línea)",
+    "inputPlaceholder": "Pregúntale al agente…",
     "sendButton": "Enviar",
     "stopButton": "Detener",
     "providerLabel": "Proveedor",
@@ -171,18 +166,22 @@
     "assistantLabel": "Asistente",
     "voice": {
       "startButton": "Iniciar dictado por voz",
-      "stopButton": "Detener dictado por voz",
-      "listening": "Escuchando…",
-      "unsupported": "Este navegador no soporta dictado por voz.",
+      "stopButton": "Detener y transcribir",
+      "transcribing": "Transcribiendo…",
+      "engineProvider": "Dictado con tu llave de {provider}",
+      "engineLocal": "Dictado en el servidor del agente (Whisper local)",
       "errors": {
         "permissionDenied": "Se denegó el permiso del micrófono. Permite el acceso al micrófono en tu navegador para dictar.",
         "noSpeech": "No se detectó voz. Intenta hablar de nuevo.",
         "noMicrophone": "No se encontró ningún micrófono en este dispositivo.",
-        "network": "El reconocimiento de voz falló por un error de red.",
-        "unsupported": "Este navegador no soporta dictado por voz.",
+        "insecureContext": "El micrófono solo funciona en una conexión segura (HTTPS).",
+        "tooLong": "La grabación es demasiado larga. Dicta hasta dos minutos cada vez.",
+        "transcriptionFailed": "No se pudo transcribir el audio. Inténtalo de nuevo.",
+        "transcriptionUnavailable": "La transcripción no está disponible temporalmente. Inténtalo de nuevo en un momento.",
         "unknown": "No se pudo completar el dictado por voz. Inténtalo de nuevo."
       }
-    }
+    },
+    "composerHint": "Enter para enviar · Shift+Enter para otra línea"
   },
   "errors": {
     "session": "Inicia sesión para administrar las claves de tus proveedores de IA.",

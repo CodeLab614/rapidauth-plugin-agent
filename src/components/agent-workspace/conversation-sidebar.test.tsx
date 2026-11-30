@@ -50,7 +50,7 @@ describe('ConversationSidebar', () => {
   });
 
   it.each(['en', 'es'] as const)(
-    'renders empty conversations hint, navigation links, and closed ConfirmDialog in %s',
+    'renders the panel heading, new chat action, empty hint and closed ConfirmDialog in %s',
     (locale) => {
       const html = renderToStaticMarkup(
         <ConversationSidebar
@@ -67,8 +67,6 @@ describe('ConversationSidebar', () => {
       expect(html).toContain(workspace.newChat);
       expect(html).toContain(workspace.conversationsHeading);
       expect(html).toContain(workspace.emptyConversations);
-      expect(html).toContain(workspace.providerKeys);
-      expect(html).toContain('/dashboard/extensions/agent');
       expect(mocks.captureDialog).toHaveBeenCalledWith(
         expect.objectContaining({
           open: false,

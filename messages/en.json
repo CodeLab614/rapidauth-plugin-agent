@@ -96,15 +96,8 @@
   "workspace": {
     "title": "AI Agent",
     "newChat": "New chat",
-    "backToDashboard": "Back to dashboard",
+    "backToDashboard": "Classic dashboard",
     "providerKeys": "Provider keys",
-    "profile": "Profile",
-    "logOut": "Log out",
-    "accountMenu": "Account menu",
-    "themeLabel": "Theme",
-    "themeLight": "Light",
-    "themeDark": "Dark",
-    "themeSystem": "System",
     "conversationsHeading": "Conversations",
     "emptyConversations": "No conversations yet. Start a new chat to see your history here.",
     "openMenu": "Open conversations menu",
@@ -123,7 +116,9 @@
     "noKeysAction": "Connect provider keys",
     "gatewayUnavailableTitle": "Agent gateway is currently unavailable",
     "gatewayUnavailableDescription": "You can still browse saved conversations or review your gateway settings.",
-    "gatewayUnavailableAction": "Open settings"
+    "gatewayUnavailableAction": "Open settings",
+    "description": "Ask in plain language. The agent checks or changes only what your account allows.",
+    "chatDescription": "Answers and actions use your account permissions."
   },
   "chat": {
     "emptyTitle": "Ask anything about your workspace",
@@ -134,7 +129,7 @@
       "sessions": "Summarize my active sessions"
     },
     "inputLabel": "Message",
-    "inputPlaceholder": "Write a message… (Enter to send, Shift+Enter for a new line)",
+    "inputPlaceholder": "Ask the agent…",
     "sendButton": "Send",
     "stopButton": "Stop",
     "providerLabel": "Provider",
@@ -171,18 +166,22 @@
     "assistantLabel": "Assistant",
     "voice": {
       "startButton": "Start voice dictation",
-      "stopButton": "Stop voice dictation",
-      "listening": "Listening…",
-      "unsupported": "Voice dictation is not supported in this browser.",
+      "stopButton": "Stop and transcribe",
+      "transcribing": "Transcribing…",
+      "engineProvider": "Dictation uses your {provider} key",
+      "engineLocal": "Dictation runs on the agent server (local Whisper)",
       "errors": {
         "permissionDenied": "Microphone permission was denied. Allow microphone access in your browser to use voice dictation.",
         "noSpeech": "No speech was detected. Try speaking again.",
         "noMicrophone": "No microphone was found on this device.",
-        "network": "Voice recognition failed due to a network error.",
-        "unsupported": "Voice dictation is not supported in this browser.",
+        "insecureContext": "The microphone only works on a secure (HTTPS) connection.",
+        "tooLong": "The recording is too long. Dictate up to two minutes at a time.",
+        "transcriptionFailed": "The audio could not be transcribed. Please try again.",
+        "transcriptionUnavailable": "Transcription is temporarily unavailable. Try again in a moment.",
         "unknown": "Voice dictation could not be completed. Please try again."
       }
-    }
+    },
+    "composerHint": "Enter to send · Shift+Enter for a new line"
   },
   "errors": {
     "session": "Sign in to manage your AI provider keys.",

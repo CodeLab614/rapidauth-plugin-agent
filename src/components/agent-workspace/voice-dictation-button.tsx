@@ -1,66 +1,122 @@
 'use client';
 
+import { useEffect } from 'react';
 import type * as React from 'react';
-import { Mic, MicOff } from 'lucide-react';
+import { Loader2, Mic, Square } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import type { Locale } from '@/lib/i18n/locale';
+import { formatElapsed } from '../../chat/audio/format-elapsed';
+import { pickTranscriptionKey } from '../../chat/audio/pick-transcription-key';
+import type { AgentProvider } from '../../gateway/contract';
 import { agentMessages } from '../../messages';
+import { useAudioDictation } from './hooks/use-audio-dictation';
 
-// Props accepted by the browser voice dictation toggle button.
+// Props accepted by the audio dictation button.
 export interface VoiceDictationButtonProps {
   locale: Locale;
-  isSupported: boolean;
-  isListening: boolean;
-  disabled: boolean;
-  onToggle: () => void;
+  disabled?: boolean;
+  /** Provider selected in the chat; preferred for transcription when it can hear audio. */
+  provider?: AgentProvider | '';
+  /** Model selected in the chat. */
+  model?: string;
+  /** Providers with a saved key, used to predict which engine will transcribe. */
+  connectedProviders?: AgentProvider[];
+  onTranscript: (text: string) => void;
 }
 
 /**
- * Renders the composer microphone control for starting and stopping browser
- * speech-to-text dictation, or a disabled indicator when unsupported.
+ * Renders the composer microphone control: records audio, shows a level ring
+ * and timer while recording, and inserts the transcribed text through
+ * onTranscript. Hidden when the browser cannot record audio.
  */
 export function VoiceDictationButton({
   locale,
-  isSupported,
-  isListening,
-  disabled,
-  onToggle,
-}: VoiceDictationButtonProps): React.JSX.Element {
+  disabled = false,
+  provider = '',
+  model,
+  connectedProviders = [],
+  onTranscript,
+}: VoiceDictationButtonProps): React.JSX.Element | null {
   const { voice } = agentMessages[locale].chat;
+  const dictation = useAudioDictation({ locale, onTranscript, provider, model });
+  const { error, clearError } = dictation;
 
-  if (!isSupported) {
-    return (
-      <Button
-        type="button"
-        variant="piece"
-        size="icon"
-        disabled
-        title={voice.unsupported}
-        aria-label={voice.unsupported}
-      >
-        <Mic aria-hidden="true" className="size-4" />
-      </Button>
-    );
+  useEffect(() => {
+    if (error) {
+      toast.error(voice.errors[error]);
+      clearError();
+    }
+  }, [error, clearError, voice]);
+
+  if (!dictation.isSupported) {
+    return null;
   }
 
-  const label = isListening ? voice.stopButton : voice.startButton;
+  // The engine that last transcribed wins; before that, predict it from the connected keys.
+  const predicted = pickTranscriptionKey(
+    connectedProviders.map((connected) => ({ provider: connected })),
+    { provider },
+  )?.key.provider;
+  const engine = dictation.engine ?? predicted ?? 'local';
+  const engineLabel =
+    engine === 'local'
+      ? voice.engineLocal
+      : voice.engineProvider.replace('{provider}', agentMessages[locale].providers[engine]);
+
+  const isRecording = dictation.status === 'recording';
+  const isTranscribing = dictation.status === 'transcribing';
+  let label = voice.startButton;
+  if (isRecording) {
+    label = voice.stopButton;
+  } else if (isTranscribing) {
+    label = voice.transcribing;
+  }
+
+  let icon = <Mic aria-hidden="true" strokeWidth={1.5} />;
+  if (isRecording) {
+    icon = <Square aria-hidden="true" strokeWidth={1.5} />;
+  } else if (isTranscribing) {
+    icon = <Loader2 aria-hidden="true" strokeWidth={1.5} className="animate-spin" />;
+  }
 
   return (
-    <Button
-      type="button"
-      variant={isListening ? 'destructive' : 'piece'}
-      size="icon"
-      aria-pressed={isListening}
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onToggle}
-    >
-      {isListening ? (
-        <MicOff aria-hidden="true" className="size-4" />
-      ) : (
-        <Mic aria-hidden="true" className="size-4" />
-      )}
-    </Button>
+    <TooltipProvider>
+      <div className="flex items-center gap-2">
+        {isRecording ? (
+          <span role="timer" aria-live="off" className="text-xs tabular-nums text-muted-foreground">
+            {formatElapsed(dictation.elapsedSeconds)}
+          </span>
+        ) : null}
+        <span className="relative inline-flex">
+          {isRecording ? (
+            <span
+              aria-hidden="true"
+              data-testid="voice-level-ring"
+              className="pointer-events-none absolute inset-0 rounded-full bg-destructive/20 transition-transform duration-100"
+              style={{ transform: `scale(${1 + dictation.level * 0.6})` }}
+            />
+          ) : null}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="relative rounded-full"
+                aria-pressed={isRecording}
+                aria-label={label}
+                disabled={disabled || isTranscribing}
+                onClick={dictation.toggle}
+              >
+                {icon}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{engineLabel}</TooltipContent>
+          </Tooltip>
+        </span>
+      </div>
+    </TooltipProvider>
   );
 }

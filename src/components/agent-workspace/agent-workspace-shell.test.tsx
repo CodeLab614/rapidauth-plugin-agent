@@ -21,10 +21,6 @@ vi.mock('next/navigation', () => ({
   usePathname: () => mocks.pathname,
   useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
 }));
-vi.mock('@/actions/auth', () => ({ signOut: vi.fn() }));
-vi.mock('@/components/i18n', () => ({
-  LanguageSelector: () => <div data-testid="language-selector" />,
-}));
 vi.mock('../../actions/conversations', () => ({
   getConversationAction: mocks.getConversationAction,
   setDashboardViewAction: mocks.setDashboardViewAction,
@@ -41,12 +37,6 @@ vi.mock('./conversation-sidebar', () => ({
     return <div data-testid="agent-conversation-sidebar" />;
   },
 }));
-
-const sampleUser = {
-  name: 'Ada Lovelace',
-  email: 'ada@example.com',
-  role: 'admin',
-};
 
 const sampleState: AgentWorkspaceState = {
   dashboardView: 'agent',
@@ -80,21 +70,21 @@ describe('AgentWorkspaceShell', () => {
   });
 
   it.each(['en', 'es'] as const)(
-    'renders top bar, sidebar, and ChatPanel on /dashboard in %s',
+    'renders the page header, conversations panel and ChatPanel on /dashboard in %s',
     (locale) => {
       const html = renderToStaticMarkup(
-        <AgentWorkspaceShell user={sampleUser} locale={locale} initialState={sampleState}>
+        <AgentWorkspaceShell locale={locale} initialState={sampleState}>
           <section>Classic home</section>
         </AgentWorkspaceShell>,
       );
       const { workspace } = agentMessages[locale];
 
       expect(html).toContain(workspace.title);
+      expect(html).toContain(workspace.description);
       expect(html).toContain(workspace.backToDashboard);
-      expect(html).toContain(workspace.openMenu);
-      expect(html).toContain(workspace.accountMenu);
-      expect(html).toContain('data-testid="language-selector"');
-      expect(html).toContain('AL');
+      expect(html).toContain(workspace.providerKeys);
+      expect(html).toContain('href="/dashboard/extensions/agent"');
+      expect(html).toContain('data-fill=""');
       expect(html).toContain('data-testid="agent-chat-panel"');
       expect(html).not.toContain('Classic home');
       expect(mocks.captureChat).toHaveBeenCalledWith(
@@ -104,6 +94,7 @@ describe('AgentWorkspaceShell', () => {
           keys: sampleState.keys,
           conversationId: null,
           initialPendingActions: [],
+          onOpenConversations: expect.any(Function),
         }),
       );
       expect(mocks.captureSidebar).toHaveBeenCalledWith(
@@ -120,14 +111,12 @@ describe('AgentWorkspaceShell', () => {
     mocks.pathname = '/dashboard/extensions/agent';
 
     const html = renderToStaticMarkup(
-      <AgentWorkspaceShell user={sampleUser} locale="en" initialState={sampleState}>
+      <AgentWorkspaceShell locale="en" initialState={sampleState}>
         <section>Provider keys settings</section>
       </AgentWorkspaceShell>,
     );
 
-    expect(html).toContain('Provider keys settings');
-    expect(html).not.toContain('data-testid="agent-chat-panel"');
-    expect(html).toContain(agentMessages.en.workspace.backToDashboard);
+    expect(html).toBe('<section>Provider keys settings</section>');
     expect(mocks.captureChat).not.toHaveBeenCalled();
   });
 });

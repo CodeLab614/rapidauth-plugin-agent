@@ -4,18 +4,16 @@ import type * as React from 'react';
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, Loader2, LogOut, PanelLeft, Sparkles, User } from 'lucide-react';
+import { KeyRound, LayoutDashboard, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { signOut } from '@/actions/auth';
-import { LanguageSelector } from '@/components/i18n';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+  PageHeader,
+  PageHeaderActions,
+  PageHeaderDescription,
+  PageHeaderTitle,
+} from '@/components/dashboard/page-header';
+import { Panel } from '@/components/panel';
+import { Button } from '@/components/ui/button';
 import {
   Sheet,
   SheetContent,
@@ -24,60 +22,34 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import type { Locale } from '@/lib/i18n/locale';
-import type { DashboardViewUser } from '@/lib/plugins/dashboard-view-types';
 import { getConversationAction, setDashboardViewAction } from '../../actions/conversations';
 import type { ConversationMessageItem, ConversationSummary } from '../../actions/conversations';
 import type { PendingActionSummary } from '../../actions/pending-actions';
 import type { AgentWorkspaceState } from '../../chat/read-workspace-state';
 import { agentMessages } from '../../messages';
 import { ChatPanel } from './chat-panel';
+import { upsertConversation } from './chat-panel-helpers';
 import { ConversationSidebar } from './conversation-sidebar';
 
-// Dashboard root path where the AI Agent chat panel replaces the classic home overview.
+// Dashboard root path where the AI Agent workspace replaces the classic home overview.
 const DASHBOARD_ROOT_PATH = '/dashboard';
 
-// Route to the user's profile page inside the dashboard.
-const PROFILE_PATH = '/dashboard/profile';
+// Route where users manage connected AI provider keys.
+const AGENT_SETTINGS_PATH = '/dashboard/extensions/agent';
 
-// Props accepted by the alternative AI Agent dashboard shell.
+// Props accepted by the AI Agent workspace that lives inside RapidAuth's DashboardShell.
 export interface AgentWorkspaceShellProps {
-  user: DashboardViewUser;
   locale: Locale;
   initialState: AgentWorkspaceState;
   children: React.ReactNode;
 }
 
 /**
- * Inserts or updates a conversation summary at the top of the sidebar list.
- */
-function upsertConversation(
-  list: ConversationSummary[],
-  summary: ConversationSummary,
-): ConversationSummary[] {
-  return [summary, ...list.filter((item) => item.id !== summary.id)];
-}
-
-/**
- * Computes two-character uppercase initials from a user's display name.
- */
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) {
-    return 'U';
-  }
-  if (parts.length === 1) {
-    return parts[0].slice(0, 2).toUpperCase();
-  }
-  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
-}
-
-/**
- * Alternative dashboard shell that matches RapidAuth's frame, 268 px sidebar,
- * transparent top header, language selector, and account menu while hosting the
- * conversational AI Agent workspace on `/dashboard`.
+ * Shows the AI Agent workspace on `/dashboard` (page header, conversations
+ * panel and chat panel, laid out like RapidAuth's list screens) and the
+ * regular page of every other dashboard route.
  */
 export function AgentWorkspaceShell({
-  user,
   locale,
   initialState,
   children,
@@ -94,15 +66,17 @@ export function AgentWorkspaceShell({
   const [switchToken, setSwitchToken] = useState(0);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [conversationsOpen, setConversationsOpen] = useState(false);
   const [isSwitchingBack, setIsSwitchingBack] = useState(false);
   const loadRequestIdRef = useRef(0);
 
-  const activeConversation = conversations.find((item) => item.id === activeConversationId) ?? null;
-  const isChatRoute = pathname === DASHBOARD_ROOT_PATH;
-  const initials = getInitials(user.name);
+  if (pathname !== DASHBOARD_ROOT_PATH) {
+    return <>{children}</>;
+  }
 
-  const handleNewChat = () => {
+  const activeConversation = conversations.find((item) => item.id === activeConversationId) ?? null;
+
+  const resetActiveConversation = () => {
     loadRequestIdRef.current += 1;
     setActiveConversationId(null);
     setMessages([]);
@@ -110,9 +84,6 @@ export function AgentWorkspaceShell({
     setLoadError(null);
     setIsLoadingConversation(false);
     setSwitchToken((current) => current + 1);
-    if (pathname !== DASHBOARD_ROOT_PATH) {
-      router.push(DASHBOARD_ROOT_PATH);
-    }
   };
 
   const handleSelectConversation = async (conversationId: string) => {
@@ -125,10 +96,6 @@ export function AgentWorkspaceShell({
     setLoadError(null);
     setIsLoadingConversation(true);
     setSwitchToken((current) => current + 1);
-
-    if (pathname !== DASHBOARD_ROOT_PATH) {
-      router.push(DASHBOARD_ROOT_PATH);
-    }
 
     try {
       const result = await getConversationAction({ conversationId });
@@ -171,13 +138,7 @@ export function AgentWorkspaceShell({
   const handleConversationDeleted = (conversationId: string) => {
     setConversations((previous) => previous.filter((item) => item.id !== conversationId));
     if (activeConversationId === conversationId) {
-      loadRequestIdRef.current += 1;
-      setActiveConversationId(null);
-      setMessages([]);
-      setPendingActions([]);
-      setLoadError(null);
-      setIsLoadingConversation(false);
-      setSwitchToken((current) => current + 1);
+      resetActiveConversation();
     }
   };
 
@@ -203,162 +164,76 @@ export function AgentWorkspaceShell({
     }
   };
 
-  const handleLogout = async () => {
-    await signOut();
-  };
+  const conversationList = (onNavigate?: () => void) => (
+    <ConversationSidebar
+      locale={locale}
+      conversations={conversations}
+      activeConversationId={activeConversationId}
+      onNewChat={resetActiveConversation}
+      onSelectConversation={(id) => {
+        void handleSelectConversation(id);
+      }}
+      onConversationDeleted={handleConversationDeleted}
+      onNavigate={onNavigate}
+    />
+  );
 
   return (
-    <div className="flex h-dvh min-h-0 overflow-hidden bg-frame p-3 md:gap-3">
-      <aside className="hidden w-[268px] shrink-0 flex-col overflow-hidden rounded-[18px] bg-sidebar p-4 md:flex">
-        <ConversationSidebar
-          locale={locale}
-          conversations={conversations}
-          activeConversationId={activeConversationId}
-          onNewChat={handleNewChat}
-          onSelectConversation={(id) => {
-            void handleSelectConversation(id);
-          }}
-          onConversationDeleted={handleConversationDeleted}
-        />
-      </aside>
+    <div data-fill="" className="flex min-h-0 flex-1 flex-col">
+      <PageHeader>
+        <PageHeaderTitle>{copy.workspace.title}</PageHeaderTitle>
+        <PageHeaderDescription>{copy.workspace.description}</PageHeaderDescription>
+        <PageHeaderActions>
+          <Button asChild variant="piece" size="lg">
+            <Link href={AGENT_SETTINGS_PATH}>
+              <KeyRound data-icon="inline-start" strokeWidth={1.5} />
+              {copy.workspace.providerKeys}
+            </Link>
+          </Button>
+          <Button size="lg" disabled={isSwitchingBack} onClick={handleBackToDashboard}>
+            {isSwitchingBack ? (
+              <Loader2 data-icon="inline-start" className="animate-spin" />
+            ) : (
+              <LayoutDashboard data-icon="inline-start" strokeWidth={1.5} />
+            )}
+            {isSwitchingBack ? copy.viewToggle.switching : copy.workspace.backToDashboard}
+          </Button>
+        </PageHeaderActions>
+      </PageHeader>
 
-      <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-        <SheetContent side="left" className="w-[280px] border-0 bg-sidebar p-4 sm:max-w-xs">
+      <div className="flex min-h-0 flex-1 gap-3">
+        <Panel className="hidden w-[288px] shrink-0 flex-col p-0 lg:flex">
+          {conversationList()}
+        </Panel>
+
+        <ChatPanel
+          key={switchToken}
+          locale={locale}
+          gatewayReady={initialState.gatewayReady}
+          keys={initialState.keys}
+          conversationId={activeConversationId}
+          conversationTitle={activeConversation?.title ?? null}
+          conversationProvider={activeConversation?.provider ?? null}
+          conversationModel={activeConversation?.model ?? null}
+          messages={messages}
+          initialPendingActions={pendingActions}
+          isLoadingConversation={isLoadingConversation}
+          loadError={loadError}
+          onOpenConversations={() => setConversationsOpen(true)}
+          onConversationUpsert={handleConversationUpsert}
+          onMessagesChange={setMessages}
+        />
+      </div>
+
+      <Sheet open={conversationsOpen} onOpenChange={setConversationsOpen}>
+        <SheetContent side="left" className="w-[300px] border-0 bg-sidebar p-0 sm:max-w-xs">
           <SheetHeader className="sr-only">
             <SheetTitle>{copy.workspace.menuTitle}</SheetTitle>
             <SheetDescription>{copy.workspace.menuDescription}</SheetDescription>
           </SheetHeader>
-          <div className="flex min-h-0 flex-1 flex-col pt-4">
-            <ConversationSidebar
-              locale={locale}
-              conversations={conversations}
-              activeConversationId={activeConversationId}
-              onNewChat={handleNewChat}
-              onSelectConversation={(id) => {
-                void handleSelectConversation(id);
-              }}
-              onConversationDeleted={handleConversationDeleted}
-              onNavigate={() => setMobileMenuOpen(false)}
-            />
-          </div>
+          {conversationList(() => setConversationsOpen(false))}
         </SheetContent>
       </Sheet>
-
-      <main className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex h-14 min-w-0 shrink-0 items-center gap-2 px-0 sm:gap-2.5 md:px-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={copy.workspace.openMenu}
-            className="size-8 text-muted-foreground hover:text-foreground md:hidden"
-            onClick={() => setMobileMenuOpen(true)}
-          >
-            <PanelLeft aria-hidden="true" strokeWidth={1.75} className="size-4" />
-          </Button>
-
-          <Link
-            href={DASHBOARD_ROOT_PATH}
-            className="flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1 text-sm font-medium text-foreground transition-colors hover:bg-row-hover md:hidden"
-          >
-            <Sparkles aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0" />
-            <span className="truncate">{copy.workspace.title}</span>
-          </Link>
-
-          <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            <Button
-              type="button"
-              variant="piece"
-              size="sm"
-              disabled={isSwitchingBack}
-              onClick={handleBackToDashboard}
-            >
-              {isSwitchingBack ? (
-                <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
-              ) : (
-                <LayoutDashboard aria-hidden="true" strokeWidth={1.5} className="size-3.5" />
-              )}
-              <span>
-                {isSwitchingBack ? copy.viewToggle.switching : copy.workspace.backToDashboard}
-              </span>
-            </Button>
-
-            <LanguageSelector />
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={copy.workspace.accountMenu}
-                  className="group/avatar-trigger ml-1 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Avatar className="size-9 after:border-0">
-                    {user.avatar ? <AvatarImage src={user.avatar} alt={user.name} /> : null}
-                    <AvatarFallback className="bg-sidebar text-[13px] text-foreground transition-colors group-data-[state=open]/avatar-trigger:bg-flyout">
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                sideOffset={8}
-                className="w-[260px] max-w-[calc(100vw-24px)] rounded-[18px] border-0 bg-flyout p-2 shadow-none ring-0"
-              >
-                <div className="flex min-w-0 flex-col gap-0.5 rounded-xl bg-flyout-accent px-3 py-2.5">
-                  <p className="truncate text-sm font-medium text-foreground">{user.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-                </div>
-                <div className="flex flex-col gap-0.5 pt-2">
-                  <DropdownMenuItem
-                    asChild
-                    className="h-9 cursor-pointer gap-2 rounded-[10px] px-3"
-                  >
-                    <Link href={PROFILE_PATH}>
-                      <User aria-hidden="true" strokeWidth={1.5} className="size-4" />
-                      <span>{copy.workspace.profile}</span>
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      void handleLogout();
-                    }}
-                    className="h-9 cursor-pointer gap-2 rounded-[10px] px-3 text-destructive focus:bg-destructive/10 focus:text-destructive data-[highlighted]:bg-destructive/10"
-                  >
-                    <LogOut aria-hidden="true" strokeWidth={1.5} className="size-4" />
-                    <span>{copy.workspace.logOut}</span>
-                  </DropdownMenuItem>
-                </div>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </header>
-
-        <div className="min-h-0 flex-1 overflow-hidden">
-          {isChatRoute ? (
-            <ChatPanel
-              key={switchToken}
-              locale={locale}
-              gatewayReady={initialState.gatewayReady}
-              keys={initialState.keys}
-              conversationId={activeConversationId}
-              conversationTitle={activeConversation?.title ?? null}
-              conversationProvider={activeConversation?.provider ?? null}
-              conversationModel={activeConversation?.model ?? null}
-              messages={messages}
-              initialPendingActions={pendingActions}
-              isLoadingConversation={isLoadingConversation}
-              loadError={loadError}
-              onConversationUpsert={handleConversationUpsert}
-              onMessagesChange={setMessages}
-            />
-          ) : (
-            <div className="h-full min-h-0 overflow-y-auto">
-              <div className="flex min-h-full flex-col">{children}</div>
-            </div>
-          )}
-        </div>
-      </main>
     </div>
   );
 }

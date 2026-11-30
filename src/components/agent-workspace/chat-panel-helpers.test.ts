@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ProviderKeySummary } from '../../keys/read-provider-keys';
 import {
+  appendDictatedText,
   mergeSensitiveOutputs,
   readHttpErrorCode,
   resolveInitialProvider,
+  upsertConversation,
   upsertLiveToolStatus,
 } from './chat-panel-helpers';
 
@@ -71,5 +73,40 @@ describe('chat-panel-helpers', () => {
       { key: 'temporaryPassword', value: 'Temp#1234' },
       { key: 'recoveryCode', value: 'REC-999' },
     ]);
+  });
+});
+
+describe('upsertConversation', () => {
+  const first = {
+    id: 'conv-1',
+    title: 'First',
+    provider: 'anthropic',
+    model: 'claude',
+    updatedAt: '2026-11-29T01:00:00.000Z',
+  };
+  const second = { ...first, id: 'conv-2', title: 'Second' };
+
+  it('moves an updated conversation to the top without duplicating it', () => {
+    const updated = { ...first, title: 'First renamed' };
+    expect(upsertConversation([second, first], updated)).toEqual([updated, second]);
+  });
+
+  it('prepends a new conversation', () => {
+    expect(upsertConversation([first], second)).toEqual([second, first]);
+  });
+});
+
+describe('appendDictatedText', () => {
+  it('returns the existing draft when the dictation is blank', () => {
+    expect(appendDictatedText('Hola', '   ')).toBe('Hola');
+  });
+
+  it('uses the trimmed dictation when the draft is empty', () => {
+    expect(appendDictatedText('', '  lista usuarios ')).toBe('lista usuarios');
+  });
+
+  it('adds one space only when the draft does not end in whitespace', () => {
+    expect(appendDictatedText('Hola', 'mundo')).toBe('Hola mundo');
+    expect(appendDictatedText('Hola ', 'mundo')).toBe('Hola mundo');
   });
 });

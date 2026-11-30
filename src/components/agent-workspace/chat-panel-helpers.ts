@@ -1,7 +1,34 @@
+import type { ConversationSummary } from '../../actions/conversations';
 import type { SensitiveOutputItem } from '../../chat/action-tools';
 import type { AgentProvider } from '../../gateway/contract';
 import type { ProviderKeySummary } from '../../keys/read-provider-keys';
 import type { LiveToolStatus } from './chat-message-list';
+
+/**
+ * Moves a conversation summary to the top of the list, replacing any older copy,
+ * so the most recently used chat always leads the conversations panel.
+ */
+export function upsertConversation(
+  list: ConversationSummary[],
+  summary: ConversationSummary,
+): ConversationSummary[] {
+  return [summary, ...list.filter((item) => item.id !== summary.id)];
+}
+
+/**
+ * Appends dictated text to the composer draft, adding one space only when the
+ * draft does not already end in whitespace, so dictation never glues words.
+ */
+export function appendDictatedText(existingText: string, dictatedText: string): string {
+  const trimmed = dictatedText.trim();
+  if (trimmed.length === 0) {
+    return existingText;
+  }
+  if (existingText.length === 0) {
+    return trimmed;
+  }
+  return /\s$/.test(existingText) ? `${existingText}${trimmed}` : `${existingText} ${trimmed}`;
+}
 
 /**
  * Picks the best available connected provider, preferring the active conversation's

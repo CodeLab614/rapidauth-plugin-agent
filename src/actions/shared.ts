@@ -115,6 +115,8 @@ const GATEWAY_ERROR_MESSAGE_KEY: Record<GatewayKeyTestErrorCode, keyof AgentMess
   INVALID_KEY: 'invalidKey',
   PROVIDER_UNAVAILABLE: 'providerUnavailable',
   GATEWAY_UNREACHABLE: 'gatewayUnreachable',
+  AUDIO_TOO_LONG: 'invalid',
+  TRANSCRIPTION_UNAVAILABLE: 'providerUnavailable',
 };
 
 /**

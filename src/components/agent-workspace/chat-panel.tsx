@@ -4,8 +4,9 @@ import type * as React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowUp, KeyRound, Sparkles, Square } from 'lucide-react';
+import { ArrowUp, KeyRound, PanelLeft, Square } from 'lucide-react';
 import { Panel } from '@/components/panel';
+import { PanelHeading } from '@/components/panel-heading';
 import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -18,7 +19,6 @@ import type {
 import type { SensitiveOutputItem } from '../../chat/action-tools';
 import { mapChatErrorMessage } from '../../chat/map-chat-error';
 import { parseChatSseStream } from '../../chat/parse-chat-sse';
-import { appendDictatedText } from '../../chat/voice-recognition';
 import type { AgentProvider, ReasoningEffort } from '../../gateway/contract';
 import type { ProviderKeySummary } from '../../keys/read-provider-keys';
 import { agentMessages } from '../../messages';
@@ -26,13 +26,13 @@ import { ChatMessageList } from './chat-message-list';
 import type { LiveToolStatus, StreamingAssistantState } from './chat-message-list';
 import { ChatModelControls } from './chat-model-controls';
 import {
+  appendDictatedText,
   mergeSensitiveOutputs,
   readHttpErrorCode,
   resolveInitialProvider,
   upsertLiveToolStatus,
 } from './chat-panel-helpers';
 import { useProviderModels } from './hooks/use-provider-models';
-import { useVoiceDictation } from './hooks/use-voice-dictation';
 import { PendingActionCard } from './pending-action-card';
 import { SensitiveOutputBanner } from './sensitive-output-banner';
 import { VoiceDictationButton } from './voice-dictation-button';
@@ -59,14 +59,15 @@ export interface ChatPanelProps {
   initialPendingActions?: PendingActionSummary[];
   isLoadingConversation?: boolean;
   loadError?: string | null;
+  onOpenConversations?: () => void;
   onConversationUpsert: (summary: ConversationSummary) => void;
   onMessagesChange: React.Dispatch<React.SetStateAction<ConversationMessageItem[]>>;
 }
 
 /**
- * Renders the borderless conversational AI Agent panel following RapidAuth's
- * layered surface design (ADR 0016), with live Provider, Model, and Reasoning
- * selectors, scrollable history, SSE streaming, confirmation cards, and voice.
+ * Renders the conversation as a RapidAuth panel: a panel heading, a row of
+ * filter-style Provider, Model and Reasoning pieces, the scrollable history
+ * with confirmations, and a `bg-piece` composer with dictation and send.
  */
 export function ChatPanel({
   locale,
@@ -80,6 +81,7 @@ export function ChatPanel({
   initialPendingActions = EMPTY_PENDING_ACTIONS,
   isLoadingConversation = false,
   loadError = null,
+  onOpenConversations,
   onConversationUpsert,
   onMessagesChange,
 }: ChatPanelProps): React.JSX.Element {
@@ -102,13 +104,9 @@ export function ChatPanel({
   const abortControllerRef = useRef<AbortController | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const handleFinalTranscript = useCallback((text: string) => {
+  const handleTranscript = useCallback((text: string) => {
     setDraft((previous) => appendDictatedText(previous, text));
   }, []);
-  const voice = useVoiceDictation({
-    locale,
-    onFinalTranscript: handleFinalTranscript,
-  });
 
   const activeProvider: AgentProvider | '' = keys.some((item) => item.provider === selectedProvider)
     ? selectedProvider
@@ -155,7 +153,6 @@ export function ChatPanel({
   };
 
   const handleStop = () => {
-    voice.stop();
     abortControllerRef.current?.abort();
   };
 
@@ -189,8 +186,6 @@ export function ChatPanel({
     if (trimmed.length === 0 || !canCompose || isStreaming) {
       return;
     }
-
-    voice.stop();
 
     const userMessage: ConversationMessageItem = {
       id: `user-${Date.now()}`,
@@ -343,15 +338,24 @@ export function ChatPanel({
       : copy.workspace.newChat;
 
   return (
-    <Panel className="flex h-full min-h-0 flex-1 flex-col overflow-hidden p-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-2 sm:px-6">
+    <Panel className="flex min-h-0 min-w-0 flex-1 flex-col p-0">
+      <header className="flex shrink-0 flex-col gap-2.5 px-5 pt-5 pb-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <Sparkles
-            aria-hidden="true"
-            strokeWidth={1.5}
-            className="size-4 shrink-0 text-muted-foreground"
-          />
-          <h1 className="truncate text-sm font-medium">{headerTitle}</h1>
+          {onOpenConversations ? (
+            <Button
+              type="button"
+              variant="piece"
+              size="icon-lg"
+              aria-label={copy.workspace.openMenu}
+              className="lg:hidden"
+              onClick={onOpenConversations}
+            >
+              <PanelLeft strokeWidth={1.5} />
+            </Button>
+          ) : null}
+          <div className="min-w-0 flex-1 [&_h2]:truncate">
+            <PanelHeading title={headerTitle} description={copy.workspace.chatDescription} />
+          </div>
         </div>
 
         <ChatModelControls
@@ -367,10 +371,10 @@ export function ChatPanel({
           onModelChange={setSelectedModel}
           onReasoningChange={setReasoningEffort}
         />
-      </div>
+      </header>
 
       {!gatewayReady || keys.length === 0 ? (
-        <div className="flex flex-col gap-2.5 px-5 py-2 sm:px-6">
+        <div className="flex flex-col gap-2.5 px-5 py-2.5">
           {!gatewayReady ? (
             <StatusNotice
               tone="error"
@@ -392,9 +396,9 @@ export function ChatPanel({
                 description={copy.workspace.noKeysDescription}
               />
               <div>
-                <Button asChild size="sm">
+                <Button asChild size="lg">
                   <Link href={AGENT_SETTINGS_PATH}>
-                    <KeyRound aria-hidden="true" strokeWidth={1.5} className="size-3.5" />
+                    <KeyRound data-icon="inline-start" strokeWidth={1.5} />
                     {copy.workspace.noKeysAction}
                   </Link>
                 </Button>
@@ -431,31 +435,13 @@ export function ChatPanel({
         ) : null}
       </ChatMessageList>
 
-      <div className="px-5 pt-2 pb-4 sm:px-6">
+      <div className="shrink-0 px-5 pt-2.5 pb-5">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-2.5">
           {visibleError ? <StatusNotice tone="error" title={visibleError} /> : null}
-          {voice.error ? (
-            <StatusNotice tone="error" title={copy.chat.voice.errors[voice.error]} />
-          ) : null}
-          {voice.isListening ? (
-            <div
-              aria-live="polite"
-              className="flex items-center gap-2 rounded-xl bg-piece px-3 py-2 text-xs text-muted-foreground"
-            >
-              <span
-                aria-hidden="true"
-                className="size-2 shrink-0 animate-pulse rounded-full bg-destructive"
-              />
-              <span className="font-medium text-foreground">{copy.chat.voice.listening}</span>
-              {voice.interimTranscript ? (
-                <span className="truncate">{voice.interimTranscript}</span>
-              ) : null}
-            </div>
-          ) : null}
 
           <form
             onSubmit={handleSubmit}
-            className="flex items-end gap-2 rounded-[18px] bg-piece p-2.5"
+            className="flex flex-col rounded-[14px] bg-piece transition-shadow focus-within:ring-2 focus-within:ring-data-violet/45"
           >
             <Textarea
               aria-label={copy.chat.inputLabel}
@@ -465,26 +451,34 @@ export function ChatPanel({
               onKeyDown={handleTextareaKeyDown}
               disabled={!canCompose || isStreaming}
               rows={1}
-              className="max-h-40 min-h-10 resize-none border-0 bg-transparent px-2 py-2 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
+              className="max-h-48 min-h-14 resize-none rounded-none border-0 bg-transparent px-4 pt-3.5 pb-1 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
             />
-            <VoiceDictationButton
-              locale={locale}
-              isSupported={voice.isSupported}
-              isListening={voice.isListening}
-              disabled={!canCompose || isStreaming}
-              onToggle={voice.toggle}
-            />
-            {isStreaming ? (
-              <Button type="button" variant="destructive" size="sm" onClick={handleStop}>
-                <Square aria-hidden="true" strokeWidth={1.5} className="size-3.5" />
-                {copy.chat.stopButton}
-              </Button>
-            ) : (
-              <Button type="submit" size="sm" disabled={!canCompose || draft.trim().length === 0}>
-                <ArrowUp aria-hidden="true" strokeWidth={1.5} className="size-3.5" />
-                {copy.chat.sendButton}
-              </Button>
-            )}
+            <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5">
+              <p className="hidden truncate pl-1.5 text-xs text-muted-foreground sm:block">
+                {copy.chat.composerHint}
+              </p>
+              <div className="ml-auto flex items-center gap-1.5">
+                <VoiceDictationButton
+                  locale={locale}
+                  disabled={!canCompose || isStreaming}
+                  provider={activeProvider}
+                  model={activeModel}
+                  connectedProviders={keys.map((item) => item.provider)}
+                  onTranscript={handleTranscript}
+                />
+                {isStreaming ? (
+                  <Button type="button" variant="destructive" onClick={handleStop}>
+                    <Square data-icon="inline-start" strokeWidth={1.5} />
+                    {copy.chat.stopButton}
+                  </Button>
+                ) : (
+                  <Button type="submit" disabled={!canCompose || draft.trim().length === 0}>
+                    <ArrowUp data-icon="inline-start" strokeWidth={1.5} />
+                    {copy.chat.sendButton}
+                  </Button>
+                )}
+              </div>
+            </div>
           </form>
         </div>
       </div>

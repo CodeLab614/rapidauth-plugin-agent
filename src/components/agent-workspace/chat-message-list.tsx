@@ -101,8 +101,9 @@ function ToolStatusPills({ locale, items }: ToolStatusPillsProps): React.JSX.Ele
 }
 
 /**
- * Renders the scrollable conversation history, loading and empty states with
- * quick starter suggestions, RapidAuth StatusBadge tool pills, and live streaming.
+ * Renders the scrollable conversation history: your messages as `bg-piece`
+ * bubbles, the agent's answers as plain text on the panel, tool status badges,
+ * loading and empty states with starter suggestions, and live streaming.
  */
 export function ChatMessageList({
   locale,
@@ -117,8 +118,8 @@ export function ChatMessageList({
   const hasFooterContent = Boolean(children);
 
   return (
-    <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+    <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto px-5 py-2.5">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
         {isLoadingConversation ? (
           <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
             <Loader2 aria-hidden="true" className="size-4 animate-spin" />
@@ -130,7 +131,7 @@ export function ChatMessageList({
         messages.length === 0 &&
         !streamingAssistant &&
         !hasFooterContent ? (
-          <Empty className="py-16">
+          <Empty className="py-12">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <Sparkles aria-hidden="true" strokeWidth={1.5} className="size-5" />
@@ -146,7 +147,8 @@ export function ChatMessageList({
                       key={suggestion}
                       type="button"
                       variant="piece"
-                      size="sm"
+                      size="lg"
+                      className="px-3 font-normal"
                       onClick={() => onSuggestionSelect(suggestion)}
                     >
                       {suggestion}
@@ -162,11 +164,9 @@ export function ChatMessageList({
           ? messages.map((message) => {
               if (message.role === 'user') {
                 return (
-                  <div key={message.id} className="flex flex-col items-end gap-1">
-                    <span className="px-1 text-[11px] font-medium text-muted-foreground">
-                      {chat.userLabel}
-                    </span>
-                    <div className="max-w-[85%] rounded-[16px] bg-piece px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+                  <div key={message.id} className="flex justify-end">
+                    <span className="sr-only">{chat.userLabel}</span>
+                    <div className="max-w-[85%] rounded-[14px] bg-piece px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
                       {message.content}
                     </div>
                   </div>
@@ -175,13 +175,13 @@ export function ChatMessageList({
 
               return (
                 <div key={message.id} className="flex flex-col items-start gap-2">
-                  <div className="flex items-center gap-1.5 px-1 text-[11px] font-medium text-muted-foreground">
-                    <Bot aria-hidden="true" strokeWidth={1.5} className="size-3.5" />
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Bot aria-hidden="true" strokeWidth={1.5} className="size-4" />
                     <span>{chat.assistantLabel}</span>
                   </div>
                   <ToolStatusPills locale={locale} items={traceToToolStatuses(message.toolTrace)} />
                   {message.content.length > 0 ? (
-                    <div className="w-full rounded-[16px] bg-frame/70 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+                    <div className="w-full text-sm leading-relaxed whitespace-pre-wrap text-foreground">
                       {message.content}
                     </div>
                   ) : null}
@@ -192,17 +192,17 @@ export function ChatMessageList({
 
         {streamingAssistant ? (
           <div className="flex flex-col items-start gap-2" aria-live="polite">
-            <div className="flex items-center gap-1.5 px-1 text-[11px] font-medium text-muted-foreground">
-              <Bot aria-hidden="true" strokeWidth={1.5} className="size-3.5" />
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Bot aria-hidden="true" strokeWidth={1.5} className="size-4" />
               <span>{chat.assistantLabel}</span>
             </div>
             <ToolStatusPills locale={locale} items={streamingAssistant.toolStatuses} />
-            <div className="w-full rounded-[16px] bg-frame/70 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+            <div className="w-full text-sm leading-relaxed whitespace-pre-wrap text-foreground">
               {streamingAssistant.content.length > 0 ? (
                 streamingAssistant.content
               ) : (
                 <span className="inline-flex items-center gap-2 text-muted-foreground">
-                  <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
                   {chat.thinking}
                 </span>
               )}

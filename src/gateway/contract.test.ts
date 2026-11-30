@@ -8,6 +8,9 @@ import {
   gatewayErrorSchema,
   gatewayHealthSchema,
   gatewayKeyTestSuccessSchema,
+  gatewayTranscriptionSuccessSchema,
+  MAX_TRANSCRIPTION_SECONDS,
+  TRANSCRIPTION_SAMPLE_RATE,
   KEY_TRIAL_TTL_MS,
   MAX_API_KEY_LENGTH,
   plaintextApiKeySchema,
@@ -24,9 +27,26 @@ describe('gateway/contract', () => {
       'DECRYPT_FAILED',
       'INVALID_KEY',
       'PROVIDER_UNAVAILABLE',
+      'AUDIO_TOO_LONG',
+      'TRANSCRIPTION_UNAVAILABLE',
     ]);
     expect(MAX_API_KEY_LENGTH).toBe(400);
     expect(KEY_TRIAL_TTL_MS).toBe(30 * 60 * 1000);
+  });
+
+  it('defines transcription limits and validates the transcription success payload', () => {
+    expect(TRANSCRIPTION_SAMPLE_RATE).toBe(16_000);
+    expect(MAX_TRANSCRIPTION_SECONDS).toBe(120);
+    expect(
+      gatewayTranscriptionSuccessSchema.parse({ ok: true, text: 'hi', engine: 'openai' }),
+    ).toEqual({ ok: true, text: 'hi', engine: 'openai' });
+    expect(gatewayTranscriptionSuccessSchema.safeParse({ ok: true, text: 'hi' }).success).toBe(
+      false,
+    );
+    expect(
+      gatewayTranscriptionSuccessSchema.safeParse({ ok: true, text: 'hi', engine: 'anthropic' })
+        .success,
+    ).toBe(false);
   });
 
   it('validates supported providers and rejects unknown providers', () => {

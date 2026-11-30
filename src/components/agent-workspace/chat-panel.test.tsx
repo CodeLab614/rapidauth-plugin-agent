@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConversationMessageItem } from '../../actions/conversations';
@@ -5,19 +6,10 @@ import type { PendingActionSummary } from '../../actions/pending-actions';
 import type { ProviderKeySummary } from '../../keys/read-provider-keys';
 import { agentMessages } from '../../messages';
 import { ChatPanel } from './chat-panel';
-import type { UseVoiceDictationResult } from './hooks/use-voice-dictation';
+import type { VoiceDictationButton } from './voice-dictation-button';
 
-const voiceMock = vi.hoisted((): { state: UseVoiceDictationResult } => ({
-  state: {
-    isSupported: false,
-    isListening: false,
-    interimTranscript: '',
-    error: null,
-    start: vi.fn(),
-    stop: vi.fn(),
-    toggle: vi.fn(),
-    clearError: vi.fn(),
-  },
+const voiceMock = vi.hoisted(() => ({
+  captureVoice: vi.fn<(props: ComponentProps<typeof VoiceDictationButton>) => void>(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -32,8 +24,11 @@ vi.mock('../../actions/provider-keys', () => ({
   listSavedProviderModelsAction: vi.fn(),
 }));
 
-vi.mock('./hooks/use-voice-dictation', () => ({
-  useVoiceDictation: () => voiceMock.state,
+vi.mock('./voice-dictation-button', () => ({
+  VoiceDictationButton: (props: ComponentProps<typeof VoiceDictationButton>) => {
+    voiceMock.captureVoice(props);
+    return <div data-testid="voice-dictation-button" />;
+  },
 }));
 
 const sampleKeys: ProviderKeySummary[] = [
@@ -79,16 +74,7 @@ const sampleMessages: ConversationMessageItem[] = [
 
 describe('ChatPanel', () => {
   beforeEach(() => {
-    voiceMock.state = {
-      isSupported: false,
-      isListening: false,
-      interimTranscript: '',
-      error: null,
-      start: vi.fn(),
-      stop: vi.fn(),
-      toggle: vi.fn(),
-      clearError: vi.fn(),
-    };
+    vi.clearAllMocks();
   });
 
   it.each(['en', 'es'] as const)(
@@ -113,7 +99,20 @@ describe('ChatPanel', () => {
       expect(html).toContain(copy.chat.inputPlaceholder);
       expect(html).toContain(copy.chat.sendButton);
       expect(html).toContain(copy.chat.providerLabel);
-      expect(html).toContain(copy.chat.voice.unsupported);
+      expect(html).toContain(copy.chat.modelLabel);
+      expect(html).toContain(copy.chat.reasoningLabel);
+      expect(html).toContain(copy.chat.composerHint);
+      expect(html).toContain(copy.workspace.chatDescription);
+      expect(html).toContain('data-testid="voice-dictation-button"');
+      expect(voiceMock.captureVoice).toHaveBeenCalledWith(
+        expect.objectContaining({
+          locale,
+          disabled: false,
+          provider: 'anthropic',
+          connectedProviders: ['anthropic', 'openai'],
+          onTranscript: expect.any(Function),
+        }),
+      );
     },
   );
 
@@ -137,6 +136,7 @@ describe('ChatPanel', () => {
     expect(html).toContain('How many users signed up today?');
     expect(html).toContain('There are 12 active users in total.');
     expect(html).toContain(chat.userLabel);
+    expect(html).not.toContain(agentMessages.en.workspace.openMenu);
     expect(html).toContain(chat.assistantLabel);
     expect(html).toContain(chat.toolDone.replace('{tool}', 'get_users_summary'));
     expect(html).toContain(chat.toolError.replace('{tool}', 'get_system_logs'));
@@ -214,62 +214,20 @@ describe('ChatPanel', () => {
     expect(html).toContain(chat.cancelActionButton);
   });
 
-  it.each(['en', 'es'] as const)(
-    'renders the live listening bar with interim transcript and stop voice button in %s',
-    (locale) => {
-      voiceMock.state = {
-        ...voiceMock.state,
-        isSupported: true,
-        isListening: true,
-        interimTranscript: 'Check active sessions',
-      };
+  it('shows the conversations button for narrow screens when the workspace provides it', () => {
+    const html = renderToStaticMarkup(
+      <ChatPanel
+        locale="es"
+        gatewayReady
+        keys={sampleKeys}
+        conversationId={null}
+        messages={[]}
+        onOpenConversations={vi.fn()}
+        onConversationUpsert={vi.fn()}
+        onMessagesChange={vi.fn()}
+      />,
+    );
 
-      const html = renderToStaticMarkup(
-        <ChatPanel
-          locale={locale}
-          gatewayReady
-          keys={sampleKeys}
-          conversationId="conv-1"
-          messages={[]}
-          onConversationUpsert={vi.fn()}
-          onMessagesChange={vi.fn()}
-        />,
-      );
-      const { voice } = agentMessages[locale].chat;
-
-      expect(html).toContain('aria-live="polite"');
-      expect(html).toContain(voice.listening);
-      expect(html).toContain('Check active sessions');
-      expect(html).toContain(`aria-label="${voice.stopButton}"`);
-      expect(html).toContain('aria-pressed="true"');
-    },
-  );
-
-  it.each(['en', 'es'] as const)(
-    'renders a localized error notice when voice dictation reports an error in %s',
-    (locale) => {
-      voiceMock.state = {
-        ...voiceMock.state,
-        isSupported: true,
-        isListening: false,
-        error: 'permissionDenied',
-      };
-
-      const html = renderToStaticMarkup(
-        <ChatPanel
-          locale={locale}
-          gatewayReady
-          keys={sampleKeys}
-          conversationId="conv-1"
-          messages={[]}
-          onConversationUpsert={vi.fn()}
-          onMessagesChange={vi.fn()}
-        />,
-      );
-      const { voice } = agentMessages[locale].chat;
-
-      expect(html).toContain(voice.errors.permissionDenied);
-      expect(html).toContain(`aria-label="${voice.startButton}"`);
-    },
-  );
+    expect(html).toContain(`aria-label="${agentMessages.es.workspace.openMenu}"`);
+  });
 });
