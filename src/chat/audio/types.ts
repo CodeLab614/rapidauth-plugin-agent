@@ -6,6 +6,7 @@ export type DictationErrorCode =
   | 'tooLong'
   | 'transcriptionFailed'
   | 'transcriptionUnavailable'
+  | 'liveDictationFailed'
   | 'noSpeech'
   | 'unknown';
 

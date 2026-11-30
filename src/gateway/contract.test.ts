@@ -29,6 +29,7 @@ describe('gateway/contract', () => {
       'PROVIDER_UNAVAILABLE',
       'AUDIO_TOO_LONG',
       'TRANSCRIPTION_UNAVAILABLE',
+      'DICTATION_SESSION_NOT_FOUND',
     ]);
     expect(MAX_API_KEY_LENGTH).toBe(400);
     expect(KEY_TRIAL_TTL_MS).toBe(30 * 60 * 1000);

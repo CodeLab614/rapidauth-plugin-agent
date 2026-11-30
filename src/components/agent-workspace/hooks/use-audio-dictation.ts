@@ -6,6 +6,10 @@ import { transcriptionEngineSchema } from '../../../gateway/contract';
 import type { AgentProvider, TranscriptionEngine } from '../../../gateway/contract';
 import { getBrowserAudioEnv } from '../../../chat/audio/browser-audio-env';
 import { computeRmsLevel } from '../../../chat/audio/compute-rms-level';
+import { composeDictationDraft } from '../../../chat/audio/compose-dictation-draft';
+import { postDictationAction } from '../../../chat/audio/post-dictation-action';
+import { sendDictationChunk } from '../../../chat/audio/send-dictation-chunk';
+import { finishDictationSession } from '../../../chat/audio/finish-dictation-session';
 import {
   MAX_DICTATION_SECONDS,
   TARGET_SAMPLE_RATE,
@@ -17,6 +21,7 @@ import { mapMediaError } from '../../../chat/audio/map-media-error';
 import { mapTranscriptionError } from '../../../chat/audio/map-transcription-error';
 import { mergeChunks } from '../../../chat/audio/merge-chunks';
 import { startAudioCapture } from '../../../chat/audio/start-audio-capture';
+import { startLiveDictationSession } from '../../../chat/audio/start-live-dictation-session';
 import type {
   AudioCapture,
   AudioCaptureEnv,
@@ -41,6 +46,10 @@ export interface UseAudioDictationOptions {
   /** Locale of the interface; the server derives the language from the request. */
   locale: Locale;
   onTranscript: (text: string) => void;
+  /** Current composer draft used as the prefix of a live preview. */
+  draft?: string;
+  /** Receives a live preview, or null when it should be cleared. */
+  onLiveDraft?: (text: string | null) => void;
   /** Provider currently selected in the chat, preferred for transcription when it can hear audio. */
   provider?: AgentProvider | '';
   /** Model currently selected in the chat. */
@@ -60,6 +69,7 @@ export interface UseAudioDictationResult {
   error: DictationErrorCode | null;
   /** Engine that transcribed the last recording, or null before the first one. */
   engine: TranscriptionEngine | null;
+  isLive: boolean;
   start: () => Promise<void>;
   stop: () => Promise<void>;
   cancel: () => void;
@@ -85,12 +95,15 @@ export function useAudioDictation({
   model,
   getEnv = getBrowserAudioEnv,
   fetchFn,
+  draft = '',
+  onLiveDraft,
 }: UseAudioDictationOptions): UseAudioDictationResult {
   const [status, setStatus] = useState<DictationStatus>('idle');
   const [level, setLevel] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [error, setError] = useState<DictationErrorCode | null>(null);
   const [engine, setEngine] = useState<TranscriptionEngine | null>(null);
+  const [isLive, setIsLive] = useState(false);
 
   const statusRef = useRef<DictationStatus>('idle');
   const captureRef = useRef<AudioCapture | null>(null);
@@ -100,12 +113,29 @@ export function useAudioDictation({
   const tokenRef = useRef(0);
   const lastLevelAtRef = useRef(0);
   const peakLevelRef = useRef(0);
+  const liveSessionRef = useRef<string | null>(null);
+  const liveFrameQueueRef = useRef<Float32Array[]>([]);
+  const liveFinalsRef = useRef<string[]>([]);
+  const livePartialRef = useRef('');
+  const liveSequenceRef = useRef(0);
+  const liveInFlightRef = useRef(false);
+  const liveRequestRef = useRef<Promise<void> | null>(null);
+  const liveChunkMaxSecondsRef = useRef(2);
+  const liveIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const liveStartedRef = useRef(false);
+  const draftRef = useRef(draft);
+  const onLiveDraftRef = useRef(onLiveDraft);
   const onTranscriptRef = useRef(onTranscript);
   const stopRef = useRef<() => Promise<void>>(async () => undefined);
 
   useEffect(() => {
     onTranscriptRef.current = onTranscript;
   }, [onTranscript]);
+
+  useEffect(() => {
+    draftRef.current = draft;
+    onLiveDraftRef.current = onLiveDraft;
+  }, [draft, onLiveDraft]);
 
   // Support is read on the client only; the server snapshot is always unsupported.
   const isSupported = useSyncExternalStore(
@@ -126,6 +156,10 @@ export function useAudioDictation({
     }
     captureRef.current?.release();
     captureRef.current = null;
+    if (liveIntervalRef.current) {
+      clearInterval(liveIntervalRef.current);
+      liveIntervalRef.current = null;
+    }
     setLevel(0);
   }, []);
 
@@ -135,9 +169,26 @@ export function useAudioDictation({
     abortRef.current = null;
     releaseCapture();
     chunksRef.current = [];
+    liveFrameQueueRef.current = [];
+    const sessionId = liveSessionRef.current;
+    liveSessionRef.current = null;
+    liveFrameQueueRef.current = [];
+    liveInFlightRef.current = false;
+    if (sessionId) {
+      void postDictationAction(fetchFn ?? fetch, { action: 'cancel', sessionId }).catch(
+        () => undefined,
+      );
+    }
+    if (liveStartedRef.current) {
+      onLiveDraftRef.current?.(null);
+    }
+    liveStartedRef.current = false;
+    liveFinalsRef.current = [];
+    livePartialRef.current = '';
+    setIsLive(false);
     setElapsedSeconds(0);
     updateStatus('idle');
-  }, [releaseCapture, updateStatus]);
+  }, [fetchFn, releaseCapture, updateStatus]);
 
   const start = useCallback(async () => {
     if (statusRef.current !== 'idle') {
@@ -158,6 +209,7 @@ export function useAudioDictation({
     tokenRef.current += 1;
     const token = tokenRef.current;
     updateStatus('recording');
+    setIsLive(false);
     setElapsedSeconds(0);
     chunksRef.current = [];
     peakLevelRef.current = 0;
@@ -166,6 +218,7 @@ export function useAudioDictation({
     try {
       capture = await startAudioCapture(env, (frame) => {
         chunksRef.current.push(frame);
+        liveFrameQueueRef.current.push(frame);
         peakLevelRef.current = Math.max(peakLevelRef.current, computeRmsLevel(frame));
         const now = Date.now();
         if (now - lastLevelAtRef.current >= LEVEL_UPDATE_INTERVAL_MS) {
@@ -187,6 +240,34 @@ export function useAudioDictation({
     }
 
     captureRef.current = capture;
+    const liveFetch = fetchFn ?? fetch;
+    const liveSession = await startLiveDictationSession(liveFetch);
+    if (token !== tokenRef.current && liveSession) {
+      void postDictationAction(liveFetch, {
+        action: 'cancel',
+        sessionId: liveSession.sessionId,
+      }).catch(() => undefined);
+    }
+    if (token === tokenRef.current && liveSession) {
+      liveSessionRef.current = liveSession.sessionId;
+      liveChunkMaxSecondsRef.current = liveSession.chunkMaxSeconds;
+      liveStartedRef.current = true;
+      liveFinalsRef.current = [];
+      livePartialRef.current = '';
+      liveSequenceRef.current = 0;
+      liveInFlightRef.current = false;
+      setIsLive(true);
+      onLiveDraftRef.current?.(composeDictationDraft(draftRef.current, [], ''));
+    } else {
+      liveFrameQueueRef.current = [];
+    }
+    if (token !== tokenRef.current) {
+      if (captureRef.current === capture) {
+        captureRef.current = null;
+        capture.release();
+      }
+      return;
+    }
     const startedAt = Date.now();
     timerRef.current = setInterval(() => {
       const seconds = Math.floor((Date.now() - startedAt) / 1000);
@@ -195,7 +276,66 @@ export function useAudioDictation({
         void stopRef.current();
       }
     }, TIMER_TICK_MS);
-  }, [getEnv, updateStatus]);
+    if (liveSessionRef.current) {
+      liveIntervalRef.current = setInterval(() => {
+        if (liveInFlightRef.current || liveFrameQueueRef.current.length === 0) {
+          return;
+        }
+        const merged = mergeChunks(liveFrameQueueRef.current);
+        const maxSamples = Math.max(
+          1,
+          Math.floor(capture.sampleRate * liveChunkMaxSecondsRef.current),
+        );
+        const chunk = merged.slice(0, maxSamples);
+        const remaining = merged.slice(maxSamples);
+        liveFrameQueueRef.current = remaining.length > 0 ? [remaining] : [];
+        const sessionId = liveSessionRef.current;
+        if (!sessionId) {
+          return;
+        }
+        liveInFlightRef.current = true;
+        const request = sendDictationChunk(
+          liveFetch,
+          sessionId,
+          liveSequenceRef.current,
+          encodePcm16Base64(downsampleTo16k(chunk, capture.sampleRate)),
+        )
+          .then((result) => {
+            if (token !== tokenRef.current) {
+              return;
+            }
+            liveSequenceRef.current += 1;
+            liveFinalsRef.current.push(...result.finals);
+            livePartialRef.current = result.partial;
+            onLiveDraftRef.current?.(
+              composeDictationDraft(
+                draftRef.current,
+                liveFinalsRef.current,
+                livePartialRef.current,
+              ),
+            );
+          })
+          .catch(() => {
+            if (token !== tokenRef.current) {
+              return;
+            }
+            liveSessionRef.current = null;
+            liveFrameQueueRef.current = [];
+            setError('liveDictationFailed');
+            releaseCapture();
+            updateStatus('idle');
+            setElapsedSeconds(0);
+            onTranscriptRef.current(liveFinalsRef.current.join(' '));
+            onLiveDraftRef.current?.(null);
+            liveStartedRef.current = false;
+          })
+          .finally(() => {
+            liveInFlightRef.current = false;
+          });
+        liveRequestRef.current = request;
+      }, 300);
+    }
+  }, [fetchFn, getEnv, releaseCapture, updateStatus]);
 
   const stop = useCallback(async () => {
     if (statusRef.current !== 'recording' || !captureRef.current) {
@@ -203,10 +343,77 @@ export function useAudioDictation({
     }
 
     const { sampleRate } = captureRef.current;
+    const liveSession = liveSessionRef.current;
     const merged = mergeChunks(chunksRef.current);
     chunksRef.current = [];
     releaseCapture();
     updateStatus('transcribing');
+
+    if (liveSession) {
+      const capturedSamples = downsampleTo16k(merged, sampleRate);
+      if (capturedSamples.length < MIN_SAMPLES || peakLevelRef.current < SPEECH_LEVEL_THRESHOLD) {
+        void postDictationAction(fetchFn ?? fetch, {
+          action: 'cancel',
+          sessionId: liveSession,
+        }).catch(() => undefined);
+        liveSessionRef.current = null;
+        liveFinalsRef.current = [];
+        livePartialRef.current = '';
+        liveStartedRef.current = false;
+        onLiveDraftRef.current?.(null);
+        setIsLive(false);
+        setError('noSpeech');
+        setElapsedSeconds(0);
+        updateStatus('idle');
+        return;
+      }
+      liveFrameQueueRef.current =
+        mergeChunks(liveFrameQueueRef.current).length > 0
+          ? [mergeChunks(liveFrameQueueRef.current)]
+          : [];
+      try {
+        await liveRequestRef.current;
+        while (liveFrameQueueRef.current.length > 0) {
+          const queued = mergeChunks(liveFrameQueueRef.current);
+          const maxSamples = Math.max(1, Math.floor(sampleRate * liveChunkMaxSecondsRef.current));
+          const chunk = queued.slice(0, maxSamples);
+          const remaining = queued.slice(maxSamples);
+          liveFrameQueueRef.current = remaining.length > 0 ? [remaining] : [];
+          const result = await sendDictationChunk(
+            fetchFn ?? fetch,
+            liveSession,
+            liveSequenceRef.current,
+            encodePcm16Base64(downsampleTo16k(chunk, sampleRate)),
+          );
+          liveSequenceRef.current += 1;
+          liveFinalsRef.current.push(...result.finals);
+          livePartialRef.current = result.partial;
+          onLiveDraftRef.current?.(
+            composeDictationDraft(draftRef.current, liveFinalsRef.current, livePartialRef.current),
+          );
+        }
+        const finalPhrases = await finishDictationSession(fetchFn ?? fetch, liveSession);
+        const finalText = [...liveFinalsRef.current, ...finalPhrases].join(' ');
+        if (finalText.trim()) {
+          onTranscriptRef.current(finalText.trim());
+        }
+      } catch {
+        setError('liveDictationFailed');
+        if (liveFinalsRef.current.length > 0) {
+          onTranscriptRef.current(liveFinalsRef.current.join(' '));
+        }
+      } finally {
+        liveSessionRef.current = null;
+        liveFrameQueueRef.current = [];
+        liveFinalsRef.current = [];
+        livePartialRef.current = '';
+        liveStartedRef.current = false;
+        onLiveDraftRef.current?.(null);
+        setElapsedSeconds(0);
+        updateStatus('idle');
+      }
+      return;
+    }
 
     const samples = downsampleTo16k(merged, sampleRate);
     if (samples.length < MIN_SAMPLES || peakLevelRef.current < SPEECH_LEVEL_THRESHOLD) {
@@ -241,10 +448,12 @@ export function useAudioDictation({
         return;
       }
       if (!response.ok) {
+        setIsLive(false);
         setError(
           mapTranscriptionError(response.status, typeof body.code === 'string' ? body.code : ''),
         );
       } else if (typeof body.text === 'string' && body.text.trim().length > 0) {
+        setIsLive(false);
         const parsedEngine = transcriptionEngineSchema.safeParse(body.engine);
         if (parsedEngine.success) {
           setEngine(parsedEngine.data);
@@ -253,6 +462,7 @@ export function useAudioDictation({
       }
     } catch {
       if (token === tokenRef.current) {
+        setIsLive(false);
         setError('transcriptionFailed');
       }
     } finally {
@@ -287,6 +497,7 @@ export function useAudioDictation({
     elapsedSeconds,
     error,
     engine,
+    isLive,
     start,
     stop,
     cancel,

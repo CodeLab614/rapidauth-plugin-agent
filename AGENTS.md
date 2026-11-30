@@ -6,7 +6,7 @@ Guidelines for engineers and AI coding agents working in
 ## Plugin identity & compatibility
 
 - **Plugin ID**: `agent` (declared in [`plugin.json`](plugin.json))
-- **Current version**: `0.6.1`
+- **Current version**: `0.7.0`
 - **Host compatibility (`coreRange`)**: `since: "2.13.0"`, `before: "3.0.0"`
 - **Installed path inside RapidAuth**: `plugins/agent/`
 - **Dashboard route**: `/dashboard/extensions/agent`
@@ -181,6 +181,10 @@ the browser stream emits two guided-action events parsed by
    password, offers only the cards that apply, tells the model that state, and
    opens a card only when the latest message asks for it, so a finished 2FA
    setup is never reopened.
+8. **`0.7.0`**: Dictation streams short PCM16 chunks to a live session on
+   `rapidauth-agent-gateway` `0.4.0` or later. The composer previews closed and
+   provisional phrases while recording; unsupported gateways and start-time
+   network failures fall back to the existing full-recording transcription.
 
 ## Code & quality standards
 

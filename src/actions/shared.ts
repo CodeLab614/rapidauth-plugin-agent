@@ -117,6 +117,7 @@ const GATEWAY_ERROR_MESSAGE_KEY: Record<GatewayKeyTestErrorCode, keyof AgentMess
   GATEWAY_UNREACHABLE: 'gatewayUnreachable',
   AUDIO_TOO_LONG: 'invalid',
   TRANSCRIPTION_UNAVAILABLE: 'providerUnavailable',
+  DICTATION_SESSION_NOT_FOUND: 'notFound',
 };
 
 /**

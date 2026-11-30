@@ -9,3 +9,6 @@ export const CAPTURE_PROCESSOR_NAME = 'rapidauth-agent-capture';
 
 // Path of the plugin API route that transcribes recorded audio.
 export const TRANSCRIBE_ENDPOINT = '/api/extensions/agent/transcribe';
+
+// Path of the live dictation session API route.
+export const DICTATION_ENDPOINT = '/api/extensions/agent/dictation';

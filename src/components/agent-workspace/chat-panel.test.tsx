@@ -438,4 +438,67 @@ describe('ChatPanel', () => {
       });
     });
   });
+
+  describe('live dictation submission', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.doUnmock('react');
+      vi.resetModules();
+    });
+
+    async function mountDictatingPanel() {
+      vi.resetModules();
+      const { findAll, mountComponent, reactMock } =
+        await import('../../testing/react-hook-runtime');
+      vi.doMock('react', () => reactMock);
+      vi.doMock('../../actions/provider-keys', () => ({
+        listSavedProviderModelsAction: vi.fn().mockResolvedValue({ response: 'error' }),
+      }));
+      const { ChatPanel: StatefulChatPanel } = await import('./chat-panel');
+      const { VoiceDictationButton } = await import('./voice-dictation-button');
+      const { Button } = await import('@/components/ui/button');
+      const { Textarea } = await import('@/components/ui/textarea');
+      const hook = mountComponent(StatefulChatPanel, {
+        locale: 'en' as const,
+        gatewayReady: true,
+        keys: sampleKeys,
+        conversationId: null,
+        messages: [],
+        user: sampleUser,
+        onConversationUpsert: vi.fn(),
+        onMessagesChange: vi.fn(),
+      });
+      const textarea = findAll(hook.current, Textarea)[0].props as ComponentProps<typeof Textarea>;
+      textarea.onChange?.({ target: { value: 'saved draft' } } as never);
+      const voiceProps = findAll(hook.current, VoiceDictationButton)[0].props as ComponentProps<
+        typeof VoiceDictationButton
+      >;
+      voiceProps?.onRecordingChange?.(true);
+      hook.rerender();
+      return { hook, findAll, Button, Textarea };
+    }
+
+    it('disables the send button while live dictation is active', async () => {
+      const { hook, findAll, Button } = await mountDictatingPanel();
+      const sendButton = findAll(hook.current, Button).find(
+        (button) => (button.props as ComponentProps<typeof Button>).type === 'submit',
+      );
+
+      expect((sendButton?.props as ComponentProps<typeof Button> | undefined)?.disabled).toBe(true);
+    });
+
+    it('does not send the saved draft when Enter is pressed during dictation', async () => {
+      const fetchMock = vi.fn<typeof fetch>();
+      vi.stubGlobal('fetch', fetchMock);
+      const { hook, findAll, Textarea } = await mountDictatingPanel();
+      const textarea = findAll(hook.current, Textarea)[0].props as ComponentProps<typeof Textarea>;
+      const preventDefault = vi.fn();
+
+      textarea.onKeyDown?.({ key: 'Enter', shiftKey: false, preventDefault } as never);
+      await Promise.resolve();
+
+      expect(preventDefault).toHaveBeenCalledOnce();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
 });

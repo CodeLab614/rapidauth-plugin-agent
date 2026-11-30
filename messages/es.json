@@ -148,6 +148,7 @@
       "transcribing": "Transcribiendo…",
       "engineProvider": "Dictado con tu llave de {provider}",
       "engineLocal": "Dictado en el servidor del agente (Whisper local)",
+      "engineLive": "Dictado en vivo (local)",
       "unavailableLabel": "Micrófono no disponible",
       "unavailableReasons": {
         "noMicrophone": "No se encontró ningún micrófono en este dispositivo. Conecta uno para dictar.",
@@ -163,6 +164,7 @@
         "tooLong": "La grabación es demasiado larga. Dicta hasta dos minutos cada vez.",
         "transcriptionFailed": "No se pudo transcribir el audio. Inténtalo de nuevo.",
         "transcriptionUnavailable": "La transcripción no está disponible temporalmente. Inténtalo de nuevo en un momento.",
+        "liveDictationFailed": "El dictado en vivo se detuvo. Se conservó el texto reconocido; inténtalo de nuevo.",
         "unknown": "No se pudo completar el dictado por voz. Inténtalo de nuevo."
       }
     },
