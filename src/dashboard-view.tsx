@@ -22,6 +22,7 @@ const AGENT_DASHBOARD_VIEW = 'agent';
 const FALLBACK_WORKSPACE_STATE: AgentWorkspaceState = {
   dashboardView: 'agent',
   gatewayReady: false,
+  feedbackEnabled: false,
   keys: [],
   conversations: [],
   hasPassword: false,

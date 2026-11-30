@@ -166,6 +166,45 @@ describe('gateway/chat-stream', () => {
     expect(events).toEqual([]);
   });
 
+  it('accepts optional telemetry context and the gateway timing and usage extensions', async () => {
+    const request: ChatStreamRequest = {
+      ...baseRequest,
+      telemetry: {
+        turnId: 'd'.repeat(32),
+        sessionId: 'conversation-1',
+        userId: 'e'.repeat(64),
+        pluginVersion: '0.8.0',
+        locale: 'en',
+        round: 2,
+      },
+    };
+    const encoder = new TextEncoder();
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        new Response(
+          createChunkedStream([
+            encoder.encode(
+              'event: finish\ndata: {"finishReason":"stop","usage":{"inputTokens":10,"outputTokens":5,"cachedInputTokens":2,"reasoningTokens":3},"timings":{"firstTokenMs":90,"totalMs":240}}\n\n',
+            ),
+          ]),
+          { status: 200 },
+        ),
+      );
+
+    expect(await collectEvents(streamChatWithGateway(config, request, { fetchFn }))).toEqual([
+      {
+        event: 'finish',
+        data: {
+          finishReason: 'stop',
+          usage: { inputTokens: 10, outputTokens: 5, cachedInputTokens: 2, reasoningTokens: 3 },
+          timings: { firstTokenMs: 90, totalMs: 240 },
+        },
+      },
+    ]);
+    expect(JSON.parse(String(fetchFn.mock.calls[0][1]?.body)).telemetry).toEqual(request.telemetry);
+  });
+
   it('maps structured non-200 gateway error responses without exposing secrets', async () => {
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(

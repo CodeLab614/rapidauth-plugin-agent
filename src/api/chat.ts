@@ -17,12 +17,14 @@ import { resolveReplyLocale } from '../chat/resolve-reply-locale';
 import { getOfferedSecureCards } from '../chat/get-offered-secure-cards';
 import { getRoundSeparator } from '../chat/get-round-separator';
 import { readHasPassword } from '../chat/read-has-password';
+import { loadRecentHistory, resolveProviderKey } from '../chat/resolve-provider-key';
+import { getSecureCardActionName } from '../chat/secure-cards';
 import { buildAgentSystemPrompt } from '../chat/system-prompt';
+import { createTurnTelemetry, sendConfirmationTelemetry } from '../chat/turn-telemetry';
 import { streamChatWithGateway } from '../gateway/chat-stream';
 import type { ChatMessage, ChatToolCall } from '../gateway/chat-stream';
 import { readGatewayConfig } from '../gateway/config';
 import { agentProviderSchema, reasoningEffortSchema } from '../gateway/contract';
-import type { AgentProvider } from '../gateway/contract';
 
 // Maximum allowed character length for a trimmed user chat message.
 const MAX_USER_MESSAGE_LENGTH = 8000;
@@ -32,9 +34,6 @@ const MAX_CONVERSATION_TITLE_LENGTH = 80;
 
 // Maximum character length for conversation IDs and model identifiers.
 const MAX_IDENTIFIER_LENGTH = 200;
-
-// Maximum number of prior messages loaded into model context per turn.
-const MAX_HISTORY_MESSAGES = 40;
 
 // HTTP cache headers enforced on every chat endpoint response.
 const NO_STORE_HEADER = 'private, no-store';
@@ -49,13 +48,6 @@ const chatRequestBodySchema = z
     message: z.string().trim().min(1).max(MAX_USER_MESSAGE_LENGTH),
   })
   .strict();
-
-// Resolved user provider key ready to forward to the gateway.
-interface ResolvedProviderKey {
-  provider: AgentProvider;
-  encryptedKey: string;
-  defaultModel: string;
-}
 
 // Active conversation metadata used during streaming and persistence.
 interface ActiveConversation {
@@ -83,116 +75,6 @@ function jsonError(status: number, code: string, error: string): Response {
       headers: { 'Cache-Control': NO_STORE_HEADER },
     },
   );
-}
-
-/**
- * Resolves the user's saved encrypted provider key, honoring an explicit provider
- * request, otherwise preferring the existing conversation's provider or falling
- * back to the user's most recently updated key.
- */
-async function resolveProviderKey(
-  userId: string,
-  requestedProvider?: AgentProvider,
-  conversationProvider?: string,
-): Promise<ResolvedProviderKey | null> {
-  if (requestedProvider) {
-    const row = await prisma.agentProviderKey.findUnique({
-      where: {
-        userId_provider: {
-          userId,
-          provider: requestedProvider,
-        },
-      },
-      select: {
-        provider: true,
-        encryptedKey: true,
-        defaultModel: true,
-      },
-    });
-    if (!row) {
-      return null;
-    }
-
-    return {
-      provider: requestedProvider,
-      encryptedKey: row.encryptedKey,
-      defaultModel: row.defaultModel,
-    };
-  }
-
-  if (conversationProvider) {
-    const parsedExisting = agentProviderSchema.safeParse(conversationProvider);
-    if (parsedExisting.success) {
-      const existingRow = await prisma.agentProviderKey.findUnique({
-        where: {
-          userId_provider: {
-            userId,
-            provider: parsedExisting.data,
-          },
-        },
-        select: {
-          provider: true,
-          encryptedKey: true,
-          defaultModel: true,
-        },
-      });
-      if (existingRow) {
-        return {
-          provider: parsedExisting.data,
-          encryptedKey: existingRow.encryptedKey,
-          defaultModel: existingRow.defaultModel,
-        };
-      }
-    }
-  }
-
-  const latestRow = await prisma.agentProviderKey.findFirst({
-    where: { userId },
-    select: {
-      provider: true,
-      encryptedKey: true,
-      defaultModel: true,
-    },
-    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-  });
-  if (!latestRow) {
-    return null;
-  }
-
-  const parsedLatest = agentProviderSchema.safeParse(latestRow.provider);
-  if (!parsedLatest.success) {
-    return null;
-  }
-
-  return {
-    provider: parsedLatest.data,
-    encryptedKey: latestRow.encryptedKey,
-    defaultModel: latestRow.defaultModel,
-  };
-}
-
-/**
- * Loads up to 40 most recent persisted messages for a conversation in chronological
- * order and maps them to gateway ChatMessage entries.
- */
-async function loadRecentHistory(conversationId: string): Promise<ChatMessage[]> {
-  const rows = await prisma.agentMessage.findMany({
-    where: { conversationId },
-    select: { role: true, content: true },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: MAX_HISTORY_MESSAGES,
-  });
-
-  const history: ChatMessage[] = [];
-  for (const row of rows.reverse()) {
-    if (row.content.length > 0) {
-      history.push({
-        role: row.role === 'assistant' ? 'assistant' : 'user',
-        content: row.content,
-      });
-    }
-  }
-  return history;
 }
 
 /**
@@ -323,6 +205,11 @@ export async function POST(request: Request): Promise<Response> {
       ...priorMessages,
       { role: 'user', content: parsedBody.data.message },
     ];
+    const turnTelemetry = createTurnTelemetry({
+      sessionId: conversation.id,
+      userId: session.user.id,
+      locale,
+    });
 
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
@@ -330,6 +217,7 @@ export async function POST(request: Request): Promise<Response> {
         const emit = (event: string, data: unknown) => {
           controller.enqueue(encoder.encode(formatSseEvent(event, data)));
         };
+        let errorCode: string | undefined;
 
         try {
           emit('conversation', {
@@ -359,6 +247,7 @@ export async function POST(request: Request): Promise<Response> {
                 system: systemPrompt,
                 messages: turnMessages,
                 tools: [...toolCatalog.definitions, ...secureCards.definitions],
+                telemetry: turnTelemetry.nextRoundContext(),
               },
               { signal: request.signal },
             )) {
@@ -371,6 +260,7 @@ export async function POST(request: Request): Promise<Response> {
                 roundToolCalls.push(event.data);
               } else if (event.event === 'error') {
                 streamErrored = true;
+                errorCode = event.data.code;
                 emit('error', { code: event.data.code });
                 break;
               }
@@ -390,6 +280,11 @@ export async function POST(request: Request): Promise<Response> {
             for (const call of roundToolCalls) {
               const card = secureCards.getCard(call.toolName);
               if (card) {
+                turnTelemetry.recordTool(
+                  call.toolCallId,
+                  getSecureCardActionName(card),
+                  'card_opened',
+                );
                 openSecureCard({ call, card, emit, toolTrace, turnMessages });
               }
             }
@@ -397,6 +292,7 @@ export async function POST(request: Request): Promise<Response> {
             for (const call of roundToolCalls.filter(
               (item) => !secureCards.getCard(item.toolName),
             )) {
+              const toolStartedAt = new Date();
               const actionRef = withActionName(toolCatalog.byName, call.toolName);
               emit('tool-status', {
                 toolCallId: call.toolCallId,
@@ -408,6 +304,19 @@ export async function POST(request: Request): Promise<Response> {
               if (outcome.kind === 'confirmation_required') {
                 const now = new Date();
                 const expiresAt = new Date(now.getTime() + PENDING_ACTION_TTL_MS);
+                const expiredActions = await prisma.agentPendingAction.findMany({
+                  where: {
+                    userId: session.user.id,
+                    status: 'pending',
+                    expiresAt: { lte: now },
+                  },
+                  select: {
+                    telemetryTurnId: true,
+                    conversationId: true,
+                    toolCallId: true,
+                    actionName: true,
+                  },
+                });
                 await prisma.agentPendingAction.deleteMany({
                   where: {
                     userId: session.user.id,
@@ -415,6 +324,19 @@ export async function POST(request: Request): Promise<Response> {
                     expiresAt: { lte: now },
                   },
                 });
+                for (const expired of expiredActions) {
+                  if (expired.telemetryTurnId) {
+                    sendConfirmationTelemetry(gatewayConfig, {
+                      userId: session.user.id,
+                      sessionId: expired.conversationId,
+                      turnId: expired.telemetryTurnId,
+                      toolCallId: expired.toolCallId,
+                      actionName: expired.actionName,
+                      outcome: 'expired',
+                      decidedAt: now,
+                    });
+                  }
+                }
                 const pending = await prisma.agentPendingAction.create({
                   data: {
                     userId: session.user.id,
@@ -423,6 +345,7 @@ export async function POST(request: Request): Promise<Response> {
                     actionName: outcome.actionName,
                     inputJson: JSON.stringify(outcome.validatedInput),
                     status: 'pending',
+                    telemetryTurnId: turnTelemetry.turnId,
                     expiresAt,
                   },
                   select: { id: true, expiresAt: true },
@@ -456,6 +379,12 @@ export async function POST(request: Request): Promise<Response> {
                     actionName: outcome.actionName,
                   },
                 });
+                turnTelemetry.recordTool(
+                  call.toolCallId,
+                  outcome.actionName,
+                  'confirmation_required',
+                  toolStartedAt,
+                );
               } else {
                 if (outcome.sensitiveOutputs.length > 0) {
                   emit('sensitive-output', {
@@ -482,6 +411,26 @@ export async function POST(request: Request): Promise<Response> {
                   toolName: call.toolName,
                   result: outcome.result,
                 });
+                const denied =
+                  typeof outcome.result === 'object' &&
+                  outcome.result !== null &&
+                  'error' in outcome.result &&
+                  (outcome.result.error === 'Tool not allowed' ||
+                    outcome.result.error === 'Invalid tool input');
+                let telemetryOutcome: 'executed' | 'failed' | 'not_allowed';
+                if (denied) {
+                  telemetryOutcome = 'not_allowed';
+                } else if (outcome.ok) {
+                  telemetryOutcome = 'executed';
+                } else {
+                  telemetryOutcome = 'failed';
+                }
+                turnTelemetry.recordTool(
+                  call.toolCallId,
+                  actionRef.actionName ?? call.toolName,
+                  telemetryOutcome,
+                  toolStartedAt,
+                );
               }
             }
           }
@@ -496,6 +445,7 @@ export async function POST(request: Request): Promise<Response> {
               role: 'assistant',
               content: assistantText,
               toolTraceJson: toolTrace.length > 0 ? JSON.stringify(toolTrace) : null,
+              telemetryTurnId: turnTelemetry.turnId,
             },
             select: { id: true },
           });
@@ -512,12 +462,22 @@ export async function POST(request: Request): Promise<Response> {
           emit('done', {
             conversationId: conversation.id,
             messageId: savedAssistant.id,
+            telemetryTurnId: turnTelemetry.turnId,
           });
         } catch (error) {
           reportError(error, { area: 'agent.chat.stream' });
+          errorCode = 'PROVIDER_UNAVAILABLE';
           emit('error', { code: 'PROVIDER_UNAVAILABLE' });
         } finally {
+          // The telemetry request is intentionally detached from the response lifecycle.
+          // Its failures are swallowed by the gateway telemetry client.
           controller.close();
+          queueMicrotask(() =>
+            turnTelemetry.sendSummary(gatewayConfig, {
+              aborted: request.signal.aborted,
+              ...(errorCode ? { errorCode } : {}),
+            }),
+          );
         }
       },
     });

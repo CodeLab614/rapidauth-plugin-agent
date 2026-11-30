@@ -107,10 +107,16 @@ describe('parseChatSseFrame', () => {
     });
 
     expect(
-      parseChatSseFrame('event: done\ndata: {"conversationId":"c1","messageId":"m1"}'),
+      parseChatSseFrame(
+        `event: done\ndata: ${JSON.stringify({
+          conversationId: 'c1',
+          messageId: 'm1',
+          telemetryTurnId: 'a'.repeat(32),
+        })}`,
+      ),
     ).toEqual({
       event: 'done',
-      data: { conversationId: 'c1', messageId: 'm1' },
+      data: { conversationId: 'c1', messageId: 'm1', telemetryTurnId: 'a'.repeat(32) },
     });
   });
 

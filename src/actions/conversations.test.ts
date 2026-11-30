@@ -236,6 +236,7 @@ describe('actions/conversations', () => {
           role: 'user',
           content: 'How many users?',
           toolTraceJson: null,
+          telemetryTurnId: null,
           createdAt: createdAt1,
         },
         {
@@ -246,6 +247,7 @@ describe('actions/conversations', () => {
             { toolCallId: 'tc-1', toolName: 'users_list', actionName: 'users.list', ok: true },
             { toolCallId: 'tc-0', toolName: 'users.list', ok: true },
           ]),
+          telemetryTurnId: 'a'.repeat(32),
           createdAt: createdAt2,
         },
         {
@@ -253,6 +255,7 @@ describe('actions/conversations', () => {
           role: 'assistant',
           content: 'Corrupt json trace',
           toolTraceJson: '{not-json',
+          telemetryTurnId: null,
           createdAt: createdAt3,
         },
         {
@@ -260,6 +263,7 @@ describe('actions/conversations', () => {
           role: 'assistant',
           content: 'Invalid schema trace',
           toolTraceJson: JSON.stringify([{ bad: true }]),
+          telemetryTurnId: null,
           createdAt: createdAt4,
         },
       ]);
@@ -284,6 +288,7 @@ describe('actions/conversations', () => {
               content: 'How many users?',
               toolTrace: [],
               createdAt: createdAt1.toISOString(),
+              telemetryTurnId: null,
             },
             {
               id: 'msg-2',
@@ -294,6 +299,7 @@ describe('actions/conversations', () => {
                 { toolCallId: 'tc-0', toolName: 'users.list', ok: true },
               ],
               createdAt: createdAt2.toISOString(),
+              telemetryTurnId: 'a'.repeat(32),
             },
             {
               id: 'msg-3',
@@ -301,6 +307,7 @@ describe('actions/conversations', () => {
               content: 'Corrupt json trace',
               toolTrace: [],
               createdAt: createdAt3.toISOString(),
+              telemetryTurnId: null,
             },
             {
               id: 'msg-4',
@@ -308,6 +315,7 @@ describe('actions/conversations', () => {
               content: 'Invalid schema trace',
               toolTrace: [],
               createdAt: createdAt4.toISOString(),
+              telemetryTurnId: null,
             },
           ],
           pendingActions: [
@@ -355,6 +363,7 @@ describe('actions/conversations', () => {
           role: true,
           content: true,
           toolTraceJson: true,
+          telemetryTurnId: true,
           createdAt: true,
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],

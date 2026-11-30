@@ -85,6 +85,7 @@ describe('readAgentKeysPageState', () => {
     });
     expect(state).toEqual({
       gatewayStatus: 'not_configured',
+      feedbackEnabled: false,
       missingVariables: ['AGENT_GATEWAY_TOKEN', 'AGENT_KEYS_PUBLIC_KEY'],
       gatewayVersion: null,
       keys: [
@@ -115,6 +116,7 @@ describe('readAgentKeysPageState', () => {
     expect(fetchFn).not.toHaveBeenCalled();
     expect(state).toEqual({
       gatewayStatus: 'invalid_config',
+      feedbackEnabled: false,
       missingVariables: [],
       gatewayVersion: null,
       keys: [],
@@ -166,6 +168,7 @@ describe('readAgentKeysPageState', () => {
 
     expect(state).toEqual({
       gatewayStatus: 'ready',
+      feedbackEnabled: true,
       missingVariables: [],
       gatewayVersion: '1.2.0',
       keys: [
@@ -220,6 +223,7 @@ describe('readAgentKeysPageState', () => {
 
     expect(state).toEqual({
       gatewayStatus: 'key_mismatch',
+      feedbackEnabled: true,
       missingVariables: [],
       gatewayVersion: '1.3.0',
       keys: [
@@ -246,9 +250,45 @@ describe('readAgentKeysPageState', () => {
 
     expect(state).toEqual({
       gatewayStatus: 'unreachable',
+      feedbackEnabled: false,
       missingVariables: [],
       gatewayVersion: null,
       keys: [],
     });
+  });
+
+  it('enables feedback starting at gateway 0.5.0 and disables it on older versions', async () => {
+    const fetchFn = vi.fn<typeof fetch>();
+    fetchFn
+      .mockResolvedValueOnce(
+        createJsonResponse({ ok: true, version: '0.5.0', keyFingerprint: primaryFingerprint }),
+      )
+      .mockResolvedValueOnce(
+        createJsonResponse({ ok: true, version: '0.4.9', keyFingerprint: primaryFingerprint }),
+      );
+
+    const current = await readAgentKeysPageState('user-1', { env: validEnv, fetchFn });
+    const older = await readAgentKeysPageState('user-1', { env: validEnv, fetchFn });
+
+    expect(current.feedbackEnabled).toBe(true);
+    expect(older.feedbackEnabled).toBe(false);
+  });
+
+  it.each([
+    ['0.5.0-beta.1', false],
+    ['0.5.1', true],
+    ['0.6.0', true],
+    ['latest', false],
+    ['9007199254740993.0.0', false],
+  ])('compares gateway release version %s safely', async (version, expected) => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        createJsonResponse({ ok: true, version, keyFingerprint: primaryFingerprint }),
+      );
+
+    const state = await readAgentKeysPageState('user-1', { env: validEnv, fetchFn });
+
+    expect(state.feedbackEnabled).toBe(expected);
   });
 });

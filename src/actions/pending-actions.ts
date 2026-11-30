@@ -7,11 +7,13 @@ import { PROJECT_LOCALE } from '@/lib/i18n/project-locale';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { prisma } from '@/lib/prisma';
 import { reportError } from '@/lib/report-error';
+import { readGatewayConfig } from '../gateway/config';
 import { extractSensitiveOutput, getAgentToolCatalog } from '../chat/action-tools';
 import type { SensitiveOutputItem } from '../chat/action-tools';
 import { agentMessages } from '../messages';
 import { actionFailure, actionSuccess, requireActiveUser } from './shared';
 import type { ActionResult } from './shared';
+import { sendConfirmationTelemetry } from '../chat/turn-telemetry';
 
 // Maximum allowed character length for a pending action identifier.
 const MAX_PENDING_ACTION_ID_LENGTH = 200;
@@ -99,19 +101,22 @@ export async function resolvePendingActionAction(
           id: parsed.data.pendingActionId,
           userId: authCheck.userId,
           status: 'pending',
-          expiresAt: { gt: now },
         },
         select: {
           id: true,
           conversationId: true,
           actionName: true,
           inputJson: true,
+          toolCallId: true,
+          telemetryTurnId: true,
+          expiresAt: true,
         },
       });
       if (!pending) {
         return null;
       }
 
+      const expired = pending.expiresAt <= now;
       const claimed = await tx.agentPendingAction.updateMany({
         where: {
           id: pending.id,
@@ -119,7 +124,7 @@ export async function resolvePendingActionAction(
           status: 'pending',
         },
         data: {
-          status: nextStatus,
+          status: expired ? 'expired' : nextStatus,
           resolvedAt: now,
         },
       });
@@ -127,14 +132,35 @@ export async function resolvePendingActionAction(
         return null;
       }
 
-      return pending;
+      return { ...pending, expired };
     });
 
     if (!claimedPending) {
       return actionFailure(messages.errors.pendingActionExpired);
     }
 
+    const reportConfirmation = (outcome: 'confirmed' | 'cancelled' | 'failed' | 'expired') => {
+      if (!claimedPending.telemetryTurnId) {
+        return;
+      }
+      sendConfirmationTelemetry(readGatewayConfig(), {
+        userId: authCheck.userId,
+        sessionId: claimedPending.conversationId,
+        turnId: claimedPending.telemetryTurnId,
+        toolCallId: claimedPending.toolCallId,
+        actionName: claimedPending.actionName,
+        outcome,
+        decidedAt: now,
+      });
+    };
+
+    if (claimedPending.expired) {
+      reportConfirmation('expired');
+      return actionFailure(messages.errors.pendingActionExpired);
+    }
+
     if (parsed.data.decision === 'cancel') {
+      reportConfirmation('cancelled');
       await prisma.agentMessage.create({
         data: {
           conversationId: claimedPending.conversationId,
@@ -169,6 +195,7 @@ export async function resolvePendingActionAction(
 
     const validated = descriptor && jsonValid ? descriptor.schema.safeParse(parsedInputJson) : null;
     if (!descriptor || !validated?.success) {
+      reportConfirmation('failed');
       await prisma.agentPendingAction.update({
         where: { id: claimedPending.id },
         data: { status: 'failed' },
@@ -180,6 +207,7 @@ export async function resolvePendingActionAction(
     try {
       rawResult = await descriptor.run(validated.data);
     } catch {
+      reportConfirmation('failed');
       await prisma.agentPendingAction.update({
         where: { id: claimedPending.id },
         data: { status: 'failed' },
@@ -200,6 +228,7 @@ export async function resolvePendingActionAction(
       descriptor.sensitive.output,
     );
     if (isFailedActionResult(sanitized)) {
+      reportConfirmation('failed');
       await prisma.agentPendingAction.update({
         where: { id: claimedPending.id },
         data: { status: 'failed' },
@@ -215,6 +244,7 @@ export async function resolvePendingActionAction(
       return actionFailure(messages.errors.actionFailed);
     }
 
+    reportConfirmation('confirmed');
     await prisma.agentMessage.create({
       data: {
         conversationId: claimedPending.conversationId,

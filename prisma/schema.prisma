@@ -59,6 +59,7 @@ model AgentMessage {
   role           String
   content        String
   toolTraceJson  String?
+  telemetryTurnId String?
   createdAt      DateTime @default(now())
 
   conversation AgentConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -75,6 +76,7 @@ model AgentPendingAction {
   actionName     String
   inputJson      String
   status         String    @default("pending")
+  telemetryTurnId String?
   expiresAt      DateTime
   resolvedAt     DateTime?
   createdAt      DateTime  @default(now())

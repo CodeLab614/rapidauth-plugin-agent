@@ -111,6 +111,99 @@ export const gatewayTranscriptionSuccessSchema = z.object({
 // Validated success payload from POST /v1/audio/transcriptions.
 export type GatewayTranscriptionSuccessResponse = z.infer<typeof gatewayTranscriptionSuccessSchema>;
 
+// Safe identifiers and context attached to one model generation in a chat turn.
+export const chatTelemetryContextSchema = z.object({
+  turnId: z.string().regex(/^[a-f0-9]{32}$/),
+  sessionId: z.string().min(1).max(200),
+  userId: z.string().regex(SHA256_HEX_PATTERN),
+  pluginVersion: z.string().min(1),
+  locale: z.enum(['en', 'es']),
+  round: z.number().int().nonnegative(),
+});
+
+// Validated model-generation telemetry context.
+export type ChatTelemetryContext = z.infer<typeof chatTelemetryContextSchema>;
+
+// Closed outcomes reported for one tool call.
+export const telemetryToolOutcomeSchema = z.enum([
+  'executed',
+  'failed',
+  'confirmation_required',
+  'card_opened',
+  'not_allowed',
+]);
+
+// Closed outcomes reported when a user resolves a confirmation card.
+export const telemetryConfirmationOutcomeSchema = z.enum([
+  'confirmed',
+  'cancelled',
+  'failed',
+  'expired',
+]);
+
+// One content-free tool measurement sent to the gateway.
+export const telemetryToolEventSchema = z.object({
+  type: z.literal('tool'),
+  toolCallId: z.string().min(1).max(200),
+  actionName: z.string().min(1).max(200),
+  startedAt: z.string().datetime(),
+  durationMs: z.number().finite().nonnegative(),
+  outcome: telemetryToolOutcomeSchema,
+});
+
+// One content-free confirmation decision sent to the gateway.
+export const telemetryConfirmationEventSchema = z.object({
+  type: z.literal('confirmation'),
+  toolCallId: z.string().min(1).max(200),
+  actionName: z.string().min(1).max(200),
+  outcome: telemetryConfirmationOutcomeSchema,
+  decidedAt: z.string().datetime(),
+});
+
+// Summary of the elapsed chat turn and its tool activity.
+export const telemetryTurnEventSchema = z.object({
+  type: z.literal('turn'),
+  totalMs: z.number().finite().nonnegative(),
+  rounds: z.number().int().nonnegative(),
+  toolCalls: z.number().int().nonnegative(),
+  aborted: z.boolean(),
+  errorCode: z.string().min(1).max(100).optional(),
+});
+
+// Any event accepted by POST /v1/telemetry/events.
+export const telemetryEventSchema = z.discriminatedUnion('type', [
+  telemetryToolEventSchema,
+  telemetryConfirmationEventSchema,
+  telemetryTurnEventSchema,
+]);
+
+// Validated content-free turn, tool, or confirmation telemetry event.
+export type TelemetryEvent = z.infer<typeof telemetryEventSchema>;
+
+// Request body accepted by POST /v1/telemetry/events.
+export const telemetryEventsRequestSchema = z.object({
+  turnId: z.string().regex(/^[a-f0-9]{32}$/),
+  sessionId: z.string().min(1).max(200),
+  userId: z.string().regex(SHA256_HEX_PATTERN),
+  events: z.array(telemetryEventSchema).min(1).max(50),
+});
+
+// Validated event batch sent to the gateway.
+export type TelemetryEventsRequest = z.infer<typeof telemetryEventsRequestSchema>;
+
+// Request body accepted by POST /v1/telemetry/scores.
+export const telemetryScoreRequestSchema = z.object({
+  turnId: z.string().regex(/^[a-f0-9]{32}$/),
+  sessionId: z.string().min(1).max(200),
+  userId: z.string().regex(SHA256_HEX_PATTERN),
+  name: z.literal('user-feedback'),
+  value: z.union([z.literal(1), z.literal(-1)]),
+  comment: z.string().max(500).optional(),
+});
+
+// Validated score submission sent to the gateway.
+export type TelemetryScoreRequest = z.infer<typeof telemetryScoreRequestSchema>;
+
 // Zod schema for plaintext provider API keys before client-side RSA-OAEP encryption.
 export const plaintextApiKeySchema = z
   .string()

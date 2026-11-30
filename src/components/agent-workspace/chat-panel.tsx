@@ -55,6 +55,7 @@ const EMPTY_PENDING_ACTIONS: PendingActionSummary[] = [];
 export interface ChatPanelProps {
   locale: Locale;
   gatewayReady: boolean;
+  feedbackEnabled: boolean;
   keys: ProviderKeySummary[];
   conversationId: string | null;
   conversationTitle?: string | null;
@@ -79,6 +80,7 @@ export interface ChatPanelProps {
 export function ChatPanel({
   locale,
   gatewayReady,
+  feedbackEnabled,
   keys,
   conversationId,
   conversationTitle,
@@ -228,6 +230,7 @@ export function ChatPanel({
     let liveTools: LiveToolStatus[] = [];
     let latestConversation: ConversationSummary | null = null;
     let completedMessageId: string | null = null;
+    let completedTelemetryTurnId: string | null = null;
     let streamErrored = false;
 
     try {
@@ -294,6 +297,7 @@ export function ChatPanel({
           setStreamError(mapChatErrorMessage(locale, sseEvent.data.code));
         } else {
           completedMessageId = sseEvent.data.messageId;
+          completedTelemetryTurnId = sseEvent.data.telemetryTurnId ?? null;
         }
       }
 
@@ -304,6 +308,7 @@ export function ChatPanel({
           content: accumulatedText,
           toolTrace: toToolTrace(liveTools),
           createdAt: new Date().toISOString(),
+          ...(completedTelemetryTurnId ? { telemetryTurnId: completedTelemetryTurnId } : {}),
         };
         onMessagesChange((previous) => [...previous, assistantMessage]);
         if (latestConversation) {
@@ -409,6 +414,7 @@ export function ChatPanel({
       <ChatMessageList
         locale={locale}
         messages={messages}
+        feedbackEnabled={feedbackEnabled}
         streamingAssistant={streamingAssistant}
         isLoadingConversation={isLoadingConversation}
         scrollContainerRef={scrollContainerRef}

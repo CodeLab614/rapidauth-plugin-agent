@@ -6,7 +6,7 @@ Guidelines for engineers and AI coding agents working in
 ## Plugin identity & compatibility
 
 - **Plugin ID**: `agent` (declared in [`plugin.json`](plugin.json))
-- **Current version**: `0.7.0`
+- **Current version**: `0.8.0`
 - **Host compatibility (`coreRange`)**: `since: "2.13.0"`, `before: "3.0.0"`
 - **Installed path inside RapidAuth**: `plugins/agent/`
 - **Dashboard route**: `/dashboard/extensions/agent`
@@ -185,6 +185,10 @@ the browser stream emits two guided-action events parsed by
    `rapidauth-agent-gateway` `0.4.0` or later. The composer previews closed and
    provisional phrases while recording; unsupported gateways and start-time
    network failures fall back to the existing full-recording transcription.
+9. **`0.8.0`**: Adds content-free Langfuse turn telemetry and 👍/👎 feedback for
+   assistant messages. Feedback appears only when the gateway reports version
+   `0.5.0` or later; Langfuse credentials and provider content stay in the
+   gateway.
 
 ## Code & quality standards
 

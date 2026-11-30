@@ -55,6 +55,7 @@ vi.mock('./components/agent-workspace/agent-dashboard-shell', () => ({
 const sampleWorkspaceState: AgentWorkspaceState = {
   dashboardView: 'agent',
   gatewayReady: true,
+  feedbackEnabled: true,
   keys: [],
   conversations: [
     {
@@ -160,6 +161,7 @@ it('falls back to empty workspace state and English locale when session is missi
       initialState: {
         dashboardView: 'agent',
         gatewayReady: false,
+        feedbackEnabled: false,
         keys: [],
         conversations: [],
         hasPassword: false,

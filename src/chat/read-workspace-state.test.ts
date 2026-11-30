@@ -29,6 +29,7 @@ vi.mock('../keys/read-provider-keys', () => ({
 
 const readyKeysState: AgentKeysPageState = {
   gatewayStatus: 'ready',
+  feedbackEnabled: true,
   missingVariables: [],
   gatewayVersion: '1.0.0',
   keys: [
@@ -69,6 +70,7 @@ describe('readAgentWorkspaceState', () => {
     expect(result).toEqual({
       dashboardView: 'agent',
       gatewayReady: true,
+      feedbackEnabled: true,
       keys: readyKeysState.keys,
       conversations: [
         {
@@ -109,6 +111,7 @@ describe('readAgentWorkspaceState', () => {
     mocks.findFirstCredential.mockResolvedValue(null);
     mocks.readAgentKeysPageState.mockResolvedValue({
       gatewayStatus: 'unreachable',
+      feedbackEnabled: false,
       missingVariables: [],
       gatewayVersion: null,
       keys: [],
@@ -123,6 +126,7 @@ describe('readAgentWorkspaceState', () => {
     expect(result).toEqual({
       dashboardView: 'dashboard',
       gatewayReady: false,
+      feedbackEnabled: false,
       keys: [],
       conversations: [],
       hasPassword: false,

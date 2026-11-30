@@ -40,6 +40,7 @@ const conversation: ConversationSummary = {
 const initialState: AgentWorkspaceState = {
   dashboardView: 'agent',
   gatewayReady: true,
+  feedbackEnabled: true,
   keys: [],
   conversations: [conversation],
   hasPassword: true,

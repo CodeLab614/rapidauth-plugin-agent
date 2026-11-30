@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   updatePending: vi.fn(),
   createMessage: vi.fn(),
   updateConversation: vi.fn(),
+  readGatewayConfig: vi.fn(),
+  sendTelemetryEvents: vi.fn(),
 }));
 
 vi.mock('@/lib/auth', () => ({ getSession: mocks.getSession }));
@@ -32,6 +34,8 @@ vi.mock('@/lib/i18n/server', () => ({
   getRequestLocale: mocks.getRequestLocale,
 }));
 vi.mock('@/lib/report-error', () => ({ reportError: mocks.reportError }));
+vi.mock('../gateway/config', () => ({ readGatewayConfig: mocks.readGatewayConfig }));
+vi.mock('../gateway/telemetry', () => ({ sendTelemetryEvents: mocks.sendTelemetryEvents }));
 vi.mock('../chat/action-tools', async (importOriginal) => {
   const actual = await importOriginal<typeof ActionToolsModule>();
   return {
@@ -67,6 +71,7 @@ describe('actions/pending-actions', () => {
     mocks.createMessage.mockResolvedValue({ id: 'msg-new' });
     mocks.updateConversation.mockResolvedValue({});
     mocks.updatePending.mockResolvedValue({});
+    mocks.readGatewayConfig.mockReturnValue({ configured: false, reason: 'missing', missing: [] });
   });
 
   it('rejects unauthenticated, inactive, missing role, invalid input, expired, and race-lost requests', async () => {
@@ -129,6 +134,20 @@ describe('actions/pending-actions', () => {
 
     mocks.txFindFirstPending.mockResolvedValueOnce(null);
     expect(
+      await resolvePendingActionAction({ pendingActionId: 'pa-missing', decision: 'confirm' }),
+    ).toMatchObject({ response: 'error' });
+
+    mocks.txFindFirstPending.mockResolvedValueOnce({
+      id: 'pa-expired',
+      conversationId: 'conv-expired',
+      actionName: 'users.delete',
+      toolCallId: 'call-expired',
+      telemetryTurnId: 'e'.repeat(32),
+      inputJson: '{}',
+      expiresAt: new Date(Date.now() - 60_000),
+    });
+    mocks.txUpdateManyPending.mockResolvedValueOnce({ count: 1 });
+    expect(
       await resolvePendingActionAction({
         pendingActionId: 'pa-expired',
         decision: 'confirm',
@@ -138,6 +157,10 @@ describe('actions/pending-actions', () => {
       message: agentMessages.en.errors.pendingActionExpired,
       data: null,
     });
+    expect(mocks.sendTelemetryEvents).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ events: [expect.objectContaining({ outcome: 'expired' })] }),
+    );
 
     mocks.txFindFirstPending.mockResolvedValueOnce({
       id: 'pa-race',
@@ -165,6 +188,9 @@ describe('actions/pending-actions', () => {
       conversationId: 'conv-1',
       actionName: 'users.delete',
       inputJson: JSON.stringify({ userId: 'u-2' }),
+      toolCallId: 'call-cancel',
+      telemetryTurnId: 'd'.repeat(32),
+      expiresAt: new Date(Date.now() + 60_000),
     });
     mocks.txUpdateManyPending.mockResolvedValue({ count: 1 });
 
@@ -196,6 +222,10 @@ describe('actions/pending-actions', () => {
       select: { id: true },
     });
     expect(mocks.getAgentToolCatalog).not.toHaveBeenCalled();
+    expect(mocks.sendTelemetryEvents).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ events: [expect.objectContaining({ outcome: 'cancelled' })] }),
+    );
   });
 
   it('marks failed and returns actionForbidden when role no longer allows the action or stored input is invalid', async () => {
@@ -301,6 +331,9 @@ describe('actions/pending-actions', () => {
       conversationId: 'conv-1',
       actionName: 'users.add',
       inputJson: JSON.stringify({ email: 'new@example.com' }),
+      toolCallId: 'call-confirm',
+      telemetryTurnId: 'c'.repeat(32),
+      expiresAt: new Date(Date.now() + 60_000),
     });
     mocks.txUpdateManyPending.mockResolvedValue({ count: 1 });
     mocks.getAgentToolCatalog.mockReturnValue({
@@ -329,6 +362,13 @@ describe('actions/pending-actions', () => {
     };
     expect(savedMessageCall.data.content).toBe(agentMessages.en.success.actionConfirmed);
     expect(savedMessageCall.data.content).not.toContain('OneTime#Password99');
+    expect(mocks.sendTelemetryEvents).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        turnId: 'c'.repeat(32),
+        events: [expect.objectContaining({ type: 'confirmation', outcome: 'confirmed' })],
+      }),
+    );
   });
 
   it('executes a pending action by its original name from the provider-safe catalog', async () => {

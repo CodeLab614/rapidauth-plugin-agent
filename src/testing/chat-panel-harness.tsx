@@ -31,6 +31,7 @@ export interface ChatPanelCoverageOptions {
   conversationModel?: string | null;
   initialPendingActions?: PendingActionSummary[];
   gatewayReady?: boolean;
+  feedbackEnabled?: boolean;
   keys?: ProviderKeySummary[];
 }
 
@@ -73,6 +74,7 @@ export async function mountChatPanel<TCallbacks extends ChatPanelCallbacks>(
   const hook = runtime.mountComponent(ChatPanel, {
     locale: 'en' as const,
     gatewayReady: options.gatewayReady ?? true,
+    feedbackEnabled: options.feedbackEnabled ?? false,
     keys: options.keys ?? coverageKeys,
     conversationId: null,
     messages: [],

@@ -39,6 +39,7 @@ vi.mock('./saved-provider-keys-panel', () => ({
 
 const baseState: AgentKeysPageState = {
   gatewayStatus: 'ready',
+  feedbackEnabled: true,
   missingVariables: [],
   gatewayVersion: '1.0.0',
   keys: [],
@@ -80,6 +81,7 @@ describe('AgentKeysContent', () => {
         dashboardView="agent"
         initialState={{
           gatewayStatus: 'not_configured',
+          feedbackEnabled: false,
           missingVariables: ['AGENT_GATEWAY_URL', 'AGENT_GATEWAY_TOKEN'],
           gatewayVersion: null,
           keys: [],
@@ -112,6 +114,7 @@ describe('AgentKeysContent', () => {
           dashboardView="dashboard"
           initialState={{
             gatewayStatus,
+            feedbackEnabled: false,
             missingVariables: [],
             gatewayVersion: null,
             keys: [],
