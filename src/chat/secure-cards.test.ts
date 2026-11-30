@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   getSecureCardActionName,
   getSecureCardKind,
+  getSecureCardToolDefinitions,
   isSecureCardTool,
   SECURE_CARD_KINDS,
   SECURE_CARD_TOOL_DEFINITIONS,
@@ -42,5 +43,28 @@ describe('chat/secure-cards', () => {
     expect(getSecureCardActionName('uploadAvatar')).toBe('ui.uploadAvatar');
     expect(SECURE_CARD_TOOL_RESULT.status).toBe('card_opened');
     expect(SECURE_CARD_TOOL_RESULT.note).toContain('you never see the values');
+  });
+
+  it('offers only the cards that apply to the account security state', () => {
+    const names = (twoFactorEnabled: boolean, hasPassword: boolean) =>
+      getSecureCardToolDefinitions({ twoFactorEnabled, hasPassword }).map((tool) => tool.name);
+
+    expect(names(false, true)).toEqual([
+      'ui_enable_two_factor',
+      'ui_change_password',
+      'ui_upload_avatar',
+      'ui_delete_account',
+    ]);
+    expect(names(true, true)).toEqual([
+      'ui_disable_two_factor',
+      'ui_change_password',
+      'ui_upload_avatar',
+      'ui_delete_account',
+    ]);
+    expect(names(false, false)).toEqual([
+      'ui_enable_two_factor',
+      'ui_upload_avatar',
+      'ui_delete_account',
+    ]);
   });
 });

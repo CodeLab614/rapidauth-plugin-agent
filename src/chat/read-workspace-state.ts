@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import type { ConversationSummary, DashboardViewMode } from '../actions/conversations';
 import { readAgentKeysPageState } from '../keys/read-provider-keys';
 import type { ProviderKeySummary, ReadAgentKeysPageStateOptions } from '../keys/read-provider-keys';
+import { readHasPassword } from './read-has-password';
 
 // Maximum number of recent conversations loaded into the workspace sidebar.
 const MAX_WORKSPACE_CONVERSATIONS = 50;
@@ -28,7 +29,7 @@ export async function readAgentWorkspaceState(
   userId: string,
   options?: ReadAgentKeysPageStateOptions,
 ): Promise<AgentWorkspaceState> {
-  const [userRow, keysState, conversationRows, credentialAccount] = await Promise.all([
+  const [userRow, keysState, conversationRows, hasPassword] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: { dashboardView: true },
@@ -46,10 +47,7 @@ export async function readAgentWorkspaceState(
         updatedAt: true,
       },
     }),
-    prisma.account.findFirst({
-      where: { userId, providerId: 'credential', password: { not: null } },
-      select: { id: true },
-    }),
+    readHasPassword(userId),
   ]);
 
   return {
@@ -63,6 +61,6 @@ export async function readAgentWorkspaceState(
       model: row.model,
       updatedAt: row.updatedAt.toISOString(),
     })),
-    hasPassword: credentialAccount !== null,
+    hasPassword,
   };
 }

@@ -61,6 +61,32 @@ export const SECURE_CARD_TOOL_DEFINITIONS: readonly ChatToolDefinition[] = [
   },
 ];
 
+// Security state of the account that decides which secure cards apply right now.
+export interface AccountSecurity {
+  twoFactorEnabled: boolean;
+  hasPassword: boolean;
+}
+
+/**
+ * Returns only the secure card tools that apply to the account right now, so the
+ * model cannot reopen the 2FA setup once it is on, offer to turn off a 2FA that
+ * is off, or ask a social-only account for a password it does not have.
+ */
+export function getSecureCardToolDefinitions({
+  twoFactorEnabled,
+  hasPassword,
+}: AccountSecurity): ChatToolDefinition[] {
+  const unavailable = new Set<SecureCardKind>([
+    twoFactorEnabled ? 'enableTwoFactor' : 'disableTwoFactor',
+  ]);
+  if (!hasPassword) {
+    unavailable.add('changePassword');
+  }
+  return SECURE_CARD_TOOL_DEFINITIONS.filter(
+    (tool) => !unavailable.has(SECURE_CARD_BY_TOOL[tool.name]),
+  );
+}
+
 // Result fed back to the model after a secure card opens, so it can continue the turn.
 export const SECURE_CARD_TOOL_RESULT = {
   status: 'card_opened',

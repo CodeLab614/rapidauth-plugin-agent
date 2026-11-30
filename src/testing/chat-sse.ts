@@ -77,3 +77,15 @@ export function makeUsersListCatalog() {
     ]),
   };
 }
+
+// Saved Anthropic provider key row (ciphertext only) returned by route test mocks.
+export const anthropicKeyRow = {
+  provider: 'anthropic',
+  encryptedKey: 'cipher',
+  defaultModel: 'claude-sonnet-4-5',
+};
+
+/** Builds the conversation row a route test creates, with the Anthropic defaults. */
+export function makeConversationRow(id: string) {
+  return { id, title: 'Chat', provider: 'anthropic', model: 'claude-sonnet-4-5' };
+}
