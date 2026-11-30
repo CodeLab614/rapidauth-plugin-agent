@@ -19,6 +19,11 @@ describe('chat/system-prompt', () => {
     expect(prompt).toContain('Never fabricate metrics, counts, or records.');
     expect(prompt).toContain('confirmation_required');
     expect(prompt).toContain('never claim it has already run');
+    expect(prompt).toContain('You cannot open screens or navigate the dashboard.');
+    expect(prompt).toContain('never claim to navigate or open it');
+    expect(prompt).toContain('Prefer Markdown tables for lists of records');
+    expect(prompt).toContain('bullet lists for summaries');
+    expect(prompt).toContain('If no tool covers the section, say so.');
   });
 
   it('defaults to English for en locale and omits name when blank or missing', () => {
