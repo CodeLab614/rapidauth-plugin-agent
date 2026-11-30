@@ -103,7 +103,7 @@ describe('api/chat', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getSession.mockResolvedValue({ user: { id: 'user-1' } });
-    mocks.findUser.mockResolvedValue({ status: 'active', name: 'Ada Lovelace' });
+    mocks.findUser.mockResolvedValue({ status: 'active', name: 'Ada Lovelace', locale: 'en' });
     mocks.getSessionActionRole.mockResolvedValue('admin');
     mocks.getRequestLocale.mockResolvedValue('en');
     mocks.readGatewayConfig.mockReturnValue(configuredGateway);
@@ -185,6 +185,7 @@ describe('api/chat', () => {
   });
 
   it('creates a new conversation using the latest saved key and streams deltas without leaking secrets', async () => {
+    mocks.findUser.mockResolvedValue({ status: 'active', name: 'Ada Lovelace', locale: 'es' });
     const longMessage = `  ${'x'.repeat(95)}  `;
     const expectedTitle = 'x'.repeat(80);
     mocks.findFirstKey.mockResolvedValue({
@@ -233,6 +234,9 @@ describe('api/chat', () => {
       { event: 'text-delta', data: { delta: 'Ada' } },
       { event: 'done', data: { conversationId: 'conv-new', messageId: 'msg-assistant-1' } },
     ]);
+    // The profile says Spanish while the request locale is English: the profile wins.
+    const [, gatewayRequest] = mocks.streamChatWithGateway.mock.calls[0];
+    expect(gatewayRequest.system).toContain('Always reply in Spanish');
   });
 
   it('gates confirmation-required actions, isolates sensitive outputs to browser SSE, and handles tool errors', async () => {

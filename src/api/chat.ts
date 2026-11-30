@@ -11,6 +11,7 @@ import {
 } from '../chat/action-tools';
 import { MAX_TOOL_ROUNDS } from '../chat/read-only-tools';
 import type { ToolTraceEntry } from '../chat/read-only-tools';
+import { resolveReplyLocale } from '../chat/resolve-reply-locale';
 import { buildAgentSystemPrompt } from '../chat/system-prompt';
 import { streamChatWithGateway } from '../gateway/chat-stream';
 import type { ChatMessage, ChatToolCall } from '../gateway/chat-stream';
@@ -203,7 +204,7 @@ export async function POST(request: Request): Promise<Response> {
 
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { status: true, name: true },
+      select: { status: true, name: true, locale: true },
     });
     if (user?.status !== 'active') {
       return jsonError(403, 'FORBIDDEN', 'Account must be active');
@@ -297,7 +298,8 @@ export async function POST(request: Request): Promise<Response> {
       select: { id: true },
     });
 
-    const locale = await getRequestLocale();
+    // The reply language is the one saved on the user's profile (User.locale), read fresh every turn.
+    const locale = resolveReplyLocale(user.locale, await getRequestLocale());
     const toolCatalog = getAgentToolCatalog(role);
     const systemPrompt = buildAgentSystemPrompt({
       locale,

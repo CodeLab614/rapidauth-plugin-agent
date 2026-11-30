@@ -10,9 +10,10 @@ describe('chat/system-prompt', () => {
     });
 
     expect(prompt).toContain('Current user: Ana Garcia (role: admin).');
-    expect(prompt).toContain("language of the user's most recent message");
-    expect(prompt).toContain('switch with them in that same reply');
-    expect(prompt).toContain('reply in Spanish.');
+    expect(prompt).toContain(
+      "Always reply in Spanish, the language saved in the user's RapidAuth profile",
+    );
+    expect(prompt).toContain('whatever language the user writes in');
     expect(prompt).toContain('read and write tools');
     expect(prompt).toContain('ask concise follow-up questions');
     expect(prompt).toContain('Never fabricate metrics, counts, or records.');
@@ -29,7 +30,7 @@ describe('chat/system-prompt', () => {
     });
 
     expect(withoutName).toContain('Current user role: user.');
-    expect(withoutName).toContain('reply in English.');
+    expect(withoutName).toContain('Always reply in English');
     expect(withoutName).not.toContain('Current user:');
     expect(blankName).toBe(withoutName);
   });

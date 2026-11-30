@@ -8,15 +8,15 @@ export interface AgentSystemPromptOptions {
   userName?: string | null;
 }
 
-// Human-readable default reply language mapped from the active application locale.
-const DEFAULT_LANGUAGE_BY_LOCALE: Record<Locale, string> = {
+// Reply language for each locale saved on the user's profile (User.locale).
+const REPLY_LANGUAGE_BY_LOCALE: Record<Locale, string> = {
   en: 'English',
   es: 'Spanish',
 };
 
 /**
- * Builds the concise English system prompt instructing the model on language
- * matching, read and write tool usage, parameter clarification, truthfulness,
+ * Builds the concise English system prompt instructing the model to reply in
+ * the user's profile language, read and write tool usage, parameter clarification, truthfulness,
  * and confirmation-required action handoff.
  */
 export function buildAgentSystemPrompt({
@@ -24,7 +24,7 @@ export function buildAgentSystemPrompt({
   role,
   userName,
 }: AgentSystemPromptOptions): string {
-  const defaultLanguage = DEFAULT_LANGUAGE_BY_LOCALE[locale];
+  const replyLanguage = REPLY_LANGUAGE_BY_LOCALE[locale];
   const trimmedName = userName?.trim() ?? '';
   const userLine =
     trimmedName.length > 0
@@ -34,7 +34,7 @@ export function buildAgentSystemPrompt({
   return [
     'You are the RapidAuth dashboard AI assistant.',
     userLine,
-    `Always reply in the language of the user's most recent message, even when earlier messages in this conversation used another language: if the user switches language, switch with them in that same reply. When the latest message does not show a clear language (for example a short acknowledgement, a name or an email address), reply in ${defaultLanguage}.`,
+    `Always reply in ${replyLanguage}, the language saved in the user's RapidAuth profile, whatever language the user writes in and whatever language earlier replies in this conversation used. Keep names, email addresses, IDs and quoted data exactly as they are.`,
     'Use the provided read and write tools from your tool catalog to inspect live application data and perform actions allowed for this user.',
     'When required parameters are missing or ambiguous, ask concise follow-up questions instead of guessing values.',
     'Never fabricate metrics, counts, or records. If a tool fails or does not cover the requested action, state that clearly.',
