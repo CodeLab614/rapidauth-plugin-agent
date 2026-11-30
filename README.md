@@ -8,10 +8,13 @@ view, dictate messages with the microphone, and run streaming chat
 backed by persisted conversation history and guided RapidAuth actions (reads and
 confirmed writes) in English and Spanish.
 
-## What `0.6.1` contributes
+## What `0.7.0` contributes
 
-Version `0.6.1` targets RapidAuth `>=2.13.0 <3.0.0` (`coreRange.since: "2.13.0"`,
+Version `0.7.0` targets RapidAuth `>=2.13.0 <3.0.0` (`coreRange.since: "2.13.0"`,
 `coreRange.before: "3.0.0"`) and installs under `plugins/agent/`.
+
+Version `0.7.0` adds live dictation and keeps the same RapidAuth compatibility
+range and install path.
 
 - **Dashboard page and navigation**: Mounts the provider keys and view settings
   screen at `/dashboard/extensions/agent` with the navigation entry **AI Agent**
@@ -65,6 +68,13 @@ Version `0.6.1` targets RapidAuth `>=2.13.0 <3.0.0` (`coreRange.since: "2.13.0"`
   used. A tooltip on the microphone tells which engine transcribes. It works in
   any browser with microphone access, including Electron-based browsers, Arc
   and Brave.
+- **Live microphone dictation**: With `rapidauth-agent-gateway` `0.4.0` or
+  later, the composer sends short PCM16 chunks during recording and previews
+  closed phrases plus the current provisional phrase. The text field is
+  read-only while recording, then returns to editable with the final transcript.
+  If live dictation is unavailable or the network fails before a session starts,
+  it automatically uses the existing full-recording path with the selected
+  provider key or gateway-local Whisper.
 - **Full action catalog (`read` + `write`) with strict `sensitive.input`
   filtering**: Contributes `POST /api/extensions/agent/chat`
   ([`src/api/chat.ts`](src/api/chat.ts)), which authenticates the user and role,

@@ -40,6 +40,7 @@ import { ModelPicker } from './model-picker';
 import { SecureCard, useSecureCards } from './secure-card';
 import type { SecureCardUser } from './secure-card';
 import { VoiceDictationButton } from './voice-dictation-button';
+import { isDictationSubmissionBlocked } from './is-dictation-submission-blocked';
 
 // Endpoint serving streaming AI Agent conversations.
 const CHAT_API_PATH = '/api/extensions/agent/chat';
@@ -100,6 +101,8 @@ export function ChatPanel({
   const [selectedModel, setSelectedModel] = useState<string>(() => conversationModel ?? '');
   const [reasoningEffort, setReasoningEffort] = useState<ReasoningEffort>('auto');
   const [draft, setDraft] = useState('');
+  const [liveDraft, setLiveDraft] = useState<string | null>(null);
+  const [isDictating, setIsDictating] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingAssistant, setStreamingAssistant] = useState<StreamingAssistantState | null>(
     null,
@@ -195,7 +198,12 @@ export function ChatPanel({
   const handleSubmit = async (event?: React.FormEvent<HTMLFormElement>) => {
     event?.preventDefault();
     const trimmed = draft.trim();
-    if (trimmed.length === 0 || !canCompose || isStreaming) {
+    if (
+      trimmed.length === 0 ||
+      !canCompose ||
+      isStreaming ||
+      isDictationSubmissionBlocked(isDictating, liveDraft)
+    ) {
       return;
     }
 
@@ -441,7 +449,8 @@ export function ChatPanel({
             <Textarea
               aria-label={copy.chat.inputLabel}
               placeholder={copy.chat.inputPlaceholder}
-              value={draft}
+              value={liveDraft ?? draft}
+              readOnly={isDictating || liveDraft !== null}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={handleTextareaKeyDown}
               disabled={!canCompose || isStreaming}
@@ -471,6 +480,9 @@ export function ChatPanel({
                   provider={activeProvider}
                   model={activeModel}
                   connectedProviders={keys.map((item) => item.provider)}
+                  draft={draft}
+                  onLiveDraft={setLiveDraft}
+                  onRecordingChange={setIsDictating}
                   onTranscript={handleTranscript}
                 />
                 {isStreaming ? (
@@ -479,7 +491,14 @@ export function ChatPanel({
                     {copy.chat.stopButton}
                   </Button>
                 ) : (
-                  <Button type="submit" disabled={!canCompose || draft.trim().length === 0}>
+                  <Button
+                    type="submit"
+                    disabled={
+                      !canCompose ||
+                      draft.trim().length === 0 ||
+                      isDictationSubmissionBlocked(isDictating, liveDraft)
+                    }
+                  >
                     <ArrowUp data-icon="inline-start" strokeWidth={1.5} />
                     {copy.chat.sendButton}
                   </Button>

@@ -119,6 +119,19 @@ describe('api/dictation', () => {
     expect(mocks.cancel).toHaveBeenCalledWith(gatewayConfig.config, 's1', 'user-1');
   });
 
+  it('maps finish and cancel gateway errors to safe responses', async () => {
+    mocks.finish.mockResolvedValueOnce({ ok: false, code: 'DICTATION_SESSION_NOT_FOUND' });
+    mocks.cancel.mockResolvedValueOnce({ ok: false, code: 'DICTATION_SESSION_NOT_FOUND' });
+
+    const finish = await POST(makeRequest({ action: 'finish', sessionId: 's1' }));
+    const cancel = await POST(makeRequest({ action: 'cancel', sessionId: 's1' }));
+
+    expect(finish.status).toBe(404);
+    expect(await finish.json()).toEqual({ ok: false, code: 'SESSION_NOT_FOUND' });
+    expect(cancel.status).toBe(404);
+    expect(await cancel.json()).toEqual({ ok: false, code: 'SESSION_NOT_FOUND' });
+  });
+
   it('returns unavailable when the gateway is unconfigured or start is unsupported', async () => {
     mocks.readGatewayConfig.mockReturnValueOnce({ configured: false });
     const unconfigured = await POST(makeRequest({ action: 'start' }));

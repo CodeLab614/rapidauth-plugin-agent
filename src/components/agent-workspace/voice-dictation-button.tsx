@@ -25,6 +25,11 @@ export interface VoiceDictationButtonProps {
   /** Providers with a saved key, used to predict which engine will transcribe. */
   connectedProviders?: AgentProvider[];
   onTranscript: (text: string) => void;
+  /** Current draft and preview setter used by live dictation. */
+  draft?: string;
+  onLiveDraft?: (text: string | null) => void;
+  /** Reports when microphone capture is active, including the fallback mode. */
+  onRecordingChange?: (recording: boolean) => void;
 }
 
 /**
@@ -39,12 +44,26 @@ export function VoiceDictationButton({
   model,
   connectedProviders = [],
   onTranscript,
+  draft,
+  onLiveDraft,
+  onRecordingChange,
 }: VoiceDictationButtonProps): React.JSX.Element | null {
   const { voice } = agentMessages[locale].chat;
-  const dictation = useAudioDictation({ locale, onTranscript, provider, model });
+  const dictation = useAudioDictation({
+    locale,
+    onTranscript,
+    provider,
+    model,
+    draft,
+    onLiveDraft,
+  });
   const microphone = useMicrophoneAvailability();
   const { error, clearError } = dictation;
   const { markUnavailable } = microphone;
+
+  useEffect(() => {
+    onRecordingChange?.(dictation.status === 'recording');
+  }, [dictation.status, onRecordingChange]);
 
   useEffect(() => {
     if (error) {
@@ -90,10 +109,15 @@ export function VoiceDictationButton({
     { provider },
   )?.key.provider;
   const engine = dictation.engine ?? predicted ?? 'local';
-  const engineLabel =
-    engine === 'local'
-      ? voice.engineLocal
-      : voice.engineProvider.replace('{provider}', agentMessages[locale].providers[engine]);
+  let engineLabel = voice.engineLocal;
+  if (dictation.isLive) {
+    engineLabel = voice.engineLive;
+  } else if (engine !== 'local') {
+    engineLabel = voice.engineProvider.replace(
+      '{provider}',
+      agentMessages[locale].providers[engine],
+    );
+  }
 
   const isRecording = dictation.status === 'recording';
   const isTranscribing = dictation.status === 'transcribing';

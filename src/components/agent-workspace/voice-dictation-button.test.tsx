@@ -84,6 +84,19 @@ describe('VoiceDictationButton', () => {
     expect(html).toContain('aria-pressed="true"');
   });
 
+  it('reports active microphone capture so the composer can become read-only', () => {
+    const onRecordingChange = vi.fn();
+    mocks.useAudioDictation.mockReturnValue(state({ status: 'recording' }));
+    renderToStaticMarkup(
+      <VoiceDictationButton
+        locale="en"
+        onTranscript={vi.fn()}
+        onRecordingChange={onRecordingChange}
+      />,
+    );
+    expect(onRecordingChange).toHaveBeenCalledWith(true);
+  });
+
   it('disables the button and spins while transcribing', () => {
     mocks.useAudioDictation.mockReturnValue(state({ status: 'transcribing' }));
     const html = renderToStaticMarkup(<VoiceDictationButton locale="en" onTranscript={vi.fn()} />);
@@ -114,6 +127,13 @@ describe('VoiceDictationButton', () => {
     expect(
       renderToStaticMarkup(<VoiceDictationButton locale="es" onTranscript={vi.fn()} />),
     ).toContain('Dictado con tu llave de OpenAI');
+  });
+
+  it.each(['en', 'es'] as const)('labels the live local engine in %s', (locale) => {
+    mocks.useAudioDictation.mockReturnValue(state({ isLive: true }));
+    expect(
+      renderToStaticMarkup(<VoiceDictationButton locale={locale} onTranscript={vi.fn()} />),
+    ).toContain(agentMessages[locale].chat.voice.engineLive);
   });
 
   it('forwards the chat selection to the dictation hook', () => {

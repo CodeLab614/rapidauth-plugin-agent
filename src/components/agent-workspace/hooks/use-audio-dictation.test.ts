@@ -2,89 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioCaptureEnv } from '../../../chat/audio/types';
 import { useAudioDictation } from './use-audio-dictation';
 import type { UseAudioDictationOptions } from './use-audio-dictation';
+import { flushPromises, mountComponent } from '../../../testing/react-hook-runtime';
 
-// Minimal hook runtime so the hook can run in the node test environment.
-const rt = vi.hoisted(() => ({
-  slots: [] as unknown[],
-  index: 0,
-  pending: [] as (() => void)[],
-  cleanups: [] as (undefined | (() => void))[],
-  rerender: (): void => undefined,
-}));
-
-vi.mock('react', () => ({
-  useState: (initial: unknown) => {
-    const i = rt.index;
-    rt.index += 1;
-    if (!(i in rt.slots)) {
-      rt.slots[i] = initial;
-    }
-    return [
-      rt.slots[i],
-      (value: unknown) => {
-        rt.slots[i] =
-          typeof value === 'function' ? (value as (p: unknown) => unknown)(rt.slots[i]) : value;
-        rt.rerender();
-      },
-    ];
-  },
-  useRef: (initial: unknown) => {
-    const i = rt.index;
-    rt.index += 1;
-    if (!(i in rt.slots)) {
-      rt.slots[i] = { current: initial };
-    }
-    return rt.slots[i];
-  },
-  useCallback: (fn: unknown, deps: unknown[]) => {
-    const i = rt.index;
-    rt.index += 1;
-    const prev = rt.slots[i] as { deps: unknown[]; fn: unknown } | undefined;
-    if (prev && prev.deps.every((d, n) => Object.is(d, deps[n]))) {
-      return prev.fn;
-    }
-    rt.slots[i] = { deps, fn };
-    return fn;
-  },
-  useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
-  useEffect: (effect: () => undefined | (() => void), deps: unknown[]) => {
-    const i = rt.index;
-    rt.index += 1;
-    const prev = rt.slots[i] as { deps: unknown[] } | undefined;
-    if (prev && prev.deps.every((d, n) => Object.is(d, deps[n]))) {
-      return;
-    }
-    rt.slots[i] = { deps };
-    rt.pending.push(() => {
-      rt.cleanups[i]?.();
-      rt.cleanups[i] = effect();
-    });
-  },
-}));
-
-type Result = ReturnType<typeof useAudioDictation>;
-
-/** Mounts the hook against the fake runtime and exposes its latest result. */
-function mount(options: UseAudioDictationOptions) {
-  rt.slots = [];
-  rt.cleanups = [];
-  rt.pending = [];
-  let result = undefined as unknown as Result;
-  const render = () => {
-    rt.index = 0;
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    result = useAudioDictation(options);
-    const effects = rt.pending.splice(0);
-    effects.forEach((run) => run());
-  };
-  rt.rerender = render;
-  render();
+vi.mock('react', async () => {
+  const { reactMock } = await import('../../../testing/react-hook-runtime');
   return {
-    get current() {
-      return result;
-    },
-    unmount: () => rt.cleanups.forEach((cleanup) => cleanup?.()),
+    ...reactMock,
+    useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
   };
+});
+
+/** Mounts the hook with the shared fake React runtime. */
+function mount(options: UseAudioDictationOptions) {
+  return mountComponent(useAudioDictation, options);
 }
 
 const mocks = vi.hoisted(() => ({ startAudioCapture: vi.fn() }));
@@ -113,9 +43,7 @@ function fakeCapture(samples: number) {
 
 /** Waits for pending microtasks to settle. */
 const flush = async () => {
-  for (let i = 0; i < 10; i += 1) {
-    await Promise.resolve();
-  }
+  await flushPromises();
 };
 
 describe('useAudioDictation', () => {
@@ -128,7 +56,12 @@ describe('useAudioDictation', () => {
   });
 
   const okFetch = (body: unknown, status = 200) =>
-    vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status }));
+    vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      if (String(input).endsWith('/dictation')) {
+        return Response.json({ ok: false, code: 'LIVE_DICTATION_UNAVAILABLE' }, { status: 503 });
+      }
+      return new Response(JSON.stringify(body), { status });
+    });
 
   it('reports support and unsupported environments', () => {
     expect(
@@ -178,8 +111,8 @@ describe('useAudioDictation', () => {
     await flush();
 
     expect(release).toHaveBeenCalled();
-    expect(fetchFn).toHaveBeenCalledTimes(1);
-    const body = JSON.parse(String(fetchFn.mock.calls[0][1]?.body)) as {
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    const body = JSON.parse(String(fetchFn.mock.calls[1][1]?.body)) as {
       audio: string;
       sampleRate: number;
     };
@@ -187,6 +120,21 @@ describe('useAudioDictation', () => {
     expect(body.audio.length).toBeGreaterThan(0);
     expect(onTranscript).toHaveBeenCalledWith('hola mundo');
     expect(hook.current.status).toBe('idle');
+  });
+
+  it('falls back to full-recording transcription when live dictation is unavailable', async () => {
+    fakeCapture(16_000);
+    const fetchFn = okFetch({ text: 'fallback transcript' });
+    const onTranscript = vi.fn();
+    const hook = mount({ locale: 'en', onTranscript, getEnv: () => env, fetchFn });
+    await hook.current.start();
+    expect(hook.current.isLive).toBe(false);
+    await hook.current.stop();
+    expect(onTranscript).toHaveBeenCalledWith('fallback transcript');
+    expect(fetchFn.mock.calls.map(([url]) => String(url))).toEqual([
+      '/api/extensions/agent/dictation',
+      '/api/extensions/agent/transcribe',
+    ]);
   });
 
   it('sends the chat selection and exposes the engine that transcribed', async () => {
@@ -203,7 +151,7 @@ describe('useAudioDictation', () => {
     expect(hook.current.engine).toBeNull();
     await hook.current.start();
     await hook.current.stop();
-    expect(JSON.parse(String(fetchFn.mock.calls[0][1]?.body))).toMatchObject({
+    expect(JSON.parse(String(fetchFn.mock.calls[1][1]?.body))).toMatchObject({
       provider: 'openai',
       model: 'gpt-x',
     });
@@ -220,7 +168,7 @@ describe('useAudioDictation', () => {
     });
     await second.current.start();
     await second.current.stop();
-    const sent = JSON.parse(String(noProvider.mock.calls[0][1]?.body)) as object;
+    const sent = JSON.parse(String(noProvider.mock.calls[1][1]?.body)) as object;
     expect(sent).not.toHaveProperty('provider');
     expect(sent).not.toHaveProperty('model');
     expect(second.current.engine).toBe('local');
@@ -245,7 +193,9 @@ describe('useAudioDictation', () => {
     const hook = mount({ locale: 'en', onTranscript: vi.fn(), getEnv: () => env, fetchFn });
     await hook.current.start();
     await hook.current.stop();
-    expect(fetchFn).not.toHaveBeenCalled();
+    expect(fetchFn.mock.calls.map(([url]) => String(url))).toEqual([
+      '/api/extensions/agent/dictation',
+    ]);
     expect(hook.current.error).toBe('noSpeech');
     expect(hook.current.status).toBe('idle');
   });
@@ -261,7 +211,9 @@ describe('useAudioDictation', () => {
     const hook = mount({ locale: 'en', onTranscript: vi.fn(), getEnv: () => env, fetchFn });
     await hook.current.start();
     await hook.current.stop();
-    expect(fetchFn).not.toHaveBeenCalled();
+    expect(fetchFn.mock.calls.map(([url]) => String(url))).toEqual([
+      '/api/extensions/agent/dictation',
+    ]);
     expect(hook.current.error).toBe('noSpeech');
   });
 
@@ -312,20 +264,22 @@ describe('useAudioDictation', () => {
     const hook = mount({ locale: 'en', onTranscript: vi.fn(), getEnv: () => env, fetchFn });
     await hook.current.start();
     vi.advanceTimersByTime(120_500);
-    await flush();
-    expect(fetchFn).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(hook.current.status).toBe('idle'));
+    expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
   it('cancel releases the microphone and aborts the request', async () => {
     const release = fakeCapture(16_000);
     let signal: AbortSignal | null | undefined;
-    const fetchFn = vi.fn<typeof fetch>().mockImplementation(
-      (_url, init) =>
-        new Promise((_resolve, reject) => {
-          signal = init?.signal;
-          signal?.addEventListener('abort', () => reject(new Error('aborted')));
-        }),
-    );
+    const fetchFn = vi.fn<typeof fetch>().mockImplementation((url, init) => {
+      if (String(url).endsWith('/dictation')) {
+        return Promise.resolve(Response.json({ ok: false }, { status: 503 }));
+      }
+      return new Promise((_resolve, reject) => {
+        signal = init?.signal;
+        signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    });
     const onTranscript = vi.fn();
     const hook = mount({ locale: 'en', onTranscript, getEnv: () => env, fetchFn });
     await hook.current.start();

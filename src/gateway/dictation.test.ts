@@ -118,6 +118,47 @@ describe('gateway dictation sessions', () => {
     expect(fetchFn.mock.calls[1][0]).toContain('/sessions/s%2F1/cancel');
   });
 
+  it('uses global fetch when no override is provided', async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json({ ok: true, seq: 0, partial: 'hola', finals: [] }));
+    vi.stubGlobal('fetch', fetchFn);
+
+    await expect(chunkDictationSession(config, 'session-1', 'user-1', 0, 'AAAA')).resolves.toEqual({
+      ok: true,
+      seq: 0,
+      partial: 'hola',
+      finals: [],
+    });
+
+    expect(fetchFn).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
+  it('returns gateway errors from finish and cancel without exposing messages', async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json(
+          { ok: false, code: 'DICTATION_SESSION_NOT_FOUND', message: 'internal detail' },
+          { status: 404 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          { ok: false, code: 'DICTATION_SESSION_NOT_FOUND', message: 'internal detail' },
+          { status: 404 },
+        ),
+      );
+
+    await expect(
+      finishDictationSession(config, 'session-1', 'user-1', { fetchFn }),
+    ).resolves.toEqual({ ok: false, code: 'DICTATION_SESSION_NOT_FOUND' });
+    await expect(
+      cancelDictationSession(config, 'session-1', 'user-1', { fetchFn }),
+    ).resolves.toEqual({ ok: false, code: 'DICTATION_SESSION_NOT_FOUND' });
+  });
+
   it('maps all declared gateway errors without returning gateway messages', async () => {
     const errors = [
       'INVALID_REQUEST',
