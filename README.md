@@ -8,9 +8,9 @@ view, dictate messages with the microphone, and run streaming chat
 backed by persisted conversation history and guided RapidAuth actions (reads and
 confirmed writes) in English and Spanish.
 
-## What `0.6.0` contributes
+## What `0.6.1` contributes
 
-Version `0.6.0` targets RapidAuth `>=2.13.0 <3.0.0` (`coreRange.since: "2.13.0"`,
+Version `0.6.1` targets RapidAuth `>=2.13.0 <3.0.0` (`coreRange.since: "2.13.0"`,
 `coreRange.before: "3.0.0"`) and installs under `plugins/agent/`.
 
 - **Dashboard page and navigation**: Mounts the provider keys and view settings
@@ -39,7 +39,10 @@ Version `0.6.0` targets RapidAuth `>=2.13.0 <3.0.0` (`coreRange.since: "2.13.0"`
   (`PasswordStepForm`, `QRCodeStep`, `VerifyCodeForm`, `BackupCodesStep`,
   `Disable2FAForm`, `ChangePasswordForm`, `AvatarRow`, `AccountDeletionForm`).
   The values go from the browser to the core server actions; the model only
-  learns that the card opened.
+  learns that the card opened. Each turn the chat reads the account's live
+  security state and only offers the cards that apply (enable 2FA while it is
+  off, disable it while it is on, change the password only with a password),
+  and the agent opens a card only when the latest message asks for it.
 - **Data in the chat, never navigation**: asking to open or show a section
   (users, Monitor, activity…) answers with its data as Markdown tables or lists,
   using the core read actions, including the Monitor and user navigation reads

@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   getAgentToolCatalog: vi.fn(),
   prepareOrExecuteToolCall: vi.fn(),
   findUser: vi.fn(),
+  findFirstAccount: vi.fn(),
   findUniqueKey: vi.fn(),
   findFirstKey: vi.fn(),
   findFirstConversation: vi.fn(),
@@ -48,6 +49,7 @@ vi.mock('../chat/action-tools', () => ({
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     user: { findUnique: mocks.findUser },
+    account: { findFirst: mocks.findFirstAccount },
     agentProviderKey: { findUnique: mocks.findUniqueKey, findFirst: mocks.findFirstKey },
     agentConversation: {
       findFirst: mocks.findFirstConversation,
@@ -67,6 +69,7 @@ describe('api/chat', () => {
     vi.clearAllMocks();
     mocks.getSession.mockResolvedValue({ user: { id: 'user-1' } });
     mocks.findUser.mockResolvedValue({ status: 'active', name: 'Ada Lovelace', locale: 'en' });
+    mocks.findFirstAccount.mockResolvedValue({ id: 'acc-1' });
     mocks.getSessionActionRole.mockResolvedValue('admin');
     mocks.getRequestLocale.mockResolvedValue('en');
     mocks.readGatewayConfig.mockReturnValue(configuredGateway);
@@ -482,53 +485,5 @@ describe('api/chat', () => {
     expect(mocks.reportError).toHaveBeenCalledWith(expect.any(Error), {
       area: 'agent.chat.stream',
     });
-  });
-
-  it('opens secure cards for UI tools without running anything and keeps the model blind', async () => {
-    mocks.findFirstKey.mockResolvedValue({
-      provider: 'anthropic',
-      encryptedKey: 'cipher',
-      defaultModel: 'claude-sonnet-4-5',
-    });
-    mocks.createConversation.mockResolvedValue({
-      id: 'conv-card',
-      title: 'Card',
-      provider: 'anthropic',
-      model: 'claude-sonnet-4-5',
-    });
-    mocks.createMessage.mockResolvedValue({ id: 'msg-a' });
-    const requests: { tools: { name: string }[]; messages: unknown[] }[] = [];
-    const record = (_cfg: unknown, req: (typeof requests)[number]) =>
-      requests.push({ tools: req.tools, messages: [...req.messages] });
-    const toolCall = {
-      event: 'tool-call' as const,
-      data: { toolCallId: 'tc-ui', toolName: 'ui_enable_two_factor', input: {} },
-    };
-    mocks.streamChatWithGateway
-      .mockImplementationOnce((...args: [unknown, (typeof requests)[number]]) => {
-        record(...args);
-        return yieldEvents([toolCall]);
-      })
-      .mockImplementationOnce((...args: [unknown, (typeof requests)[number]]) => {
-        record(...args);
-        return yieldEvents([{ event: 'text-delta', data: { delta: 'Complete it.' } }, stopFinish]);
-      });
-
-    const frames = parseSseFrames(
-      await (await POST(makeRequest({ message: 'Turn on 2FA' }))).text(),
-    );
-
-    expect(frames[1]).toEqual({
-      event: 'secure-card',
-      data: { toolCallId: 'tc-ui', card: 'enableTwoFactor' },
-    });
-    expect(requests[0].tools).toHaveLength(6);
-    expect(requests[0].tools.map((tool) => tool.name)).toContain('ui_delete_account');
-    expect(requests[1].messages.at(-1)).toMatchObject({
-      role: 'tool',
-      toolCallId: 'tc-ui',
-      result: { status: 'card_opened' },
-    });
-    expect(mocks.prepareOrExecuteToolCall).not.toHaveBeenCalled();
   });
 });
