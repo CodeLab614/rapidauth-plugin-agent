@@ -3,7 +3,7 @@
   "id": "agent",
   "version": "0.6.0",
   "coreRange": {
-    "since": "2.12.0",
+    "since": "2.13.0",
     "before": "3.0.0"
   },
   "variables": ["AGENT_GATEWAY_URL", "AGENT_GATEWAY_TOKEN", "AGENT_KEYS_PUBLIC_KEY"],
