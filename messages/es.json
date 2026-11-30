@@ -122,7 +122,8 @@
     "loadingConversation": "Cargando conversación…",
     "thinking": "Pensando…",
     "toolRunning": "Consultando {tool}…",
-    "toolDone": "Consultado {tool}",
+    "toolDone": "Consulté {tool}",
+    "toolCardOpened": "Abrí {tool}",
     "toolError": "No se pudo consultar {tool}",
     "toolPendingConfirmation": "Esperando confirmación: {tool}",
     "confirmationTitle": "Confirmación necesaria",
@@ -241,5 +242,87 @@
         "fifth": "Listo"
       }
     }
+  },
+  "actionLabels": {
+    "dashboardOverview": "el resumen del panel",
+    "monitorVisitsIndicator": "el indicador de visitas",
+    "monitorSeoCheck": "la revisión SEO",
+    "usersAdd": "agregar un usuario",
+    "usersEdit": "editar un usuario",
+    "usersChangeRole": "cambiar el rol de un usuario",
+    "usersToggleStatus": "cambiar el estado de un usuario",
+    "usersDelete": "eliminar un usuario",
+    "usersBulkChangeRole": "cambiar el rol de varios usuarios",
+    "usersBulkToggleStatus": "cambiar el estado de varios usuarios",
+    "usersBulkDelete": "eliminar varios usuarios",
+    "usersResetPassword": "restablecer la contraseña de un usuario",
+    "usersResendInvitation": "reenviar la invitación de un usuario",
+    "usersRecentActivity": "la actividad reciente de usuarios",
+    "usersSummary": "el resumen de usuarios",
+    "profileGet": "tu perfil",
+    "profileUpdate": "actualizar tu perfil",
+    "profileSetLocale": "cambiar tu idioma",
+    "profileUploadAvatar": "subir tu avatar",
+    "profileRemoveAvatar": "quitar tu avatar",
+    "usersList": "la lista de usuarios",
+    "activityList": "la lista de actividad",
+    "systemLogsList": "los registros del sistema",
+    "profileListActivity": "tu actividad",
+    "profileListSessions": "tus sesiones",
+    "sessionsRevoke": "cerrar una sesión",
+    "sessionsRevokeSelected": "cerrar las sesiones seleccionadas",
+    "sessionsRevokeOthers": "cerrar tus otras sesiones",
+    "uiEnableTwoFactor": "la activación de la verificación en dos pasos",
+    "uiDisableTwoFactor": "la desactivación de la verificación en dos pasos",
+    "uiChangePassword": "el cambio de contraseña",
+    "uiUploadAvatar": "la actualización de la foto",
+    "uiDeleteAccount": "la eliminación de la cuenta"
+  },
+  "secureCard": {
+    "enableTwoFactor": {
+      "title": "Activar la verificación en dos pasos",
+      "description": "Configúrala aquí. Tu contraseña, códigos y secreto van directo a RapidAuth y nunca llegan al asistente.",
+      "done": "La verificación en dos pasos está activada.",
+      "cancelled": "Configuración cancelada."
+    },
+    "disableTwoFactor": {
+      "title": "Desactivar la verificación en dos pasos",
+      "description": "Confirma tu contraseña aquí. Va directo a RapidAuth y nunca llega al asistente.",
+      "done": "La verificación en dos pasos está desactivada.",
+      "cancelled": "No se cambió nada."
+    },
+    "changePassword": {
+      "title": "Cambiar tu contraseña",
+      "description": "Escribe tus contraseñas aquí. Van directo a RapidAuth y nunca llegan al asistente.",
+      "done": "Tu contraseña se cambió.",
+      "cancelled": "No se cambió nada."
+    },
+    "uploadAvatar": {
+      "title": "Actualizar tu foto",
+      "description": "Elige un archivo aquí. Va directo a RapidAuth y nunca llega al asistente.",
+      "done": "Tu foto se actualizó.",
+      "cancelled": "No se cambió nada."
+    },
+    "deleteAccount": {
+      "title": "Eliminar tu cuenta",
+      "description": "Esto elimina tu cuenta para siempre. Tu contraseña y la confirmación van directo a RapidAuth y nunca llegan al asistente.",
+      "done": "Tu cuenta se eliminó.",
+      "cancelled": "Tu cuenta no se eliminó."
+    },
+    "steps": {
+      "password": {
+        "title": "Confirma tu contraseña",
+        "description": "RapidAuth la pide antes de crear el secreto de tu app de autenticación."
+      },
+      "scan": {
+        "title": "Escanea y verifica",
+        "description": "Escanea el código QR con tu app de autenticación y escribe el código de 6 dígitos."
+      },
+      "backup": {
+        "title": "Guarda tus códigos de respaldo",
+        "description": "Guárdalos en un lugar seguro. Cada uno sirve una vez si pierdes tu dispositivo."
+      }
+    },
+    "closeButton": "Cerrar"
   }
 }

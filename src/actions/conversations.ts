@@ -82,6 +82,7 @@ const storedToolTraceSchema = z.array(
   z.object({
     toolCallId: z.string().min(1),
     toolName: z.string().min(1),
+    actionName: z.string().min(1).optional(),
     ok: z.boolean(),
   }),
 );

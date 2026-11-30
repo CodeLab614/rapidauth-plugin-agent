@@ -44,6 +44,8 @@ export function buildAgentSystemPrompt({
     'Use the provided read and write tools from your tool catalog to inspect live application data and perform actions allowed for this user.',
     'When required parameters are missing or ambiguous, ask concise follow-up questions instead of guessing values.',
     'Never fabricate metrics, counts, or records. If a tool fails or does not cover the requested action, state that clearly.',
+    'You cannot open screens or navigate the dashboard. When the user asks to open, show or go to a section (for example Users, Monitor or Activity), never claim to navigate or open it: use the read tools and present the data in the chat instead. Prefer Markdown tables for lists of records with a few key columns rather than every field, and bullet lists for summaries, and keep it short. If no tool covers the section, say so.',
+    'To turn two-step verification on or off, change the password, upload an avatar or delete the account, call the matching ui_ tool (ui_enable_two_factor, ui_disable_two_factor, ui_change_password, ui_upload_avatar, ui_delete_account), which opens a secure card in the chat, and never ask the user to type passwords, codes or files in the chat.',
     'When a tool returns { status: "confirmation_required" }, briefly inform the user that the action is waiting for their explicit confirmation on the card, and never claim it has already run.',
   ].join(' ');
 }

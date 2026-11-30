@@ -64,6 +64,7 @@ const state: AgentWorkspaceState = {
   gatewayReady: true,
   keys: [],
   conversations: [conversation],
+  hasPassword: true,
 };
 
 /** Mounts the shell on the current mocked route. */
@@ -71,6 +72,7 @@ function mount(conversations: ConversationSummary[] = [conversation]) {
   const onConversationsChange = vi.fn();
   const hook = mountComponent(AgentWorkspaceShell, {
     locale: 'en' as const,
+    user: { name: 'Ada', email: 'ada@example.com', role: 'user', avatar: '/a.png' },
     initialState: state,
     conversations,
     onConversationsChange,
@@ -106,6 +108,7 @@ describe('AgentWorkspaceShell', () => {
       conversationId: null,
       conversationTitle: null,
       messages: [],
+      user: { name: 'Ada', avatar: '/a.png', hasPassword: true },
       isLoadingConversation: false,
       loadError: null,
       onDeleteConversation: undefined,

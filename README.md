@@ -8,9 +8,9 @@ view, dictate messages with the microphone, and run streaming chat
 backed by persisted conversation history and guided RapidAuth actions (reads and
 confirmed writes) in English and Spanish.
 
-## What `0.5.0` contributes
+## What `0.6.0` contributes
 
-Version `0.5.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`,
+Version `0.6.0` targets RapidAuth `>=2.13.0 <3.0.0` (`coreRange.since: "2.13.0"`,
 `coreRange.before: "3.0.0"`) and installs under `plugins/agent/`.
 
 - **Dashboard page and navigation**: Mounts the provider keys and view settings
@@ -33,6 +33,17 @@ Version `0.5.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`
   header action to return to the classic dashboard. The agent replies in the
   language saved on the user's profile (`User.locale`). The view can
   only be activated once at least one provider key is connected.
+- **Secure cards in the chat**: Saying "turn on two-step verification" (or
+  turning it off, changing the password, uploading the avatar or deleting the
+  account) makes the agent open RapidAuth's own form inside the conversation
+  (`PasswordStepForm`, `QRCodeStep`, `VerifyCodeForm`, `BackupCodesStep`,
+  `Disable2FAForm`, `ChangePasswordForm`, `AvatarRow`, `AccountDeletionForm`).
+  The values go from the browser to the core server actions; the model only
+  learns that the card opened.
+- **Data in the chat, never navigation**: asking to open or show a section
+  (users, Monitor, activity…) answers with its data as Markdown tables or lists,
+  using the core read actions, including the Monitor and user navigation reads
+  added in RapidAuth `2.13.0`.
 - **Animated view switch**: Switching between the classic dashboard and the
   agent view shows a full-screen transition of about five seconds: a GSAP-driven
   blueprint of the target layout assembles itself (violet outlines, layered
@@ -162,7 +173,7 @@ gateway's secret store only.
 
 ### 2. Install `rapidauth-plugin-agent` in RapidAuth
 
-From your RapidAuth project (compatible with `>=2.12.0 <3.0.0`), preview the
+From your RapidAuth project (compatible with `>=2.13.0 <3.0.0`), preview the
 installation, apply it, install dependencies, and deploy the Prisma migrations:
 
 ```bash
@@ -224,7 +235,7 @@ dashboard view to start a conversation.
 
 ## Test from a RapidAuth host
 
-Use a disposable plugin clone and a compatible RapidAuth checkout (`>=2.12.0
+Use a disposable plugin clone and a compatible RapidAuth checkout (`>=2.13.0
 <3.0.0`). See the RapidAuth plugin development guide for full host setup and
 publishing details:
 [English](https://github.com/CodeLab614/rapidauth/blob/main/docs/en/21-plugin-development.md) ·

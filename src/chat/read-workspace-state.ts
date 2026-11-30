@@ -15,6 +15,8 @@ export interface AgentWorkspaceState {
   gatewayReady: boolean;
   keys: ProviderKeySummary[];
   conversations: ConversationSummary[];
+  // The user has a credential account with a password (social-only accounts do not).
+  hasPassword: boolean;
 }
 
 /**
@@ -26,7 +28,7 @@ export async function readAgentWorkspaceState(
   userId: string,
   options?: ReadAgentKeysPageStateOptions,
 ): Promise<AgentWorkspaceState> {
-  const [userRow, keysState, conversationRows] = await Promise.all([
+  const [userRow, keysState, conversationRows, credentialAccount] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: { dashboardView: true },
@@ -44,6 +46,10 @@ export async function readAgentWorkspaceState(
         updatedAt: true,
       },
     }),
+    prisma.account.findFirst({
+      where: { userId, providerId: 'credential', password: { not: null } },
+      select: { id: true },
+    }),
   ]);
 
   return {
@@ -57,5 +63,6 @@ export async function readAgentWorkspaceState(
       model: row.model,
       updatedAt: row.updatedAt.toISOString(),
     })),
+    hasPassword: credentialAccount !== null,
   };
 }

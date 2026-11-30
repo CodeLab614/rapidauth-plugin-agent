@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { z } from 'zod';
 import type { ActionDescriptor } from '@/lib/action-catalog/types';
-import type { ChatSseEvent } from '../gateway/chat-stream';
+import {
+  configuredGateway,
+  makeRequest,
+  makeUsersListCatalog,
+  parseSseFrames,
+  stopFinish,
+  yieldEvents,
+} from '../testing/chat-sse';
 import { formatSseEvent, POST } from './chat';
 
 const mocks = vi.hoisted(() => ({
@@ -56,49 +62,6 @@ vi.mock('@/lib/prisma', () => ({
   },
 }));
 
-const configuredGateway = {
-  configured: true as const,
-  config: {
-    baseUrl: 'https://gateway.example.com',
-    token: 'secret-gateway-token-1234',
-    publicKeyPem: '-----BEGIN PUBLIC KEY-----\nTEST\n-----END PUBLIC KEY-----',
-    keyFingerprint: 'a'.repeat(64),
-  },
-};
-
-const stopFinish: ChatSseEvent = {
-  event: 'finish',
-  data: { finishReason: 'stop', usage: { inputTokens: 10, outputTokens: 5 } },
-};
-
-function makeRequest(body: unknown): Request {
-  return new Request('https://app.example.com/api/extensions/agent/chat', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: typeof body === 'string' ? body : JSON.stringify(body),
-  });
-}
-
-async function* yieldEvents(events: ChatSseEvent[]): AsyncGenerator<ChatSseEvent> {
-  for (const event of events) {
-    yield event;
-  }
-}
-
-function parseSseFrames(text: string): { event: string; data: unknown }[] {
-  return text
-    .trim()
-    .split('\n\n')
-    .filter((frame) => frame.length > 0)
-    .map((frame) => {
-      const [eventLine, dataLine] = frame.split('\n');
-      return {
-        event: eventLine.replace(/^event:\s*/, ''),
-        data: JSON.parse(dataLine.replace(/^data:\s*/, '')),
-      };
-    });
-}
-
 describe('api/chat', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -108,30 +71,7 @@ describe('api/chat', () => {
     mocks.getRequestLocale.mockResolvedValue('en');
     mocks.readGatewayConfig.mockReturnValue(configuredGateway);
     mocks.deleteManyPendingActions.mockResolvedValue({ count: 0 });
-    mocks.getAgentToolCatalog.mockReturnValue({
-      definitions: [
-        {
-          name: 'users.list',
-          description: 'Lists users.',
-          inputSchema: { type: 'object', properties: {} },
-        },
-      ],
-      byName: new Map<string, ActionDescriptor>([
-        [
-          'users.list',
-          {
-            name: 'users.list',
-            description: 'Lists users.',
-            schema: z.object({}),
-            roles: ['admin'],
-            effect: 'read',
-            confirmation: false,
-            sensitive: { input: [], output: [] },
-            run: async () => ({ total: 5 }),
-          },
-        ],
-      ]),
-    });
+    mocks.getAgentToolCatalog.mockReturnValue(makeUsersListCatalog());
   });
 
   it('formats SSE frames and rejects invalid auth, payload, config, conversation, key, and unexpected errors', async () => {
@@ -256,6 +196,11 @@ describe('api/chat', () => {
       encryptedKey: 'cipher-openai',
       defaultModel: 'gpt-4o-mini',
     });
+    const knownDelete = { name: 'users.delete' } as ActionDescriptor;
+    mocks.getAgentToolCatalog.mockReturnValueOnce({
+      definitions: [],
+      byName: new Map([['users.delete', knownDelete]]),
+    });
     mocks.findManyMessages.mockResolvedValue([
       { role: 'assistant', content: 'Previous reply' },
       { role: 'assistant', content: '' },
@@ -330,7 +275,12 @@ describe('api/chat', () => {
       { event: 'text-delta', data: { delta: 'Working… ' } },
       {
         event: 'tool-status',
-        data: { toolCallId: 'tc-1', toolName: 'users.delete', status: 'running' },
+        data: {
+          toolCallId: 'tc-1',
+          toolName: 'users.delete',
+          actionName: 'users.delete',
+          status: 'running',
+        },
       },
       {
         event: 'confirmation-required',
@@ -344,7 +294,12 @@ describe('api/chat', () => {
       },
       {
         event: 'tool-status',
-        data: { toolCallId: 'tc-1', toolName: 'users.delete', status: 'pending_confirmation' },
+        data: {
+          toolCallId: 'tc-1',
+          toolName: 'users.delete',
+          actionName: 'users.delete',
+          status: 'pending_confirmation',
+        },
       },
       {
         event: 'tool-status',
@@ -408,7 +363,7 @@ describe('api/chat', () => {
     expect(savedAssistantArg.data.content).not.toContain('Secret#Pass99');
     expect(savedAssistantArg.data.toolTraceJson).not.toContain('Secret#Pass99');
     expect(JSON.parse(savedAssistantArg.data.toolTraceJson)).toEqual([
-      { toolCallId: 'tc-1', toolName: 'users.delete', ok: true },
+      { toolCallId: 'tc-1', toolName: 'users.delete', actionName: 'users.delete', ok: true },
       { toolCallId: 'tc-2', toolName: 'users.add', ok: true },
       { toolCallId: 'tc-3', toolName: 'unknown.tool', ok: false },
     ]);
@@ -527,5 +482,53 @@ describe('api/chat', () => {
     expect(mocks.reportError).toHaveBeenCalledWith(expect.any(Error), {
       area: 'agent.chat.stream',
     });
+  });
+
+  it('opens secure cards for UI tools without running anything and keeps the model blind', async () => {
+    mocks.findFirstKey.mockResolvedValue({
+      provider: 'anthropic',
+      encryptedKey: 'cipher',
+      defaultModel: 'claude-sonnet-4-5',
+    });
+    mocks.createConversation.mockResolvedValue({
+      id: 'conv-card',
+      title: 'Card',
+      provider: 'anthropic',
+      model: 'claude-sonnet-4-5',
+    });
+    mocks.createMessage.mockResolvedValue({ id: 'msg-a' });
+    const requests: { tools: { name: string }[]; messages: unknown[] }[] = [];
+    const record = (_cfg: unknown, req: (typeof requests)[number]) =>
+      requests.push({ tools: req.tools, messages: [...req.messages] });
+    const toolCall = {
+      event: 'tool-call' as const,
+      data: { toolCallId: 'tc-ui', toolName: 'ui_enable_two_factor', input: {} },
+    };
+    mocks.streamChatWithGateway
+      .mockImplementationOnce((...args: [unknown, (typeof requests)[number]]) => {
+        record(...args);
+        return yieldEvents([toolCall]);
+      })
+      .mockImplementationOnce((...args: [unknown, (typeof requests)[number]]) => {
+        record(...args);
+        return yieldEvents([{ event: 'text-delta', data: { delta: 'Complete it.' } }, stopFinish]);
+      });
+
+    const frames = parseSseFrames(
+      await (await POST(makeRequest({ message: 'Turn on 2FA' }))).text(),
+    );
+
+    expect(frames[1]).toEqual({
+      event: 'secure-card',
+      data: { toolCallId: 'tc-ui', card: 'enableTwoFactor' },
+    });
+    expect(requests[0].tools).toHaveLength(6);
+    expect(requests[0].tools.map((tool) => tool.name)).toContain('ui_delete_account');
+    expect(requests[1].messages.at(-1)).toMatchObject({
+      role: 'tool',
+      toolCallId: 'tc-ui',
+      result: { status: 'card_opened' },
+    });
+    expect(mocks.prepareOrExecuteToolCall).not.toHaveBeenCalled();
   });
 });

@@ -65,6 +65,7 @@ const sampleWorkspaceState: AgentWorkspaceState = {
       updatedAt: '2026-11-29T06:00:00.000Z',
     },
   ],
+  hasPassword: true,
 };
 
 const sampleUser = {
@@ -161,6 +162,7 @@ it('falls back to empty workspace state and English locale when session is missi
         gatewayReady: false,
         keys: [],
         conversations: [],
+        hasPassword: false,
       },
     }),
   );

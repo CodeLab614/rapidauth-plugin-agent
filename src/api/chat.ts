@@ -9,9 +9,12 @@ import {
   PENDING_ACTION_TTL_MS,
   prepareOrExecuteToolCall,
 } from '../chat/action-tools';
+import { withActionName } from '../chat/with-action-name';
 import { MAX_TOOL_ROUNDS } from '../chat/read-only-tools';
 import type { ToolTraceEntry } from '../chat/read-only-tools';
+import { openSecureCard } from '../chat/open-secure-card';
 import { resolveReplyLocale } from '../chat/resolve-reply-locale';
+import { getSecureCardKind, SECURE_CARD_TOOL_DEFINITIONS } from '../chat/secure-cards';
 import { buildAgentSystemPrompt } from '../chat/system-prompt';
 import { streamChatWithGateway } from '../gateway/chat-stream';
 import type { ChatMessage, ChatToolCall } from '../gateway/chat-stream';
@@ -347,7 +350,7 @@ export async function POST(request: Request): Promise<Response> {
                   : {}),
                 system: systemPrompt,
                 messages: turnMessages,
-                tools: toolCatalog.definitions.length > 0 ? toolCatalog.definitions : undefined,
+                tools: [...toolCatalog.definitions, ...SECURE_CARD_TOOL_DEFINITIONS],
               },
               { signal: request.signal },
             )) {
@@ -374,10 +377,20 @@ export async function POST(request: Request): Promise<Response> {
               toolCalls: roundToolCalls,
             });
 
+            // UI tools only open a secure card in the browser; nothing runs here.
             for (const call of roundToolCalls) {
+              const card = getSecureCardKind(call.toolName);
+              if (card) {
+                openSecureCard({ call, card, emit, toolTrace, turnMessages });
+              }
+            }
+
+            for (const call of roundToolCalls.filter((item) => !getSecureCardKind(item.toolName))) {
+              const actionRef = withActionName(toolCatalog.byName, call.toolName);
               emit('tool-status', {
                 toolCallId: call.toolCallId,
                 toolName: call.toolName,
+                ...actionRef,
                 status: 'running',
               });
               const outcome = await prepareOrExecuteToolCall(toolCatalog.byName, call);
@@ -413,11 +426,13 @@ export async function POST(request: Request): Promise<Response> {
                 toolTrace.push({
                   toolCallId: call.toolCallId,
                   toolName: call.toolName,
+                  ...actionRef,
                   ok: true,
                 });
                 emit('tool-status', {
                   toolCallId: call.toolCallId,
                   toolName: call.toolName,
+                  ...actionRef,
                   status: 'pending_confirmation',
                 });
                 turnMessages.push({
@@ -440,11 +455,13 @@ export async function POST(request: Request): Promise<Response> {
                 toolTrace.push({
                   toolCallId: call.toolCallId,
                   toolName: call.toolName,
+                  ...actionRef,
                   ok: outcome.ok,
                 });
                 emit('tool-status', {
                   toolCallId: call.toolCallId,
                   toolName: call.toolName,
+                  ...actionRef,
                   status: outcome.ok ? 'done' : 'error',
                 });
                 turnMessages.push({

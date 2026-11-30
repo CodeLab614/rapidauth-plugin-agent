@@ -16,6 +16,7 @@ import {
 import type { Locale } from '@/lib/i18n/locale';
 import type { ConversationMessageItem } from '../../actions/conversations';
 import type { ChatToolStatus } from '../../chat/parse-chat-sse';
+import { getActionLabel } from '../../chat/get-action-label';
 import type { ToolTraceEntry } from '../../chat/read-only-tools';
 import { agentMessages } from '../../messages';
 import { MarkdownMessage } from './markdown-message';
@@ -24,6 +25,7 @@ import { MarkdownMessage } from './markdown-message';
 export interface LiveToolStatus {
   toolCallId: string;
   toolName: string;
+  actionName?: string;
   status: ChatToolStatus;
 }
 
@@ -65,6 +67,7 @@ function traceToToolStatuses(trace: ToolTraceEntry[]): LiveToolStatus[] {
   return trace.map((entry) => ({
     toolCallId: entry.toolCallId,
     toolName: entry.toolName,
+    actionName: entry.actionName,
     status: entry.ok ? 'done' : 'error',
   }));
 }
@@ -82,13 +85,16 @@ function ToolStatusPills({ locale, items }: ToolStatusPillsProps): React.JSX.Ele
   return (
     <ul className="flex flex-wrap gap-1.5">
       {items.map((item) => {
-        let label = chat.toolError.replace('{tool}', item.toolName);
+        const tool = getActionLabel(locale, item.actionName, item.toolName);
+        let label = chat.toolError.replace('{tool}', tool);
         if (item.status === 'running') {
-          label = chat.toolRunning.replace('{tool}', item.toolName);
+          label = chat.toolRunning.replace('{tool}', tool);
         } else if (item.status === 'done') {
-          label = chat.toolDone.replace('{tool}', item.toolName);
+          // Secure cards are opened, not checked: they run in the browser, never on the server.
+          const template = item.actionName?.startsWith('ui.') ? chat.toolCardOpened : chat.toolDone;
+          label = template.replace('{tool}', tool);
         } else if (item.status === 'pending_confirmation') {
-          label = chat.toolPendingConfirmation.replace('{tool}', item.toolName);
+          label = chat.toolPendingConfirmation.replace('{tool}', tool);
         }
 
         return (

@@ -6,8 +6,8 @@ Guidelines for engineers and AI coding agents working in
 ## Plugin identity & compatibility
 
 - **Plugin ID**: `agent` (declared in [`plugin.json`](plugin.json))
-- **Current version**: `0.5.0`
-- **Host compatibility (`coreRange`)**: `since: "2.12.0"`, `before: "3.0.0"`
+- **Current version**: `0.6.0`
+- **Host compatibility (`coreRange`)**: `since: "2.13.0"`, `before: "3.0.0"`
 - **Installed path inside RapidAuth**: `plugins/agent/`
 - **Dashboard route**: `/dashboard/extensions/agent`
 - **Streaming chat API route**: `POST /api/extensions/agent/chat`
@@ -20,8 +20,9 @@ Guidelines for engineers and AI coding agents working in
 
 Within a major version, RapidAuth only adds plugin extension points without
 breaking existing ones. Keep `coreRange.since` at the minimum RapidAuth release
-that supplies every extension point used by this plugin (`2.12.0` for agent
-action descriptors and alternative dashboard views) and `coreRange.before` at
+that supplies every extension point used by this plugin (`2.13.0`: agent
+action descriptors, alternative dashboard views, the Monitor and user
+navigation reads and the exported security pieces) and `coreRange.before` at
 `3.0.0`.
 
 ## Contract v1 with `CodeLab614/rapidauth-agent-gateway`
@@ -167,6 +168,14 @@ the browser stream emits two guided-action events parsed by
    `POST /api/extensions/agent/transcribe`, which uses the user's audio-capable
    key (OpenAI → Google → OpenRouter; never Anthropic) or the gateway's local
    Whisper (`rapidauth-agent-gateway` `0.3.0` or later).
+6. **`0.6.0`**: Parity with the dashboard from the chat. "Open X" answers with
+   X's data in the conversation (the agent never navigates). Secure cards
+   (`ui_*` tools → `secure-card` SSE event) render RapidAuth's own pieces in the
+   chat for enabling or disabling two-step verification, changing the password,
+   uploading the avatar and deleting the account, so passwords, codes and files
+   never reach the model. Tool pills and confirmations show readable action
+   names. Requires RapidAuth `2.13.0` (new Monitor and user navigation reads and
+   the exported security pieces).
 
 ## Code & quality standards
 
@@ -193,7 +202,7 @@ zero warnings:
 ## Verify from a RapidAuth host
 
 Always validate changes by installing this plugin into a disposable RapidAuth
-checkout (`>=2.12.0 <3.0.0`) following the
+checkout (`>=2.13.0 <3.0.0`) following the
 [local host test procedure](README.md#test-from-a-rapidauth-host):
 
 - Run `bun run plugin:install agent@0.4.0 --dry-run` and

@@ -17,6 +17,8 @@ const FALLBACK_INPUT_SCHEMA: Record<string, unknown> = {
 export interface ToolTraceEntry {
   toolCallId: string;
   toolName: string;
+  // Original action name (for example `users.list`); absent in traces saved before 0.6.0.
+  actionName?: string;
   ok: boolean;
 }
 

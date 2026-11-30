@@ -19,6 +19,19 @@ describe('chat/system-prompt', () => {
     expect(prompt).toContain('Never fabricate metrics, counts, or records.');
     expect(prompt).toContain('confirmation_required');
     expect(prompt).toContain('never claim it has already run');
+    expect(prompt).toContain('You cannot open screens or navigate the dashboard.');
+    expect(prompt).toContain('never claim to navigate or open it');
+    expect(prompt).toContain('Prefer Markdown tables for lists of records');
+    expect(prompt).toContain('bullet lists for summaries');
+    expect(prompt).toContain('If no tool covers the section, say so.');
+  });
+
+  it('tells the model to use the ui_ tools for secure flows and never ask for secrets in the chat', () => {
+    const prompt = buildAgentSystemPrompt({ locale: 'en', role: 'user' });
+
+    expect(prompt).toContain('call the matching ui_ tool');
+    expect(prompt).toContain('ui_enable_two_factor');
+    expect(prompt).toContain('never ask the user to type passwords, codes or files in the chat');
   });
 
   it('defaults to English for en locale and omits name when blank or missing', () => {

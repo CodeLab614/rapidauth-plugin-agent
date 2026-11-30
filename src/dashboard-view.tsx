@@ -24,6 +24,7 @@ const FALLBACK_WORKSPACE_STATE: AgentWorkspaceState = {
   gatewayReady: false,
   keys: [],
   conversations: [],
+  hasPassword: false,
 };
 
 /**

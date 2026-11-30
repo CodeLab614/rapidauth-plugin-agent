@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { SensitiveOutputItem } from './action-tools';
+import { SECURE_CARD_KINDS } from './secure-cards';
+import type { SecureCardKind } from './secure-cards';
 
 // Execution status reported for a tool call during a chat stream.
 export type ChatToolStatus = 'running' | 'done' | 'error' | 'pending_confirmation';
@@ -21,6 +23,8 @@ export type AgentChatSseEvent =
       data: {
         toolCallId: string;
         toolName: string;
+        // Original action name; absent when the tool is not in the catalog.
+        actionName?: string;
         status: ChatToolStatus;
       };
     }
@@ -42,6 +46,7 @@ export type AgentChatSseEvent =
         items: SensitiveOutputItem[];
       };
     }
+  | { event: 'secure-card'; data: { toolCallId: string; card: SecureCardKind } }
   | { event: 'error'; data: { code: string } }
   | { event: 'done'; data: { conversationId: string; messageId: string } };
 
@@ -68,6 +73,7 @@ const textDeltaDataSchema = z.object({
 const toolStatusDataSchema = z.object({
   toolCallId: z.string().min(1),
   toolName: z.string().min(1),
+  actionName: z.string().min(1).optional(),
   status: z.enum(['running', 'done', 'error', 'pending_confirmation']),
 });
 
@@ -90,6 +96,12 @@ const sensitiveOutputDataSchema = z.object({
       value: z.string(),
     }),
   ),
+});
+
+// Zod schema for `secure-card` SSE event data.
+const secureCardDataSchema = z.object({
+  toolCallId: z.string().min(1),
+  card: z.enum(SECURE_CARD_KINDS),
 });
 
 // Zod schema for `error` SSE event data.
@@ -157,6 +169,11 @@ export function parseChatSseFrame(rawFrame: string): AgentChatSseEvent | null {
   if (eventName === 'sensitive-output') {
     const parsed = sensitiveOutputDataSchema.safeParse(parsedJson);
     return parsed.success ? { event: 'sensitive-output', data: parsed.data } : null;
+  }
+
+  if (eventName === 'secure-card') {
+    const parsed = secureCardDataSchema.safeParse(parsedJson);
+    return parsed.success ? { event: 'secure-card', data: parsed.data } : null;
   }
 
   if (eventName === 'error') {
