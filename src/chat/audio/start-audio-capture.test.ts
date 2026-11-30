@@ -66,6 +66,17 @@ describe('startAudioCapture', () => {
     expect(closed.context.close).not.toHaveBeenCalled();
   });
 
+  it('ignores an asynchronous context close failure during release', async () => {
+    const { env, context } = buildEnv();
+    context.close.mockRejectedValueOnce(new Error('close failed'));
+    const capture = await startAudioCapture(env, vi.fn());
+
+    capture.release();
+    await Promise.resolve();
+
+    expect(context.close).toHaveBeenCalledOnce();
+  });
+
   it('rejects when getUserMedia is unavailable', async () => {
     const { env } = buildEnv();
     await expect(startAudioCapture({ ...env, getUserMedia: null }, vi.fn())).rejects.toThrow(

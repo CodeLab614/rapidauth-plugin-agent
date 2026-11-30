@@ -22,7 +22,7 @@ export function startViewTransition({
   let settled = false;
   let closing = false;
   let removed = false;
-  let resolveComplete: () => void = () => undefined;
+  let resolveComplete!: () => void;
   const completed = new Promise<void>((resolve) => {
     resolveComplete = resolve;
   });

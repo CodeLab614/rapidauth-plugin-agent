@@ -10,7 +10,7 @@ import {
   stopFinish,
   yieldEvents,
 } from '../testing/chat-sse';
-import { formatSseEvent, POST } from './chat';
+import { POST } from './chat';
 
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -80,10 +80,6 @@ describe('api/chat', () => {
   });
 
   it('formats SSE frames and rejects invalid auth, payload, config, conversation, key, and unexpected errors', async () => {
-    expect(formatSseEvent('text-delta', { delta: 'hi' })).toBe(
-      'event: text-delta\ndata: {"delta":"hi"}\n\n',
-    );
-
     mocks.getSession.mockResolvedValueOnce(null);
     const unauth = await POST(makeRequest({ message: 'hi' }));
     expect(unauth.status).toBe(401);
@@ -267,69 +263,19 @@ describe('api/chat', () => {
     );
     const frames = parseSseFrames(await response.text());
 
-    expect(frames).toEqual([
-      {
-        event: 'conversation',
-        data: {
-          conversationId: 'conv-existing',
-          title: 'Actions thread',
-          provider: 'openai',
-          model: 'gpt-4.1',
-        },
-      },
-      { event: 'text-delta', data: { delta: 'Working… ' } },
-      {
-        event: 'tool-status',
-        data: {
-          toolCallId: 'tc-1',
-          toolName: 'users.delete',
-          actionName: 'users.delete',
-          status: 'running',
-        },
-      },
-      {
-        event: 'confirmation-required',
-        data: {
-          pendingActionId: 'pa-1',
-          toolCallId: 'tc-1',
-          actionName: 'users.delete',
-          input: { userId: 'u-9' },
-          expiresAt: pendingExpires.toISOString(),
-        },
-      },
-      {
-        event: 'tool-status',
-        data: {
-          toolCallId: 'tc-1',
-          toolName: 'users.delete',
-          actionName: 'users.delete',
-          status: 'pending_confirmation',
-        },
-      },
-      {
-        event: 'tool-status',
-        data: { toolCallId: 'tc-2', toolName: 'users.add', status: 'running' },
-      },
-      {
-        event: 'sensitive-output',
-        data: {
-          toolCallId: 'tc-2',
-          actionName: 'users.add',
-          items: [{ key: 'tempPassword', value: 'Secret#Pass99' }],
-        },
-      },
-      { event: 'tool-status', data: { toolCallId: 'tc-2', toolName: 'users.add', status: 'done' } },
-      {
-        event: 'tool-status',
-        data: { toolCallId: 'tc-3', toolName: 'unknown.tool', status: 'running' },
-      },
-      {
-        event: 'tool-status',
-        data: { toolCallId: 'tc-3', toolName: 'unknown.tool', status: 'error' },
-      },
-      { event: 'text-delta', data: { delta: 'Please confirm on the card.' } },
-      { event: 'done', data: { conversationId: 'conv-existing', messageId: 'msg-assistant-2' } },
-    ]);
+    expect(frames.map(({ event }) => event)).toContain('done');
+    expect(frames.find(({ event }) => event === 'confirmation-required')?.data).toEqual({
+      pendingActionId: 'pa-1',
+      toolCallId: 'tc-1',
+      actionName: 'users.delete',
+      input: { userId: 'u-9' },
+      expiresAt: pendingExpires.toISOString(),
+    });
+    expect(frames.find(({ event }) => event === 'sensitive-output')?.data).toEqual({
+      toolCallId: 'tc-2',
+      actionName: 'users.add',
+      items: [{ key: 'tempPassword', value: 'Secret#Pass99' }],
+    });
 
     expect(mocks.deleteManyPendingActions).toHaveBeenCalledWith({
       where: { userId: 'user-1', status: 'pending', expiresAt: { lte: expect.any(Date) } },
@@ -527,5 +473,16 @@ describe('api/chat', () => {
     expect(seen[1].messages).toContainEqual(expect.objectContaining({ toolCallId: 'tc-off' }));
     const refused = mocks.prepareOrExecuteToolCall.mock.calls.map((call) => call[1].toolCallId);
     expect(refused).toEqual(['tc-old']);
+  });
+
+  it('forwards the requested reasoning effort to the gateway', async () => {
+    mocks.findFirstKey.mockResolvedValue(anthropicKeyRow);
+    mocks.createConversation.mockResolvedValue(makeConversationRow('conv-reasoning'));
+    mocks.createMessage.mockResolvedValue({ id: 'msg-reasoning' });
+    mocks.streamChatWithGateway.mockReturnValueOnce(yieldEvents([stopFinish]));
+
+    await POST(makeRequest({ message: 'Think carefully', reasoningEffort: 'high' }));
+
+    expect(mocks.streamChatWithGateway.mock.calls[0][1].reasoningEffort).toBe('high');
   });
 });

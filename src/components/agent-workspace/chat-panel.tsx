@@ -236,7 +236,7 @@ export function ChatPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...(conversationId ? { conversationId } : {}),
-          ...(activeProvider ? { provider: activeProvider } : {}),
+          provider: activeProvider,
           ...(activeModel ? { model: activeModel } : {}),
           ...(reasoningEffort !== 'auto' ? { reasoningEffort } : {}),
           message: trimmed,
@@ -292,7 +292,7 @@ export function ChatPanel({
         } else if (sseEvent.event === 'error') {
           streamErrored = true;
           setStreamError(mapChatErrorMessage(locale, sseEvent.data.code));
-        } else if (sseEvent.event === 'done') {
+        } else {
           completedMessageId = sseEvent.data.messageId;
         }
       }

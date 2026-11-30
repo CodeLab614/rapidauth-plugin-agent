@@ -194,4 +194,15 @@ describe('gateway dictation sessions', () => {
       chunkDictationSession(config, 's1', 'u1', 0, 'AAAA', { fetchFn }),
     ).resolves.toEqual({ ok: false, code: 'LIVE_DICTATION_UNAVAILABLE' });
   });
+
+  it('returns unavailable when the gateway body cannot be parsed as JSON', async () => {
+    const response = new Response('not-json', { status: 200 });
+    vi.spyOn(response, 'json').mockRejectedValue(new SyntaxError('invalid JSON'));
+
+    await expect(
+      chunkDictationSession(config, 's1', 'u1', 0, 'AAAA', {
+        fetchFn: vi.fn<typeof fetch>().mockResolvedValue(response),
+      }),
+    ).resolves.toEqual({ ok: false, code: 'LIVE_DICTATION_UNAVAILABLE' });
+  });
 });
