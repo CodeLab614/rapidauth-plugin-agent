@@ -18,6 +18,7 @@ import type { ConversationMessageItem } from '../../actions/conversations';
 import type { ChatToolStatus } from '../../chat/parse-chat-sse';
 import type { ToolTraceEntry } from '../../chat/read-only-tools';
 import { agentMessages } from '../../messages';
+import { MarkdownMessage } from './markdown-message';
 
 // Status badge descriptor for one tool invocation inside a message.
 export interface LiveToolStatus {
@@ -181,9 +182,7 @@ export function ChatMessageList({
                   </div>
                   <ToolStatusPills locale={locale} items={traceToToolStatuses(message.toolTrace)} />
                   {message.content.length > 0 ? (
-                    <div className="w-full text-sm leading-relaxed whitespace-pre-wrap text-foreground">
-                      {message.content}
-                    </div>
+                    <MarkdownMessage content={message.content} />
                   ) : null}
                 </div>
               );
@@ -197,16 +196,14 @@ export function ChatMessageList({
               <span>{chat.assistantLabel}</span>
             </div>
             <ToolStatusPills locale={locale} items={streamingAssistant.toolStatuses} />
-            <div className="w-full text-sm leading-relaxed whitespace-pre-wrap text-foreground">
-              {streamingAssistant.content.length > 0 ? (
-                streamingAssistant.content
-              ) : (
-                <span className="inline-flex items-center gap-2 text-muted-foreground">
-                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-                  {chat.thinking}
-                </span>
-              )}
-            </div>
+            {streamingAssistant.content.length > 0 ? (
+              <MarkdownMessage content={streamingAssistant.content} />
+            ) : (
+              <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                {chat.thinking}
+              </span>
+            )}
           </div>
         ) : null}
 

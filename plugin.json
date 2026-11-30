@@ -82,5 +82,9 @@
         "prisma/migrations/20261129020000_agent_pending_actions/migration.sql"
       ]
     }
-  ]
+  ],
+  "dependencies": {
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1"
+  }
 }
