@@ -103,7 +103,7 @@ describe('chat/read-only-tools', () => {
 
       expect(mocks.getActionCatalog).toHaveBeenCalledWith('admin');
       expect(catalog.definitions).toHaveLength(1);
-      expect(catalog.definitions[0]?.name).toBe('users.list');
+      expect(catalog.definitions[0]?.name).toBe('users_list');
       expect(catalog.definitions[0]?.description).toBe('Description for users.list');
       expect(catalog.definitions[0]?.inputSchema).toMatchObject({
         type: 'object',
@@ -111,7 +111,7 @@ describe('chat/read-only-tools', () => {
           limit: { type: 'integer', minimum: 1 },
         },
       });
-      expect(catalog.byName.get('users.list')).toBe(readDescriptor);
+      expect(catalog.byName.get('users_list')).toBe(readDescriptor);
       expect(catalog.byName.has('users.delete')).toBe(false);
     });
 

@@ -4,6 +4,7 @@ import { needsConfirmation } from '@/lib/action-catalog/needs-confirmation';
 import type { ActionDescriptor, ActionRole } from '@/lib/action-catalog/types';
 import type { ChatToolCall, ChatToolDefinition } from '../gateway/chat-stream';
 import { stripSensitiveKeys } from './read-only-tools';
+import { toProviderToolName } from './to-provider-tool-name';
 
 // Lifetime of a pending confirmation card before it expires (15 minutes).
 export const PENDING_ACTION_TTL_MS = 15 * 60 * 1000;
@@ -139,12 +140,14 @@ export function getAgentToolCatalog(
 
   for (const descriptor of source) {
     if (descriptor.sensitive.input.length === 0) {
+      // Providers reject dots in tool names, so the model sees a safe name mapped back here.
+      const toolName = toProviderToolName(descriptor.name, new Set(byName.keys()));
       definitions.push({
-        name: descriptor.name,
+        name: toolName,
         description: descriptor.description,
         inputSchema: toToolInputSchema(descriptor.schema),
       });
-      byName.set(descriptor.name, descriptor);
+      byName.set(toolName, descriptor);
     }
   }
 
