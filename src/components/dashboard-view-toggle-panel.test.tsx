@@ -4,17 +4,10 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { agentMessages } from '../messages';
 import { DashboardViewTogglePanel } from './dashboard-view-toggle-panel';
 
-const mocks = vi.hoisted(() => ({
-  push: vi.fn(),
-  refresh: vi.fn(),
-  setDashboardViewAction: vi.fn(),
-}));
+const mocks = vi.hoisted(() => ({ switchView: vi.fn() }));
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
-}));
-vi.mock('../actions/conversations', () => ({
-  setDashboardViewAction: mocks.setDashboardViewAction,
+vi.mock('./view-transition', () => ({
+  useViewSwitch: () => ({ switchView: mocks.switchView, isSwitching: false }),
 }));
 
 describe('DashboardViewTogglePanel', () => {

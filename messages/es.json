@@ -216,5 +216,31 @@
     "conversationDeleted": "Conversación eliminada.",
     "actionConfirmed": "Acción confirmada y completada.",
     "actionCancelled": "Acción cancelada."
+  },
+  "viewTransition": {
+    "progressLabel": "Progreso del cambio",
+    "finishing": "Terminando…",
+    "toAgent": {
+      "title": "Cambiando al Agente de IA",
+      "description": "Armando tu espacio de conversación.",
+      "steps": {
+        "first": "Guardando tu preferencia",
+        "second": "Cargando tus conversaciones",
+        "third": "Conectando con el gateway del agente",
+        "fourth": "Armando el espacio de trabajo",
+        "fifth": "Listo"
+      }
+    },
+    "toDashboard": {
+      "title": "Volviendo al dashboard clásico",
+      "description": "Reconstruyendo tus paneles y métricas.",
+      "steps": {
+        "first": "Guardando tu preferencia",
+        "second": "Cargando tus métricas",
+        "third": "Restaurando los paneles",
+        "fourth": "Armando el dashboard",
+        "fifth": "Listo"
+      }
+    }
   }
 }

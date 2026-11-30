@@ -2,18 +2,16 @@
 
 import type * as React from 'react';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { KeyRound, LayoutDashboard, Sparkles } from 'lucide-react';
-import { toast } from 'sonner';
 import { Panel } from '@/components/panel';
 import { PanelHeading } from '@/components/panel-heading';
 import { Segmented, SegmentedItem } from '@/components/segmented';
 import { StatusBadge } from '@/components/status-badge';
 import { StatusNotice } from '@/components/status-notice';
 import type { Locale } from '@/lib/i18n/locale';
-import { setDashboardViewAction } from '../actions/conversations';
 import type { DashboardViewMode } from '../actions/conversations';
 import { agentMessages } from '../messages';
+import { useViewSwitch } from './view-transition';
 
 // Dashboard root path opened when switching into the AI Agent workspace view.
 const DASHBOARD_ROOT_PATH = '/dashboard';
@@ -27,16 +25,16 @@ export interface DashboardViewTogglePanelProps {
 
 /**
  * Lets the authenticated user switch between the classic RapidAuth dashboard and
- * the conversational AI Agent workspace view once at least one provider is connected.
+ * the conversational AI Agent workspace view once at least one provider is connected,
+ * behind the animated view transition.
  */
 export function DashboardViewTogglePanel({
   locale,
   currentView,
   hasProviderKeys,
 }: DashboardViewTogglePanelProps): React.JSX.Element {
-  const router = useRouter();
   const copy = agentMessages[locale];
-  const [isUpdating, setIsUpdating] = useState(false);
+  const { switchView, isSwitching: isUpdating } = useViewSwitch(locale);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const effectiveView: DashboardViewMode = hasProviderKeys ? currentView : 'dashboard';
@@ -56,23 +54,11 @@ export function DashboardViewTogglePanel({
     }
 
     setErrorMessage(null);
-    setIsUpdating(true);
-    try {
-      const result = await setDashboardViewAction({ view: nextView });
-      if (result.response === 'error') {
-        setErrorMessage(result.message);
-        return;
-      }
-
-      toast.success(result.message);
-      if (nextView === 'agent') {
-        router.push(DASHBOARD_ROOT_PATH);
-      }
-      router.refresh();
-    } catch {
-      setErrorMessage(copy.errors.unexpected);
-    } finally {
-      setIsUpdating(false);
+    const failure = await switchView(nextView, {
+      navigateTo: nextView === 'agent' ? DASHBOARD_ROOT_PATH : undefined,
+    });
+    if (failure) {
+      setErrorMessage(failure);
     }
   };
 

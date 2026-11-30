@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   refresh: vi.fn(),
   getConversationAction: vi.fn(),
-  setDashboardViewAction: vi.fn(),
+  switchView: vi.fn(),
   captureChat: vi.fn<(props: ComponentProps<typeof ChatPanel>) => void>(),
   captureSidebar: vi.fn<(props: ComponentProps<typeof ConversationSidebar>) => void>(),
 }));
@@ -23,7 +23,9 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('../../actions/conversations', () => ({
   getConversationAction: mocks.getConversationAction,
-  setDashboardViewAction: mocks.setDashboardViewAction,
+}));
+vi.mock('../view-transition', () => ({
+  useViewSwitch: () => ({ switchView: mocks.switchView, isSwitching: false }),
 }));
 vi.mock('./chat-panel', () => ({
   ChatPanel: (props: ComponentProps<typeof ChatPanel>) => {

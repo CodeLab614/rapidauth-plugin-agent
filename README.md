@@ -27,6 +27,12 @@ Version `0.5.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`
   dictation, inline action confirmation cards, one-time sensitive output
   banners, and a header action to return to the classic dashboard. The view can
   only be activated once at least one provider key is connected.
+- **Animated view switch**: Switching between the classic dashboard and the
+  agent view shows a full-screen transition of about five seconds: a GSAP-driven
+  blueprint of the target layout assembles itself (violet outlines, layered
+  surfaces, scan line, details), with a progress bar and a five-step checklist.
+  The view changes underneath and the overlay fades out once it is painted;
+  reduced motion shortens it to 1.2 seconds without animation.
 - **Microphone dictation**: The composer's microphone records audio with
   `getUserMedia` and an `AudioWorklet` (16 kHz mono PCM16, up to 120 s), skips
   silent recordings, and sends the audio to `POST /api/extensions/agent/transcribe`

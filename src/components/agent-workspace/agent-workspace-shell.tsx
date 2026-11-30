@@ -3,7 +3,7 @@
 import type * as React from 'react';
 import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { KeyRound, LayoutDashboard, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -22,11 +22,12 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import type { Locale } from '@/lib/i18n/locale';
-import { getConversationAction, setDashboardViewAction } from '../../actions/conversations';
+import { getConversationAction } from '../../actions/conversations';
 import type { ConversationMessageItem, ConversationSummary } from '../../actions/conversations';
 import type { PendingActionSummary } from '../../actions/pending-actions';
 import type { AgentWorkspaceState } from '../../chat/read-workspace-state';
 import { agentMessages } from '../../messages';
+import { useViewSwitch } from '../view-transition';
 import { ChatPanel } from './chat-panel';
 import { upsertConversation } from './chat-panel-helpers';
 import { ConversationSidebar } from './conversation-sidebar';
@@ -55,7 +56,6 @@ export function AgentWorkspaceShell({
   children,
 }: AgentWorkspaceShellProps): React.JSX.Element {
   const pathname = usePathname();
-  const router = useRouter();
   const copy = agentMessages[locale];
   const [conversations, setConversations] = useState<ConversationSummary[]>(
     initialState.conversations,
@@ -67,8 +67,8 @@ export function AgentWorkspaceShell({
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [conversationsOpen, setConversationsOpen] = useState(false);
-  const [isSwitchingBack, setIsSwitchingBack] = useState(false);
   const loadRequestIdRef = useRef(0);
+  const { switchView, isSwitching: isSwitchingBack } = useViewSwitch(locale);
 
   if (pathname !== DASHBOARD_ROOT_PATH) {
     return <>{children}</>;
@@ -146,21 +146,9 @@ export function AgentWorkspaceShell({
     if (isSwitchingBack) {
       return;
     }
-
-    setIsSwitchingBack(true);
-    try {
-      const result = await setDashboardViewAction({ view: 'dashboard' });
-      if (result.response === 'error') {
-        toast.error(result.message);
-        return;
-      }
-
-      toast.success(result.message);
-      router.refresh();
-    } catch {
-      toast.error(copy.errors.unexpected);
-    } finally {
-      setIsSwitchingBack(false);
+    const failure = await switchView('dashboard');
+    if (failure) {
+      toast.error(failure);
     }
   };
 

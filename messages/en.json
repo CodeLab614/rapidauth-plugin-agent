@@ -216,5 +216,31 @@
     "conversationDeleted": "Conversation deleted.",
     "actionConfirmed": "Action confirmed and completed.",
     "actionCancelled": "Action cancelled."
+  },
+  "viewTransition": {
+    "progressLabel": "Switching progress",
+    "finishing": "Finishing up…",
+    "toAgent": {
+      "title": "Switching to the AI Agent",
+      "description": "Assembling your conversational workspace.",
+      "steps": {
+        "first": "Saving your preference",
+        "second": "Loading your conversations",
+        "third": "Connecting to the agent gateway",
+        "fourth": "Assembling the workspace",
+        "fifth": "Ready"
+      }
+    },
+    "toDashboard": {
+      "title": "Returning to the classic dashboard",
+      "description": "Rebuilding your panels and metrics.",
+      "steps": {
+        "first": "Saving your preference",
+        "second": "Loading your metrics",
+        "third": "Restoring the panels",
+        "fourth": "Assembling the dashboard",
+        "fifth": "Ready"
+      }
+    }
   }
 }
