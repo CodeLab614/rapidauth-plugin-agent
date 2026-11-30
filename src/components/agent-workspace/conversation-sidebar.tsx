@@ -1,167 +1,99 @@
 'use client';
 
 import type * as React from 'react';
-import { useState } from 'react';
-import { MessageSquare, SquarePen, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
-import { ConfirmDialog } from '@/components/dashboard/confirm-dialog';
-import { StatusNotice } from '@/components/status-notice';
-import { Button } from '@/components/ui/button';
+import { useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
+import { KeyRound, MessageSquare, SquarePen } from 'lucide-react';
+import {
+  AppSidebar,
+  AppSidebarFooter,
+  AppSidebarHeader,
+  AppSidebarItem,
+  AppSidebarNav,
+  AppSidebarThemeSelector,
+} from '@/components/dashboard/app-sidebar';
+import { Sidebar, useSidebar } from '@/components/ui/sidebar';
 import type { Locale } from '@/lib/i18n/locale';
-import { cn } from '@/lib/utils';
-import { deleteConversationAction } from '../../actions/conversations';
 import type { ConversationSummary } from '../../actions/conversations';
+import { getConversationPath } from '../../chat/get-conversation-path';
 import { agentMessages } from '../../messages';
 
-// Row of RapidAuth's AppSidebarItem (44 px, 12 px radius, muted text, sidebar-accent when active).
-// The core only renders AppSidebarItem inside AppSidebar and as a route link, so the row is
-// mirrored here for conversations, which are selections rather than routes.
-const SIDEBAR_ROW_CLASSES =
-  'relative flex h-11 shrink-0 items-center gap-3 rounded-[12px] px-3.5 select-none text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-muted-foreground not-data-[active=true]:hover:bg-muted hover:text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-foreground';
+// Dashboard home, which is the new-chat screen while the agent view is active.
+const NEW_CHAT_PATH = '/dashboard';
 
-// Props accepted by the AI Agent conversations panel.
+// Agent settings page with the provider keys.
+const AGENT_SETTINGS_PATH = '/dashboard/extensions/agent';
+
+// Lets a long conversation title shrink and end with an ellipsis inside AppSidebarItem.
+const TRUNCATED_ITEM_CLASS = '[&>[data-sidebar-fade]]:min-w-0 [&>[data-sidebar-fade]]:truncate';
+
+// Props of the agent view sidebar.
 export interface ConversationSidebarProps {
   locale: Locale;
   conversations: ConversationSummary[];
-  activeConversationId: string | null;
-  onNewChat: () => void;
-  onSelectConversation: (conversationId: string) => void;
-  onConversationDeleted: (conversationId: string) => void;
-  onNavigate?: () => void;
 }
 
 /**
- * Conversations panel laid out like RapidAuth's main sidebar: the same padding,
- * a 40 px heading, rows 6 px apart with the AppSidebarItem look (new chat
- * first, then each saved conversation) and a confirmed delete per row.
+ * Sidebar of the agent view, built from RapidAuth's own AppSidebar pieces: the
+ * brand with its collapse button, a new-chat item, one AppSidebarItem per
+ * saved conversation (each has its own route, so the current one is marked),
+ * and the provider keys link with the theme selector at the bottom. Like the
+ * dashboard navigation, it renders inside the mobile sheet below 768 px and
+ * closes it after a link is followed.
  */
 export function ConversationSidebar({
   locale,
   conversations,
-  activeConversationId,
-  onNewChat,
-  onSelectConversation,
-  onConversationDeleted,
-  onNavigate,
 }: ConversationSidebarProps): React.JSX.Element {
   const copy = agentMessages[locale];
-  const [pendingDelete, setPendingDelete] = useState<ConversationSummary | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const pathname = usePathname();
+  const { isMobile, setOpenMobile } = useSidebar();
+  const firstPathRef = useRef(true);
 
-  const handleConfirmDelete = async () => {
-    if (!pendingDelete) {
+  useEffect(() => {
+    if (firstPathRef.current) {
+      firstPathRef.current = false;
       return;
     }
+    setOpenMobile(false);
+    // Only a new pathname closes the sheet.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
-    setErrorMessage(null);
-    try {
-      const result = await deleteConversationAction({
-        conversationId: pendingDelete.id,
-      });
-      if (result.response === 'error') {
-        setErrorMessage(result.message);
-        return;
-      }
-
-      toast.success(result.message);
-      onConversationDeleted(pendingDelete.id);
-    } catch {
-      setErrorMessage(copy.errors.unexpected);
-    }
-  };
-
-  const deleteDescription = pendingDelete
-    ? copy.workspace.confirmDelete.description.replace('{title}', pendingDelete.title)
-    : '';
-
-  return (
-    <div className="flex h-full min-h-0 flex-col px-[18px] pt-6 pb-[18px] text-sidebar-foreground">
-      <h2 className="flex h-10 shrink-0 items-center pl-2.5 text-xl font-medium tracking-[-0.02em]">
-        {copy.workspace.conversationsHeading}
-      </h2>
-
-      <nav
+  const panel = (
+    <AppSidebar className={isMobile ? 'h-full w-full rounded-none' : undefined}>
+      <AppSidebarHeader />
+      <AppSidebarNav
         aria-label={copy.workspace.conversationsHeading}
-        className="mt-12 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto"
+        className="min-h-0 flex-1 overflow-y-auto"
       >
-        <button
-          type="button"
-          className={cn(SIDEBAR_ROW_CLASSES, 'w-full cursor-pointer text-left')}
-          onClick={() => {
-            onNewChat();
-            onNavigate?.();
-          }}
-        >
-          <span className="inline-flex shrink-0 [&_svg]:size-5">
-            <SquarePen aria-hidden="true" strokeWidth={1.5} />
-          </span>
-          <span className="truncate">{copy.workspace.newChat}</span>
-        </button>
+        <AppSidebarItem href={NEW_CHAT_PATH} exact icon={<SquarePen strokeWidth={1.5} />}>
+          {copy.workspace.newChat}
+        </AppSidebarItem>
+        {conversations.map((item) => (
+          <AppSidebarItem
+            key={item.id}
+            href={getConversationPath(item.id)}
+            exact
+            icon={<MessageSquare strokeWidth={1.5} />}
+            className={TRUNCATED_ITEM_CLASS}
+          >
+            {item.title}
+          </AppSidebarItem>
+        ))}
+      </AppSidebarNav>
+      <AppSidebarFooter>
+        <AppSidebarItem href={AGENT_SETTINGS_PATH} exact icon={<KeyRound strokeWidth={1.5} />}>
+          {copy.workspace.providerKeys}
+        </AppSidebarItem>
+        <AppSidebarThemeSelector />
+      </AppSidebarFooter>
+    </AppSidebar>
+  );
 
-        {errorMessage ? <StatusNotice tone="error" title={errorMessage} /> : null}
-
-        {conversations.length === 0 ? (
-          <p className="px-3.5 py-2 text-sm text-muted-foreground">
-            {copy.workspace.emptyConversations}
-          </p>
-        ) : (
-          conversations.map((item) => {
-            const isActive = item.id === activeConversationId;
-            return (
-              <div
-                key={item.id}
-                data-active={isActive ? 'true' : undefined}
-                className={cn(SIDEBAR_ROW_CLASSES, 'group/conversation pr-1.5')}
-              >
-                <button
-                  type="button"
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={() => {
-                    onSelectConversation(item.id);
-                    onNavigate?.();
-                  }}
-                  className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-3 text-left outline-none"
-                >
-                  <span className="inline-flex shrink-0 [&_svg]:size-5">
-                    <MessageSquare aria-hidden="true" strokeWidth={1.5} />
-                  </span>
-                  <span className="truncate">{item.title}</span>
-                </button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={copy.workspace.deleteConversationAria.replace('{title}', item.title)}
-                  className="text-muted-foreground opacity-0 group-hover/conversation:opacity-100 hover:text-destructive focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-                  onClick={() => {
-                    setErrorMessage(null);
-                    setPendingDelete(item);
-                  }}
-                >
-                  <Trash2 strokeWidth={1.5} />
-                </Button>
-              </div>
-            );
-          })
-        )}
-      </nav>
-
-      <ConfirmDialog
-        open={pendingDelete !== null}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen) {
-            setPendingDelete(null);
-          }
-        }}
-        tone="danger"
-        icon={Trash2}
-        title={copy.workspace.confirmDelete.title}
-        description={deleteDescription}
-        confirmLabel={copy.workspace.confirmDelete.confirm}
-        cancelLabel={copy.workspace.confirmDelete.cancel}
-        loadingLabel={copy.workspace.confirmDelete.loading}
-        onConfirm={handleConfirmDelete}
-      />
-    </div>
+  return isMobile ? (
+    <Sidebar>{panel}</Sidebar>
+  ) : (
+    <div className="hidden h-full md:flex">{panel}</div>
   );
 }

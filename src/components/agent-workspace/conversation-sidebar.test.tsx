@@ -1,33 +1,41 @@
 import type { ComponentProps } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ConfirmDialog } from '@/components/dashboard/confirm-dialog';
+import {
+  AppSidebar,
+  AppSidebarFooter,
+  AppSidebarHeader,
+  AppSidebarItem,
+  AppSidebarNav,
+  AppSidebarThemeSelector,
+} from '@/components/dashboard/app-sidebar';
+import { Sidebar } from '@/components/ui/sidebar';
 import type { ConversationSummary } from '../../actions/conversations';
 import { agentMessages } from '../../messages';
+import { findAll, mountComponent } from '../../testing/react-hook-runtime';
 import { ConversationSidebar } from './conversation-sidebar';
 
 const mocks = vi.hoisted(() => ({
-  refresh: vi.fn(),
-  captureDialog: vi.fn<(props: ComponentProps<typeof ConfirmDialog>) => void>(),
-  deleteConversationAction: vi.fn(),
-  setDashboardViewAction: vi.fn(),
+  pathname: '/dashboard',
+  isMobile: false,
+  setOpenMobile: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh: mocks.refresh }),
+vi.mock('react', async () => (await import('../../testing/react-hook-runtime')).reactMock);
+vi.mock('next/navigation', () => ({ usePathname: () => mocks.pathname }));
+vi.mock('@/components/ui/sidebar', () => ({
+  Sidebar: () => null,
+  useSidebar: () => ({ isMobile: mocks.isMobile, setOpenMobile: mocks.setOpenMobile }),
 }));
-vi.mock('@/components/dashboard/confirm-dialog', () => ({
-  ConfirmDialog: (props: ComponentProps<typeof ConfirmDialog>) => {
-    mocks.captureDialog(props);
-    return null;
-  },
-}));
-vi.mock('../../actions/conversations', () => ({
-  deleteConversationAction: mocks.deleteConversationAction,
-  setDashboardViewAction: mocks.setDashboardViewAction,
+vi.mock('@/components/dashboard/app-sidebar', () => ({
+  AppSidebar: () => null,
+  AppSidebarFooter: () => null,
+  AppSidebarHeader: () => null,
+  AppSidebarItem: () => null,
+  AppSidebarNav: () => null,
+  AppSidebarThemeSelector: () => null,
 }));
 
-const sampleConversations: ConversationSummary[] = [
+const conversations: ConversationSummary[] = [
   {
     id: 'conv-1',
     title: 'Active users summary',
@@ -44,58 +52,87 @@ const sampleConversations: ConversationSummary[] = [
   },
 ];
 
+/** Reads the props of every AppSidebarItem in the rendered tree. */
+function itemProps(tree: unknown) {
+  return findAll(tree as never, AppSidebarItem).map(
+    (element) => element.props as ComponentProps<typeof AppSidebarItem>,
+  );
+}
+
 describe('ConversationSidebar', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.pathname = '/dashboard';
+    mocks.isMobile = false;
   });
 
   it.each(['en', 'es'] as const)(
-    'renders the panel heading, new chat action, empty hint and closed ConfirmDialog in %s',
+    'renders new chat, one linked item per conversation and the footer in %s',
     (locale) => {
-      const html = renderToStaticMarkup(
-        <ConversationSidebar
-          locale={locale}
-          conversations={[]}
-          activeConversationId={null}
-          onNewChat={vi.fn()}
-          onSelectConversation={vi.fn()}
-          onConversationDeleted={vi.fn()}
-        />,
-      );
       const { workspace } = agentMessages[locale];
+      const { current } = mountComponent(ConversationSidebar, { locale, conversations });
+      const items = itemProps(current);
 
-      expect(html).toContain(workspace.newChat);
-      expect(html).toContain(workspace.conversationsHeading);
-      expect(html).toContain(workspace.emptyConversations);
-      expect(mocks.captureDialog).toHaveBeenCalledWith(
-        expect.objectContaining({
-          open: false,
-          tone: 'danger',
-          title: workspace.confirmDelete.title,
-          confirmLabel: workspace.confirmDelete.confirm,
-          cancelLabel: workspace.confirmDelete.cancel,
-        }),
-      );
+      expect(items.map((item) => item.href)).toEqual([
+        '/dashboard',
+        '/dashboard/extensions/agent/chat/conv-1',
+        '/dashboard/extensions/agent/chat/conv-2',
+        '/dashboard/extensions/agent',
+      ]);
+      expect(items[0].children).toBe(workspace.newChat);
+      expect(items[1].children).toBe('Active users summary');
+      expect(items[3].children).toBe(workspace.providerKeys);
+      expect(items.every((item) => item.exact)).toBe(true);
+      expect(findAll(current, AppSidebarHeader)).toHaveLength(1);
+      expect(findAll(current, AppSidebarFooter)).toHaveLength(1);
+      expect(findAll(current, AppSidebarThemeSelector)).toHaveLength(1);
+      expect(findAll(current, AppSidebarNav)[0].props).toMatchObject({
+        'aria-label': workspace.conversationsHeading,
+      });
     },
   );
 
-  it('renders saved conversations, highlights the active conversation, and labels delete actions', () => {
-    const html = renderToStaticMarkup(
-      <ConversationSidebar
-        locale="en"
-        conversations={sampleConversations}
-        activeConversationId="conv-1"
-        onNewChat={vi.fn()}
-        onSelectConversation={vi.fn()}
-        onConversationDeleted={vi.fn()}
-      />,
-    );
+  it('renders only the fixed items without conversations', () => {
+    const { current } = mountComponent(ConversationSidebar, {
+      locale: 'en' as const,
+      conversations: [],
+    });
+    expect(itemProps(current)).toHaveLength(2);
+  });
 
-    expect(html).toContain('Active users summary');
-    expect(html).toContain('Recent sign-in failures');
-    expect(html).toContain('aria-current="page"');
-    expect(html).toContain(
-      agentMessages.en.workspace.deleteConversationAria.replace('{title}', 'Active users summary'),
-    );
+  it('wraps the panel in a desktop container on wide screens', () => {
+    const { current } = mountComponent(ConversationSidebar, {
+      locale: 'en' as const,
+      conversations,
+    });
+    expect(findAll(current, Sidebar)).toHaveLength(0);
+    expect(findAll(current, AppSidebar)[0].props).toMatchObject({ className: undefined });
+  });
+
+  it('renders the panel inside the mobile sheet on narrow screens', () => {
+    mocks.isMobile = true;
+    const { current } = mountComponent(ConversationSidebar, {
+      locale: 'en' as const,
+      conversations,
+    });
+    expect(findAll(current, Sidebar)).toHaveLength(1);
+    expect(findAll(current, AppSidebar)[0].props).toMatchObject({
+      className: 'h-full w-full rounded-none',
+    });
+  });
+
+  it('closes the mobile sheet only after the pathname changes', () => {
+    const mounted = mountComponent(ConversationSidebar, {
+      locale: 'en' as const,
+      conversations,
+    });
+    expect(mocks.setOpenMobile).not.toHaveBeenCalled();
+
+    mounted.rerender();
+    expect(mocks.setOpenMobile).not.toHaveBeenCalled();
+
+    mocks.pathname = '/dashboard/extensions/agent/chat/conv-1';
+    mounted.rerender();
+    expect(mocks.setOpenMobile).toHaveBeenCalledWith(false);
   });
 });

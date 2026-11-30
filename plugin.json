@@ -15,6 +15,12 @@
       "source": "src/page.tsx"
     },
     {
+      "kind": "page",
+      "surface": "dashboard",
+      "path": "chat/[conversationId]",
+      "source": "src/conversation-page.tsx"
+    },
+    {
       "kind": "api",
       "path": "chat",
       "methods": ["POST"],

@@ -47,13 +47,7 @@
     "hideKey": "Hide API key",
     "testButton": "Connect key",
     "testingButton": "Connecting…",
-    "verifiedTitle": "Key verified",
-    "verifiedDescription": "Key {masked} is valid for {provider}. Choose a default model to save.",
-    "modelLabel": "Default model",
-    "modelPlaceholder": "Select a model",
-    "saveButton": "Save key",
-    "savingButton": "Saving…",
-    "cancelButton": "Cancel"
+    "modelLabel": "Default model"
   },
   "saved": {
     "title": "Connected providers",
@@ -62,14 +56,7 @@
     "emptyDescription": "Connect an API key on the left to unlock the AI Agent workspace.",
     "connectedBadge": "Connected",
     "maskedPrefix": "••••",
-    "activeModelLabel": "Default model",
     "keyMismatchBadge": "Key mismatch",
-    "changeModelButton": "Change model",
-    "loadingModelsButton": "Loading models…",
-    "modelSelectLabel": "Default model",
-    "saveModelButton": "Save model",
-    "savingModelButton": "Saving…",
-    "cancelButton": "Cancel",
     "removeButton": "Remove",
     "confirmRemove": {
       "title": "Remove {provider} key?",
@@ -87,8 +74,6 @@
     "agentOption": "AI Agent",
     "activeDashboard": "Classic dashboard active",
     "activeAgent": "AI Agent view active",
-    "switchToAgent": "Switch to AI Agent view",
-    "switchToDashboard": "Switch to classic dashboard",
     "switching": "Switching view…",
     "requiresProviderTitle": "Connect a provider first",
     "requiresProviderDescription": "Add at least one AI provider key below before switching to the AI Agent view."
@@ -99,10 +84,6 @@
     "backToDashboard": "Classic dashboard",
     "providerKeys": "Provider keys",
     "conversationsHeading": "Conversations",
-    "emptyConversations": "No conversations yet. Start a new chat to see your history here.",
-    "openMenu": "Open conversations menu",
-    "menuTitle": "Conversations",
-    "menuDescription": "Switch between saved chats or return to the classic dashboard.",
     "deleteConversationAria": "Delete conversation {title}",
     "confirmDelete": {
       "title": "Delete conversation?",

@@ -12,6 +12,7 @@ Guidelines for engineers and AI coding agents working in
 - **Dashboard route**: `/dashboard/extensions/agent`
 - **Streaming chat API route**: `POST /api/extensions/agent/chat`
 - **Dictation API route**: `POST /api/extensions/agent/transcribe`
+- **Conversation route**: `/dashboard/extensions/agent/chat/[conversationId]`
 - **Alternative dashboard view**: `src/dashboard-view.tsx` (`User.dashboardView`
   = `"dashboard"` | `"agent"`)
 - **Required host environment variables**: `AGENT_GATEWAY_URL`,
@@ -158,7 +159,8 @@ the browser stream emits two guided-action events parsed by
    transcription, automatic stop on send/switch/unmount, and localized
    permission/device error notices) with zero extra dependencies or audio
    servers.
-5. **`0.5.0`**: The agent view renders RapidAuth's own `DashboardShell` and
+5. **`0.5.0`**: The agent view replaces the main sidebar with a conversations
+   `AppSidebar` (one route per conversation) next to RapidAuth's `Header`, and
    requires a connected provider key; provider, model and reasoning are chosen
    in the chat. Dictation replaces the Web Speech API (it failed in
    Electron-based browsers, Arc and Brave) with microphone capture sent to

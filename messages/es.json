@@ -47,13 +47,7 @@
     "hideKey": "Ocultar clave de API",
     "testButton": "Conectar clave",
     "testingButton": "Conectando…",
-    "verifiedTitle": "Clave verificada",
-    "verifiedDescription": "La clave {masked} es válida para {provider}. Elige un modelo predeterminado para guardarla.",
-    "modelLabel": "Modelo predeterminado",
-    "modelPlaceholder": "Selecciona un modelo",
-    "saveButton": "Guardar clave",
-    "savingButton": "Guardando…",
-    "cancelButton": "Cancelar"
+    "modelLabel": "Modelo predeterminado"
   },
   "saved": {
     "title": "Proveedores conectados",
@@ -62,14 +56,7 @@
     "emptyDescription": "Conecta una clave de API para desbloquear el espacio del Agente de IA.",
     "connectedBadge": "Conectado",
     "maskedPrefix": "••••",
-    "activeModelLabel": "Modelo predeterminado",
     "keyMismatchBadge": "Clave desfasada",
-    "changeModelButton": "Cambiar modelo",
-    "loadingModelsButton": "Cargando modelos…",
-    "modelSelectLabel": "Modelo predeterminado",
-    "saveModelButton": "Guardar modelo",
-    "savingModelButton": "Guardando…",
-    "cancelButton": "Cancelar",
     "removeButton": "Eliminar",
     "confirmRemove": {
       "title": "¿Eliminar la clave de {provider}?",
@@ -87,8 +74,6 @@
     "agentOption": "Agente de IA",
     "activeDashboard": "Panel clásico activo",
     "activeAgent": "Vista de Agente de IA activa",
-    "switchToAgent": "Cambiar a vista de Agente de IA",
-    "switchToDashboard": "Cambiar al panel clásico",
     "switching": "Cambiando vista…",
     "requiresProviderTitle": "Conecta un proveedor primero",
     "requiresProviderDescription": "Agrega al menos una clave de proveedor de IA abajo antes de activar la vista del Agente de IA."
@@ -99,10 +84,6 @@
     "backToDashboard": "Dashboard clásico",
     "providerKeys": "Claves de proveedor",
     "conversationsHeading": "Conversaciones",
-    "emptyConversations": "Aún no hay conversaciones. Inicia un nuevo chat para ver tu historial aquí.",
-    "openMenu": "Abrir menú de conversaciones",
-    "menuTitle": "Conversaciones",
-    "menuDescription": "Cambia entre chats guardados o vuelve al panel clásico.",
     "deleteConversationAria": "Eliminar conversación {title}",
     "confirmDelete": {
       "title": "¿Eliminar conversación?",

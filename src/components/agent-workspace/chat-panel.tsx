@@ -4,7 +4,7 @@ import type * as React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowUp, KeyRound, PanelLeft, Square } from 'lucide-react';
+import { ArrowUp, KeyRound, Square, Trash2 } from 'lucide-react';
 import { Panel } from '@/components/panel';
 import { PanelHeading } from '@/components/panel-heading';
 import { StatusNotice } from '@/components/status-notice';
@@ -59,7 +59,7 @@ export interface ChatPanelProps {
   initialPendingActions?: PendingActionSummary[];
   isLoadingConversation?: boolean;
   loadError?: string | null;
-  onOpenConversations?: () => void;
+  onDeleteConversation?: () => void;
   onConversationUpsert: (summary: ConversationSummary) => void;
   onMessagesChange: React.Dispatch<React.SetStateAction<ConversationMessageItem[]>>;
 }
@@ -81,7 +81,7 @@ export function ChatPanel({
   initialPendingActions = EMPTY_PENDING_ACTIONS,
   isLoadingConversation = false,
   loadError = null,
-  onOpenConversations,
+  onDeleteConversation,
   onConversationUpsert,
   onMessagesChange,
 }: ChatPanelProps): React.JSX.Element {
@@ -340,22 +340,22 @@ export function ChatPanel({
   return (
     <Panel className="flex min-h-0 min-w-0 flex-1 flex-col p-0">
       <header className="flex shrink-0 flex-col gap-2.5 px-5 pt-5 pb-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          {onOpenConversations ? (
-            <Button
-              type="button"
-              variant="piece"
-              size="icon-lg"
-              aria-label={copy.workspace.openMenu}
-              className="lg:hidden"
-              onClick={onOpenConversations}
-            >
-              <PanelLeft strokeWidth={1.5} />
-            </Button>
-          ) : null}
+        <div className="flex min-w-0 items-start gap-2">
           <div className="min-w-0 flex-1 [&_h2]:truncate">
             <PanelHeading title={headerTitle} description={copy.workspace.chatDescription} />
           </div>
+          {onDeleteConversation ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={copy.workspace.deleteConversationAria.replace('{title}', headerTitle)}
+              className="text-muted-foreground hover:text-destructive"
+              onClick={onDeleteConversation}
+            >
+              <Trash2 strokeWidth={1.5} />
+            </Button>
+          ) : null}
         </div>
 
         <ChatModelControls

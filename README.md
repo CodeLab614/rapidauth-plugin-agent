@@ -20,12 +20,18 @@ Version `0.5.0` targets RapidAuth `>=2.12.0 <3.0.0` (`coreRange.since: "2.12.0"`
 - **Alternative dashboard view (`dashboardView`)**: Contributes
   [`src/dashboard-view.tsx`](src/dashboard-view.tsx) backed by
   `User.dashboardView` (`"dashboard"` | `"agent"`). When `"agent"` is active,
-  the view keeps RapidAuth's own `DashboardShell` (sidebar, breadcrumb, command
-  palette, account menu and theme) and replaces only the `/dashboard` home with
-  the conversational workspace: a `PageHeader`, a conversations `Panel` and a
-  chat `Panel` with live Provider, Model and Reasoning selectors, microphone
-  dictation, inline action confirmation cards, one-time sensitive output
-  banners, and a header action to return to the classic dashboard. The view can
+  the whole layout changes: the main dashboard sidebar is replaced by a
+  conversations sidebar built with RapidAuth's own `AppSidebar` pieces (brand
+  and collapse button, **New chat**, one `AppSidebarItem` per conversation,
+  provider keys and the theme selector), next to RapidAuth's `Header`
+  (breadcrumb, Go to, account menu) and `CommandPalette`. Each conversation has
+  its own route, `/dashboard/extensions/agent/chat/[conversationId]`, so the
+  sidebar marks it and the link can be reloaded or shared. The chat shows a
+  `PageHeader`, Provider, Model and Reasoning selectors (the filter piece with
+  the language selector's radio menu), microphone dictation, inline action
+  confirmation cards, one-time sensitive output banners, a delete action and a
+  header action to return to the classic dashboard. The agent replies in the
+  language saved on the user's profile (`User.locale`). The view can
   only be activated once at least one provider key is connected.
 - **Animated view switch**: Switching between the classic dashboard and the
   agent view shows a full-screen transition of about five seconds: a GSAP-driven

@@ -136,7 +136,7 @@ describe('ChatPanel', () => {
     expect(html).toContain('How many users signed up today?');
     expect(html).toContain('There are 12 active users in total.');
     expect(html).toContain(chat.userLabel);
-    expect(html).not.toContain(agentMessages.en.workspace.openMenu);
+    expect(html).not.toContain('lucide-trash');
     expect(html).toContain(chat.assistantLabel);
     expect(html).toContain(chat.toolDone.replace('{tool}', 'get_users_summary'));
     expect(html).toContain(chat.toolError.replace('{tool}', 'get_system_logs'));
@@ -214,20 +214,27 @@ describe('ChatPanel', () => {
     expect(html).toContain(chat.cancelActionButton);
   });
 
-  it('shows the conversations button for narrow screens when the workspace provides it', () => {
-    const html = renderToStaticMarkup(
-      <ChatPanel
-        locale="es"
-        gatewayReady
-        keys={sampleKeys}
-        conversationId={null}
-        messages={[]}
-        onOpenConversations={vi.fn()}
-        onConversationUpsert={vi.fn()}
-        onMessagesChange={vi.fn()}
-      />,
-    );
+  it('shows the delete button only when the workspace provides onDeleteConversation', () => {
+    const render = (onDeleteConversation?: () => void) =>
+      renderToStaticMarkup(
+        <ChatPanel
+          locale="es"
+          gatewayReady
+          keys={sampleKeys}
+          conversationId="conv-1"
+          conversationTitle="Resumen"
+          messages={[]}
+          onDeleteConversation={onDeleteConversation}
+          onConversationUpsert={vi.fn()}
+          onMessagesChange={vi.fn()}
+        />,
+      );
 
-    expect(html).toContain(`aria-label="${agentMessages.es.workspace.openMenu}"`);
+    const withDelete = render(vi.fn());
+    expect(withDelete).toContain(
+      `aria-label="${agentMessages.es.workspace.deleteConversationAria.replace('{title}', 'Resumen')}"`,
+    );
+    expect(withDelete).toContain('lucide-trash');
+    expect(render()).not.toContain('lucide-trash');
   });
 });

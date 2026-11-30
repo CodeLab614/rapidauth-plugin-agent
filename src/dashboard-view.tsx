@@ -1,6 +1,5 @@
 import type * as React from 'react';
 import { cookies } from 'next/headers';
-import { DashboardShell } from '@/components/dashboard';
 import { SIDEBAR_STATE_COOKIE, readSidebarOpen } from '@/helpers/read-sidebar-open';
 import { getSession } from '@/lib/auth';
 import type { Locale } from '@/lib/i18n/locale';
@@ -14,7 +13,7 @@ import { prisma } from '@/lib/prisma';
 import packageJson from '@/package.json';
 import { readAgentWorkspaceState } from './chat/read-workspace-state';
 import type { AgentWorkspaceState } from './chat/read-workspace-state';
-import { AgentWorkspaceShell } from './components/agent-workspace/agent-workspace-shell';
+import { AgentDashboardShell } from './components/agent-workspace/agent-dashboard-shell';
 
 // Preference value stored on User.dashboardView when the agent view is active.
 const AGENT_DASHBOARD_VIEW = 'agent';
@@ -45,10 +44,10 @@ async function isActive(user: { id: string }): Promise<boolean> {
 }
 
 /**
- * Server Component shell for the AI Agent dashboard view. It keeps RapidAuth's
- * own `DashboardShell` (sidebar, breadcrumb, command palette, account menu and
- * theme) so the agent looks like the rest of the dashboard, and swaps only the
- * `/dashboard` home for the conversational workspace.
+ * Server Component shell for the AI Agent dashboard view. The whole layout
+ * changes: the main dashboard sidebar is replaced by the conversations sidebar
+ * (RapidAuth's AppSidebar), while the header, command palette and theme stay
+ * RapidAuth's own. It loads the workspace state and the shell data on the server.
  */
 async function Shell({
   children,
@@ -66,18 +65,18 @@ async function Shell({
   ]);
 
   return (
-    <DashboardShell
+    <AgentDashboardShell
       user={user}
       version={packageJson.version}
       hasAdminAccess={hasAdminAccess}
       monitorOff={getMonitorMode() === 'off'}
-      defaultSidebarOpen={readSidebarOpen(cookieStore.get(SIDEBAR_STATE_COOKIE)?.value)}
       pluginNavigation={getPluginNavigationItems(resolvedLocale, session)}
+      defaultSidebarOpen={readSidebarOpen(cookieStore.get(SIDEBAR_STATE_COOKIE)?.value)}
+      locale={resolvedLocale}
+      initialState={workspaceState}
     >
-      <AgentWorkspaceShell locale={resolvedLocale} initialState={workspaceState}>
-        {children}
-      </AgentWorkspaceShell>
-    </DashboardShell>
+      {children}
+    </AgentDashboardShell>
   );
 }
 
