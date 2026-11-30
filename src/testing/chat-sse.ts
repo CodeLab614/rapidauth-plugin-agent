@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import type { ActionDescriptor } from '@/lib/action-catalog/types';
 import type { ChatSseEvent } from '../gateway/chat-stream';
 
 // Finish event that ends a mocked gateway stream normally.
@@ -35,4 +37,43 @@ export function parseSseFrames(text: string): { event: string; data: unknown }[]
         data: JSON.parse(dataLine.replace(/^data:\s*/, '')),
       };
     });
+}
+
+// Gateway configuration that reads as ready in route tests.
+export const configuredGateway = {
+  configured: true as const,
+  config: {
+    baseUrl: 'https://gateway.example.com',
+    token: 'secret-gateway-token-1234',
+    publicKeyPem: '-----BEGIN PUBLIC KEY-----\nTEST\n-----END PUBLIC KEY-----',
+    keyFingerprint: 'a'.repeat(64),
+  },
+};
+
+/** Builds a tool catalog with the single read action `users.list`. */
+export function makeUsersListCatalog() {
+  return {
+    definitions: [
+      {
+        name: 'users.list',
+        description: 'Lists users.',
+        inputSchema: { type: 'object', properties: {} },
+      },
+    ],
+    byName: new Map<string, ActionDescriptor>([
+      [
+        'users.list',
+        {
+          name: 'users.list',
+          description: 'Lists users.',
+          schema: z.object({}),
+          roles: ['admin'],
+          effect: 'read',
+          confirmation: false,
+          sensitive: { input: [], output: [] },
+          run: async () => ({ total: 5 }),
+        },
+      ],
+    ]),
+  };
 }

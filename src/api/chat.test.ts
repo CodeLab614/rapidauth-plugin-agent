@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { z } from 'zod';
 import type { ActionDescriptor } from '@/lib/action-catalog/types';
-import { makeRequest, parseSseFrames, stopFinish, yieldEvents } from '../testing/chat-sse';
+import {
+  configuredGateway,
+  makeRequest,
+  makeUsersListCatalog,
+  parseSseFrames,
+  stopFinish,
+  yieldEvents,
+} from '../testing/chat-sse';
 import { formatSseEvent, POST } from './chat';
 
 const mocks = vi.hoisted(() => ({
@@ -56,16 +62,6 @@ vi.mock('@/lib/prisma', () => ({
   },
 }));
 
-const configuredGateway = {
-  configured: true as const,
-  config: {
-    baseUrl: 'https://gateway.example.com',
-    token: 'secret-gateway-token-1234',
-    publicKeyPem: '-----BEGIN PUBLIC KEY-----\nTEST\n-----END PUBLIC KEY-----',
-    keyFingerprint: 'a'.repeat(64),
-  },
-};
-
 describe('api/chat', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -75,30 +71,7 @@ describe('api/chat', () => {
     mocks.getRequestLocale.mockResolvedValue('en');
     mocks.readGatewayConfig.mockReturnValue(configuredGateway);
     mocks.deleteManyPendingActions.mockResolvedValue({ count: 0 });
-    mocks.getAgentToolCatalog.mockReturnValue({
-      definitions: [
-        {
-          name: 'users.list',
-          description: 'Lists users.',
-          inputSchema: { type: 'object', properties: {} },
-        },
-      ],
-      byName: new Map<string, ActionDescriptor>([
-        [
-          'users.list',
-          {
-            name: 'users.list',
-            description: 'Lists users.',
-            schema: z.object({}),
-            roles: ['admin'],
-            effect: 'read',
-            confirmation: false,
-            sensitive: { input: [], output: [] },
-            run: async () => ({ total: 5 }),
-          },
-        ],
-      ]),
-    });
+    mocks.getAgentToolCatalog.mockReturnValue(makeUsersListCatalog());
   });
 
   it('formats SSE frames and rejects invalid auth, payload, config, conversation, key, and unexpected errors', async () => {
@@ -509,5 +482,53 @@ describe('api/chat', () => {
     expect(mocks.reportError).toHaveBeenCalledWith(expect.any(Error), {
       area: 'agent.chat.stream',
     });
+  });
+
+  it('opens secure cards for UI tools without running anything and keeps the model blind', async () => {
+    mocks.findFirstKey.mockResolvedValue({
+      provider: 'anthropic',
+      encryptedKey: 'cipher',
+      defaultModel: 'claude-sonnet-4-5',
+    });
+    mocks.createConversation.mockResolvedValue({
+      id: 'conv-card',
+      title: 'Card',
+      provider: 'anthropic',
+      model: 'claude-sonnet-4-5',
+    });
+    mocks.createMessage.mockResolvedValue({ id: 'msg-a' });
+    const requests: { tools: { name: string }[]; messages: unknown[] }[] = [];
+    const record = (_cfg: unknown, req: (typeof requests)[number]) =>
+      requests.push({ tools: req.tools, messages: [...req.messages] });
+    const toolCall = {
+      event: 'tool-call' as const,
+      data: { toolCallId: 'tc-ui', toolName: 'ui_enable_two_factor', input: {} },
+    };
+    mocks.streamChatWithGateway
+      .mockImplementationOnce((...args: [unknown, (typeof requests)[number]]) => {
+        record(...args);
+        return yieldEvents([toolCall]);
+      })
+      .mockImplementationOnce((...args: [unknown, (typeof requests)[number]]) => {
+        record(...args);
+        return yieldEvents([{ event: 'text-delta', data: { delta: 'Complete it.' } }, stopFinish]);
+      });
+
+    const frames = parseSseFrames(
+      await (await POST(makeRequest({ message: 'Turn on 2FA' }))).text(),
+    );
+
+    expect(frames[1]).toEqual({
+      event: 'secure-card',
+      data: { toolCallId: 'tc-ui', card: 'enableTwoFactor' },
+    });
+    expect(requests[0].tools).toHaveLength(6);
+    expect(requests[0].tools.map((tool) => tool.name)).toContain('ui_delete_account');
+    expect(requests[1].messages.at(-1)).toMatchObject({
+      role: 'tool',
+      toolCallId: 'tc-ui',
+      result: { status: 'card_opened' },
+    });
+    expect(mocks.prepareOrExecuteToolCall).not.toHaveBeenCalled();
   });
 });

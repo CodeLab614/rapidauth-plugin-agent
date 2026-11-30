@@ -123,6 +123,7 @@
     "thinking": "Thinking…",
     "toolRunning": "Checking {tool}…",
     "toolDone": "Checked {tool}",
+    "toolCardOpened": "Opened {tool}",
     "toolError": "Could not check {tool}",
     "toolPendingConfirmation": "Waiting for confirmation: {tool}",
     "confirmationTitle": "Confirmation required",
@@ -270,6 +271,58 @@
     "profileListSessions": "your sessions",
     "sessionsRevoke": "closing a session",
     "sessionsRevokeSelected": "closing the selected sessions",
-    "sessionsRevokeOthers": "closing your other sessions"
+    "sessionsRevokeOthers": "closing your other sessions",
+    "uiEnableTwoFactor": "the two-step verification setup",
+    "uiDisableTwoFactor": "turning off two-step verification",
+    "uiChangePassword": "the password change",
+    "uiUploadAvatar": "the photo update",
+    "uiDeleteAccount": "the account deletion"
+  },
+  "secureCard": {
+    "enableTwoFactor": {
+      "title": "Turn on two-step verification",
+      "description": "Set it up here. Your password, codes and secret go straight to RapidAuth and never reach the assistant.",
+      "done": "Two-step verification is on.",
+      "cancelled": "Setup cancelled."
+    },
+    "disableTwoFactor": {
+      "title": "Turn off two-step verification",
+      "description": "Confirm your password here. It goes straight to RapidAuth and never reaches the assistant.",
+      "done": "Two-step verification is off.",
+      "cancelled": "Nothing changed."
+    },
+    "changePassword": {
+      "title": "Change your password",
+      "description": "Type your passwords here. They go straight to RapidAuth and never reach the assistant.",
+      "done": "Your password was changed.",
+      "cancelled": "Nothing changed."
+    },
+    "uploadAvatar": {
+      "title": "Update your photo",
+      "description": "Choose a file here. It goes straight to RapidAuth and never reaches the assistant.",
+      "done": "Your photo was updated.",
+      "cancelled": "Nothing changed."
+    },
+    "deleteAccount": {
+      "title": "Delete your account",
+      "description": "This removes your account for good. Your password and confirmation go straight to RapidAuth and never reach the assistant.",
+      "done": "Your account was deleted.",
+      "cancelled": "Your account was not deleted."
+    },
+    "steps": {
+      "password": {
+        "title": "Confirm your password",
+        "description": "RapidAuth asks for it before it creates your authenticator secret."
+      },
+      "scan": {
+        "title": "Scan and verify",
+        "description": "Scan the QR code with your authenticator app, then type the 6-digit code."
+      },
+      "backup": {
+        "title": "Save your backup codes",
+        "description": "Keep them somewhere safe. Each one works once if you lose your device."
+      }
+    },
+    "closeButton": "Close"
   }
 }

@@ -35,6 +35,12 @@ describe('ChatMessageList', () => {
               status: 'running',
             },
             { toolCallId: 't2', toolName: 'users_list', actionName: 'users.list', status: 'done' },
+            {
+              toolCallId: 't5',
+              toolName: 'ui_enable_two_factor',
+              actionName: 'ui.enableTwoFactor',
+              status: 'done',
+            },
             { toolCallId: 't3', toolName: 'get_logs', status: 'error' },
             {
               toolCallId: 't4',
@@ -55,6 +61,9 @@ describe('ChatMessageList', () => {
     );
     expect(html).toContain(
       chat.toolDone.replace('{tool}', agentMessages.es.actionLabels.usersList),
+    );
+    expect(html).toContain(
+      chat.toolCardOpened.replace('{tool}', agentMessages.es.actionLabels.uiEnableTwoFactor),
     );
     expect(html).toContain(chat.toolError.replace('{tool}', 'get logs'));
     expect(html).toContain(chat.toolPendingConfirmation.replace('{tool}', 'delete user'));

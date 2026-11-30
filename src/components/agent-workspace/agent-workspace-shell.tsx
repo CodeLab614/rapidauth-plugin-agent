@@ -14,6 +14,7 @@ import {
 } from '@/components/dashboard/page-header';
 import { Button } from '@/components/ui/button';
 import type { Locale } from '@/lib/i18n/locale';
+import type { DashboardViewUser } from '@/lib/plugins/dashboard-view-types';
 import { deleteConversationAction, getConversationAction } from '../../actions/conversations';
 import type { ConversationMessageItem, ConversationSummary } from '../../actions/conversations';
 import type { PendingActionSummary } from '../../actions/pending-actions';
@@ -34,6 +35,7 @@ const NEW_CHAT_ROUTE_KEY = 'new';
 // Props of the agent workspace inside the agent view frame.
 export interface AgentWorkspaceShellProps {
   locale: Locale;
+  user: DashboardViewUser;
   initialState: AgentWorkspaceState;
   conversations: ConversationSummary[];
   onConversationsChange: React.Dispatch<React.SetStateAction<ConversationSummary[]>>;
@@ -48,6 +50,7 @@ export interface AgentWorkspaceShellProps {
  */
 export function AgentWorkspaceShell({
   locale,
+  user,
   initialState,
   conversations,
   onConversationsChange,
@@ -197,6 +200,7 @@ export function AgentWorkspaceShell({
         conversationModel={activeConversation?.model ?? null}
         messages={messages}
         initialPendingActions={pendingActions}
+        user={{ name: user.name, avatar: user.avatar, hasPassword: initialState.hasPassword }}
         isLoadingConversation={isLoadingConversation}
         loadError={loadError}
         onDeleteConversation={

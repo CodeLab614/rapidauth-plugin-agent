@@ -42,6 +42,7 @@ const initialState: AgentWorkspaceState = {
   gatewayReady: true,
   keys: [],
   conversations: [conversation],
+  hasPassword: true,
 };
 
 const homeItem = { title: 'Home', href: '/dashboard', icon: () => null };

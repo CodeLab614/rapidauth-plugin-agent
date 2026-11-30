@@ -35,6 +35,8 @@ import { useConnectedModels } from './hooks/use-connected-models';
 import { PendingActionCard } from './pending-action-card';
 import { SensitiveOutputBanner } from './sensitive-output-banner';
 import { ModelPicker } from './model-picker';
+import { SecureCard, useSecureCards } from './secure-card';
+import type { SecureCardUser } from './secure-card';
 import { VoiceDictationButton } from './voice-dictation-button';
 
 // Endpoint serving streaming AI Agent conversations.
@@ -57,6 +59,8 @@ export interface ChatPanelProps {
   conversationModel?: string | null;
   messages: ConversationMessageItem[];
   initialPendingActions?: PendingActionSummary[];
+  // Name, avatar and password flag the secure cards need.
+  user: SecureCardUser;
   isLoadingConversation?: boolean;
   loadError?: string | null;
   onDeleteConversation?: () => void;
@@ -79,6 +83,7 @@ export function ChatPanel({
   conversationModel,
   messages,
   initialPendingActions = EMPTY_PENDING_ACTIONS,
+  user,
   isLoadingConversation = false,
   loadError = null,
   onDeleteConversation,
@@ -101,6 +106,7 @@ export function ChatPanel({
   const [resolvedPendingIds, setResolvedPendingIds] = useState<string[]>([]);
   const [sensitiveOutputs, setSensitiveOutputs] = useState<SensitiveOutputItem[]>([]);
   const [streamError, setStreamError] = useState<string | null>(null);
+  const { cards: secureCards, openCard } = useSecureCards();
   const abortControllerRef = useRef<AbortController | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -140,7 +146,13 @@ export function ChatPanel({
     if (container) {
       container.scrollTop = container.scrollHeight;
     }
-  }, [messages, streamingAssistant, visiblePendingActions.length, sensitiveOutputs.length]);
+  }, [
+    messages,
+    streamingAssistant,
+    visiblePendingActions.length,
+    sensitiveOutputs.length,
+    secureCards.length,
+  ]);
 
   const handleModelChange = (nextProvider: AgentProvider, modelId: string) => {
     setSelectedProvider(nextProvider);
@@ -260,6 +272,8 @@ export function ChatPanel({
               ? previous
               : [...previous, nextPending],
           );
+        } else if (sseEvent.event === 'secure-card') {
+          openCard(sseEvent.data.toolCallId, sseEvent.data.card);
         } else if (sseEvent.event === 'sensitive-output') {
           setSensitiveOutputs((previous) => mergeSensitiveOutputs(previous, sseEvent.data.items));
         } else if (sseEvent.event === 'error') {
@@ -399,7 +413,9 @@ export function ChatPanel({
         scrollContainerRef={scrollContainerRef}
         onSuggestionSelect={canCompose ? (suggestion) => setDraft(suggestion) : undefined}
       >
-        {sensitiveOutputs.length > 0 || visiblePendingActions.length > 0 ? (
+        {sensitiveOutputs.length > 0 ||
+        visiblePendingActions.length > 0 ||
+        secureCards.length > 0 ? (
           <>
             <SensitiveOutputBanner
               locale={locale}
@@ -413,6 +429,9 @@ export function ChatPanel({
                 pendingAction={action}
                 onResolved={handlePendingActionResolved}
               />
+            ))}
+            {secureCards.map((item) => (
+              <SecureCard key={item.toolCallId} locale={locale} card={item.card} user={user} />
             ))}
           </>
         ) : null}

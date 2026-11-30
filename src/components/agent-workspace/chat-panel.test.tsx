@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConversationMessageItem } from '../../actions/conversations';
 import type { PendingActionSummary } from '../../actions/pending-actions';
 import type { ProviderKeySummary } from '../../keys/read-provider-keys';
@@ -19,6 +19,17 @@ const voiceMock = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
+}));
+
+vi.mock('@/components/dashboard', () => ({
+  AccountDeletionForm: () => null,
+  AvatarRow: () => null,
+  BackupCodesStep: () => null,
+  ChangePasswordForm: () => null,
+  Disable2FAForm: () => null,
+  PasswordStepForm: () => null,
+  QRCodeStep: () => null,
+  VerifyCodeForm: () => null,
 }));
 
 vi.mock('../../actions/pending-actions', () => ({
@@ -87,6 +98,8 @@ const sampleMessages: ConversationMessageItem[] = [
   },
 ];
 
+const sampleUser = { name: 'Ada', avatar: undefined, hasPassword: true };
+
 describe('ChatPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -97,6 +110,7 @@ describe('ChatPanel', () => {
     (locale) => {
       const html = renderToStaticMarkup(
         <ChatPanel
+          user={sampleUser}
           locale={locale}
           gatewayReady
           keys={sampleKeys}
@@ -132,6 +146,7 @@ describe('ChatPanel', () => {
   it('wires the model picker with the connected keys, the saved models and the active selection', () => {
     renderToStaticMarkup(
       <ChatPanel
+        user={sampleUser}
         locale="en"
         gatewayReady
         keys={sampleKeys}
@@ -164,6 +179,7 @@ describe('ChatPanel', () => {
   it('renders conversation history with user and assistant messages plus read-only tool pills', () => {
     const html = renderToStaticMarkup(
       <ChatPanel
+        user={sampleUser}
         locale="en"
         gatewayReady
         keys={sampleKeys}
@@ -192,6 +208,7 @@ describe('ChatPanel', () => {
   it('shows notices and link to /dashboard/extensions/agent when gateway is down or no keys are connected', () => {
     const html = renderToStaticMarkup(
       <ChatPanel
+        user={sampleUser}
         locale="es"
         gatewayReady={false}
         keys={[]}
@@ -215,6 +232,7 @@ describe('ChatPanel', () => {
   it('shows a loading indicator while a saved conversation is being fetched', () => {
     const html = renderToStaticMarkup(
       <ChatPanel
+        user={sampleUser}
         locale="en"
         gatewayReady
         keys={sampleKeys}
@@ -242,6 +260,7 @@ describe('ChatPanel', () => {
     ];
     const html = renderToStaticMarkup(
       <ChatPanel
+        user={sampleUser}
         locale="es"
         gatewayReady
         keys={sampleKeys}
@@ -265,6 +284,7 @@ describe('ChatPanel', () => {
     const render = (onDeleteConversation?: () => void) =>
       renderToStaticMarkup(
         <ChatPanel
+          user={sampleUser}
           locale="es"
           gatewayReady
           keys={sampleKeys}
@@ -283,5 +303,72 @@ describe('ChatPanel', () => {
     );
     expect(withDelete).toContain('lucide-trash');
     expect(render()).not.toContain('lucide-trash');
+  });
+
+  describe('secure cards', () => {
+    const fetchMock = vi.fn();
+
+    beforeEach(() => {
+      vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.doUnmock('react');
+      vi.resetModules();
+    });
+
+    it('renders a secure card for each secure-card event and ignores a repeated tool call', async () => {
+      const frames: [string, unknown][] = [
+        ['conversation', { conversationId: 'c1', title: 'T', provider: 'anthropic', model: 'm' }],
+        ['secure-card', { toolCallId: 'tc-1', card: 'enableTwoFactor' }],
+        ['secure-card', { toolCallId: 'tc-1', card: 'enableTwoFactor' }],
+        ['secure-card', { toolCallId: 'tc-2', card: 'uploadAvatar' }],
+        ['done', { conversationId: 'c1', messageId: 'm1' }],
+      ];
+      fetchMock.mockResolvedValue(
+        new Response(
+          frames
+            .map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+            .join(''),
+        ),
+      );
+      // The fake React runtime lets the panel keep state outside a browser.
+      vi.resetModules();
+      const { findAll, mountComponent, reactMock } =
+        await import('../../testing/react-hook-runtime');
+      vi.doMock('react', () => reactMock);
+      vi.doMock('../../actions/provider-keys', () => ({
+        listSavedProviderModelsAction: vi.fn().mockResolvedValue({ response: 'error' }),
+      }));
+      const { ChatPanel: StatefulChatPanel } = await import('./chat-panel');
+      const { SecureCard } = await import('./secure-card');
+      const { Textarea } = await import('@/components/ui/textarea');
+      const user = { name: 'Ada', avatar: '/ada.png', hasPassword: true };
+      const hook = mountComponent(StatefulChatPanel, {
+        locale: 'en' as const,
+        gatewayReady: true,
+        keys: sampleKeys,
+        conversationId: null,
+        messages: [],
+        user,
+        onConversationUpsert: vi.fn(),
+        onMessagesChange: vi.fn(),
+      });
+      expect(findAll(hook.current, SecureCard)).toHaveLength(0);
+
+      const textarea = findAll(hook.current, Textarea)[0].props as ComponentProps<typeof Textarea>;
+      textarea.onChange?.({ target: { value: 'turn on 2fa' } } as never);
+      const form = findAll(hook.current, 'form')[0].props as { onSubmit: (event: unknown) => void };
+      form.onSubmit({ preventDefault: vi.fn() });
+      await vi.waitFor(() => {
+        expect(findAll(hook.current, SecureCard)).toHaveLength(2);
+      });
+
+      expect(findAll(hook.current, SecureCard).map((card) => card.props)).toEqual([
+        expect.objectContaining({ locale: 'en', card: 'enableTwoFactor', user }),
+        expect.objectContaining({ locale: 'en', card: 'uploadAvatar', user }),
+      ]);
+    });
   });
 });

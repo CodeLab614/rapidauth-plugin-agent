@@ -26,6 +26,14 @@ describe('chat/system-prompt', () => {
     expect(prompt).toContain('If no tool covers the section, say so.');
   });
 
+  it('tells the model to use the ui_ tools for secure flows and never ask for secrets in the chat', () => {
+    const prompt = buildAgentSystemPrompt({ locale: 'en', role: 'user' });
+
+    expect(prompt).toContain('call the matching ui_ tool');
+    expect(prompt).toContain('ui_enable_two_factor');
+    expect(prompt).toContain('never ask the user to type passwords, codes or files in the chat');
+  });
+
   it('defaults to English for en locale and omits name when blank or missing', () => {
     const withoutName = buildAgentSystemPrompt({ locale: 'en', role: 'user' });
     const blankName = buildAgentSystemPrompt({

@@ -109,6 +109,7 @@ export function AgentDashboardShell({
           >
             <AgentWorkspaceShell
               locale={locale}
+              user={user}
               initialState={initialState}
               conversations={conversations}
               onConversationsChange={setConversations}

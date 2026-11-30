@@ -18,6 +18,13 @@ describe('chat/get-action-label', () => {
     expect(getActionLabel('es', 'users.list')).toBe('la lista de usuarios');
   });
 
+  it('labels the secure card traces in both languages', () => {
+    expect(getActionLabel('en', 'ui.enableTwoFactor')).toBe('the two-step verification setup');
+    expect(getActionLabel('es', 'ui.enableTwoFactor')).toBe(
+      'la activación de la verificación en dos pasos',
+    );
+  });
+
   it('falls back to a humanized name for unknown actions', () => {
     expect(getActionLabel('es', 'monitor.speedSummary')).toBe('speed summary');
     expect(getActionLabel('en', 'crm.contacts.exportAll')).toBe('contacts export all');

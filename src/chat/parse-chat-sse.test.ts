@@ -97,6 +97,10 @@ describe('parseChatSseFrame', () => {
       },
     });
 
+    expect(
+      parseChatSseFrame('event: secure-card\ndata: {"toolCallId":"t3","card":"enableTwoFactor"}'),
+    ).toEqual({ event: 'secure-card', data: { toolCallId: 't3', card: 'enableTwoFactor' } });
+
     expect(parseChatSseFrame('event: error\ndata: {"code":"INVALID_KEY"}')).toEqual({
       event: 'error',
       data: { code: 'INVALID_KEY' },
@@ -128,6 +132,9 @@ describe('parseChatSseFrame', () => {
     ).toBeNull();
     expect(
       parseChatSseFrame('event: sensitive-output\ndata: {"toolCallId":"t1","items":"bad"}'),
+    ).toBeNull();
+    expect(
+      parseChatSseFrame('event: secure-card\ndata: {"toolCallId":"t3","card":"openVault"}'),
     ).toBeNull();
     expect(parseChatSseFrame('event: error\ndata: {"code":""}')).toBeNull();
     expect(parseChatSseFrame('event: done\ndata: {"conversationId":"c1"}')).toBeNull();

@@ -90,7 +90,9 @@ function ToolStatusPills({ locale, items }: ToolStatusPillsProps): React.JSX.Ele
         if (item.status === 'running') {
           label = chat.toolRunning.replace('{tool}', tool);
         } else if (item.status === 'done') {
-          label = chat.toolDone.replace('{tool}', tool);
+          // Secure cards are opened, not checked: they run in the browser, never on the server.
+          const template = item.actionName?.startsWith('ui.') ? chat.toolCardOpened : chat.toolDone;
+          label = template.replace('{tool}', tool);
         } else if (item.status === 'pending_confirmation') {
           label = chat.toolPendingConfirmation.replace('{tool}', tool);
         }

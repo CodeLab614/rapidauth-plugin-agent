@@ -5,6 +5,7 @@ import { readAgentWorkspaceState } from './read-workspace-state';
 const mocks = vi.hoisted(() => ({
   findUniqueUser: vi.fn(),
   findManyConversations: vi.fn(),
+  findFirstCredential: vi.fn(),
   readAgentKeysPageState: vi.fn(),
 }));
 
@@ -15,6 +16,9 @@ vi.mock('@/lib/prisma', () => ({
     },
     agentConversation: {
       findMany: mocks.findManyConversations,
+    },
+    account: {
+      findFirst: mocks.findFirstCredential,
     },
   },
 }));
@@ -48,6 +52,7 @@ describe('readAgentWorkspaceState', () => {
   it('loads dashboard view, gateway readiness, safe keys, and bounded conversations in parallel', async () => {
     const updatedAt = new Date('2026-11-29T06:00:00.000Z');
     mocks.findUniqueUser.mockResolvedValue({ dashboardView: 'agent' });
+    mocks.findFirstCredential.mockResolvedValue({ id: 'account-1' });
     mocks.readAgentKeysPageState.mockResolvedValue(readyKeysState);
     mocks.findManyConversations.mockResolvedValue([
       {
@@ -74,6 +79,11 @@ describe('readAgentWorkspaceState', () => {
           updatedAt: '2026-11-29T06:00:00.000Z',
         },
       ],
+      hasPassword: true,
+    });
+    expect(mocks.findFirstCredential).toHaveBeenCalledWith({
+      where: { userId: 'user-1', providerId: 'credential', password: { not: null } },
+      select: { id: true },
     });
     expect(mocks.findUniqueUser).toHaveBeenCalledWith({
       where: { id: 'user-1' },
@@ -96,6 +106,7 @@ describe('readAgentWorkspaceState', () => {
 
   it('defaults dashboardView to dashboard and gatewayReady to false when unavailable', async () => {
     mocks.findUniqueUser.mockResolvedValue(null);
+    mocks.findFirstCredential.mockResolvedValue(null);
     mocks.readAgentKeysPageState.mockResolvedValue({
       gatewayStatus: 'unreachable',
       missingVariables: [],
@@ -114,6 +125,7 @@ describe('readAgentWorkspaceState', () => {
       gatewayReady: false,
       keys: [],
       conversations: [],
+      hasPassword: false,
     });
     expect(mocks.readAgentKeysPageState).toHaveBeenCalledWith('user-2', options);
   });
