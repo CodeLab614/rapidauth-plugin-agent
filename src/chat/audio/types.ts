@@ -25,3 +25,21 @@ export interface AudioCapture {
   sampleRate: number;
   release: () => void;
 }
+
+// Reason the microphone cannot be used for dictation.
+export type MicrophoneUnavailableReason =
+  'noMicrophone' | 'permissionDenied' | 'insecureContext' | 'unsupported';
+
+// Result of probing the microphone before the person tries to dictate.
+export type MicrophoneStatus = 'checking' | 'available' | 'unavailable';
+
+// Browser APIs the microphone availability check reads, injectable for tests.
+export interface MicrophoneProbeEnv {
+  isSecureContext: boolean;
+  hasAudioContext: boolean;
+  hasGetUserMedia: boolean;
+  enumerateDevices: (() => Promise<{ kind: string }[]>) | null;
+  queryPermission: (() => Promise<PermissionStatus>) | null;
+  /** Subscribes to device plug/unplug events and returns the unsubscribe function. */
+  onDeviceChange: ((listener: () => void) => () => void) | null;
+}

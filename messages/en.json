@@ -170,6 +170,13 @@
       "transcribing": "Transcribing…",
       "engineProvider": "Dictation uses your {provider} key",
       "engineLocal": "Dictation runs on the agent server (local Whisper)",
+      "unavailableLabel": "Microphone unavailable",
+      "unavailableReasons": {
+        "noMicrophone": "No microphone was found on this device. Connect one to dictate.",
+        "permissionDenied": "Microphone access is blocked. Allow it in your browser settings to dictate.",
+        "insecureContext": "The microphone only works on a secure (HTTPS) connection.",
+        "unsupported": "This browser cannot record audio."
+      },
       "errors": {
         "permissionDenied": "Microphone permission was denied. Allow microphone access in your browser to use voice dictation.",
         "noSpeech": "No speech was detected. Try speaking again.",

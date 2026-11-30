@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import type * as React from 'react';
-import { Loader2, Mic, Square } from 'lucide-react';
+import { Loader2, Mic, MicOff, Square } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -12,6 +12,7 @@ import { pickTranscriptionKey } from '../../chat/audio/pick-transcription-key';
 import type { AgentProvider } from '../../gateway/contract';
 import { agentMessages } from '../../messages';
 import { useAudioDictation } from './hooks/use-audio-dictation';
+import { useMicrophoneAvailability } from './hooks/use-microphone-availability';
 
 // Props accepted by the audio dictation button.
 export interface VoiceDictationButtonProps {
@@ -29,7 +30,7 @@ export interface VoiceDictationButtonProps {
 /**
  * Renders the composer microphone control: records audio, shows a level ring
  * and timer while recording, and inserts the transcribed text through
- * onTranscript. Hidden when the browser cannot record audio.
+ * onTranscript. Shows a crossed-out, aria-disabled microphone with the reason when audio cannot be recorded.
  */
 export function VoiceDictationButton({
   locale,
@@ -41,14 +42,43 @@ export function VoiceDictationButton({
 }: VoiceDictationButtonProps): React.JSX.Element | null {
   const { voice } = agentMessages[locale].chat;
   const dictation = useAudioDictation({ locale, onTranscript, provider, model });
+  const microphone = useMicrophoneAvailability();
   const { error, clearError } = dictation;
+  const { markUnavailable } = microphone;
 
   useEffect(() => {
     if (error) {
       toast.error(voice.errors[error]);
+      if (error === 'permissionDenied' || error === 'noMicrophone') {
+        markUnavailable(error);
+      }
       clearError();
     }
-  }, [error, clearError, voice]);
+  }, [error, clearError, markUnavailable, voice]);
+
+  if (microphone.status === 'unavailable' && microphone.reason) {
+    const reasonLabel = voice.unavailableReasons[microphone.reason];
+    return (
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="rounded-full text-muted-foreground/60 hover:bg-transparent hover:text-muted-foreground/60"
+              aria-disabled="true"
+              aria-label={voice.unavailableLabel}
+              data-testid="voice-unavailable"
+            >
+              <MicOff aria-hidden="true" strokeWidth={1.5} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{reasonLabel}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
+  }
 
   if (!dictation.isSupported) {
     return null;

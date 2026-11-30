@@ -4,7 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { agentMessages } from '../../messages';
 import { VoiceDictationButton } from './voice-dictation-button';
 
-const mocks = vi.hoisted(() => ({ useAudioDictation: vi.fn(), toastError: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  useAudioDictation: vi.fn(),
+  useMicrophoneAvailability: vi.fn(),
+  markUnavailable: vi.fn(),
+  toastError: vi.fn(),
+}));
 
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof React>()),
@@ -19,6 +24,9 @@ vi.mock('@/components/ui/tooltip', () => ({
   ),
 }));
 vi.mock('sonner', () => ({ toast: { error: mocks.toastError } }));
+vi.mock('./hooks/use-microphone-availability', () => ({
+  useMicrophoneAvailability: mocks.useMicrophoneAvailability,
+}));
 vi.mock('./hooks/use-audio-dictation', () => ({ useAudioDictation: mocks.useAudioDictation }));
 
 /** Returns a dictation hook state with overrides. */
@@ -39,6 +47,11 @@ function state(overrides: Record<string, unknown> = {}) {
 describe('VoiceDictationButton', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.useMicrophoneAvailability.mockReturnValue({
+      status: 'available',
+      reason: null,
+      markUnavailable: mocks.markUnavailable,
+    });
   });
 
   it('renders nothing when recording is unsupported', () => {
@@ -111,6 +124,55 @@ describe('VoiceDictationButton', () => {
     expect(mocks.useAudioDictation).toHaveBeenCalledWith(
       expect.objectContaining({ provider: 'openai', model: 'gpt-x' }),
     );
+  });
+
+  it.each(['en', 'es'] as const)(
+    'shows a crossed-out aria-disabled microphone with the reason in %s',
+    (locale) => {
+      mocks.useAudioDictation.mockReturnValue(state());
+      mocks.useMicrophoneAvailability.mockReturnValue({
+        status: 'unavailable',
+        reason: 'noMicrophone',
+        markUnavailable: mocks.markUnavailable,
+      });
+      const { voice } = agentMessages[locale].chat;
+      const html = renderToStaticMarkup(
+        <VoiceDictationButton locale={locale} onTranscript={vi.fn()} />,
+      );
+
+      expect(html).toContain('aria-disabled="true"');
+      expect(html).not.toContain(' disabled=""');
+      expect(html).toContain(`aria-label="${voice.unavailableLabel}"`);
+      expect(html).toContain('lucide-mic-off');
+      expect(html).toContain('text-muted-foreground/60');
+      expect(html).toContain(voice.unavailableReasons.noMicrophone);
+      expect(html).not.toContain('onclick');
+    },
+  );
+
+  it('shows the unsupported reason instead of hiding the button', () => {
+    mocks.useAudioDictation.mockReturnValue(state({ isSupported: false }));
+    mocks.useMicrophoneAvailability.mockReturnValue({
+      status: 'unavailable',
+      reason: 'unsupported',
+      markUnavailable: mocks.markUnavailable,
+    });
+    expect(
+      renderToStaticMarkup(<VoiceDictationButton locale="en" onTranscript={vi.fn()} />),
+    ).toContain(agentMessages.en.chat.voice.unavailableReasons.unsupported);
+  });
+
+  it('marks the microphone unavailable when starting fails for a missing or blocked microphone', () => {
+    for (const error of ['permissionDenied', 'noMicrophone', 'tooLong']) {
+      mocks.markUnavailable.mockClear();
+      mocks.useAudioDictation.mockReturnValue(state({ error }));
+      renderToStaticMarkup(<VoiceDictationButton locale="en" onTranscript={vi.fn()} />);
+      if (error === 'tooLong') {
+        expect(mocks.markUnavailable).not.toHaveBeenCalled();
+      } else {
+        expect(mocks.markUnavailable).toHaveBeenCalledWith(error);
+      }
+    }
   });
 
   it('honors the disabled prop', () => {

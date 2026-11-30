@@ -170,6 +170,13 @@
       "transcribing": "Transcribiendo…",
       "engineProvider": "Dictado con tu llave de {provider}",
       "engineLocal": "Dictado en el servidor del agente (Whisper local)",
+      "unavailableLabel": "Micrófono no disponible",
+      "unavailableReasons": {
+        "noMicrophone": "No se encontró ningún micrófono en este dispositivo. Conecta uno para dictar.",
+        "permissionDenied": "El acceso al micrófono está bloqueado. Permítelo en la configuración del navegador para dictar.",
+        "insecureContext": "El micrófono solo funciona con una conexión segura (HTTPS).",
+        "unsupported": "Este navegador no puede grabar audio."
+      },
       "errors": {
         "permissionDenied": "Se denegó el permiso del micrófono. Permite el acceso al micrófono en tu navegador para dictar.",
         "noSpeech": "No se detectó voz. Intenta hablar de nuevo.",
