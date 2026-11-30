@@ -168,6 +168,10 @@ describe('AgentWorkspaceShell', () => {
       '/dashboard/extensions/agent/chat/conv-1',
     );
     expect(onConversationsChange).toHaveBeenCalled();
+    const updater = onConversationsChange.mock.calls[0][0] as (
+      list: ConversationSummary[],
+    ) => ConversationSummary[];
+    expect(updater([])).toEqual([conversation]);
     expect(mocks.getConversationAction).not.toHaveBeenCalled();
   });
 
@@ -193,6 +197,27 @@ describe('AgentWorkspaceShell', () => {
     mocks.pathname = '/dashboard/extensions/agent/chat/conv-2';
     hook.rerender();
     resolveFirst({ response: 'error', message: 'stale' });
+    await flushPromises();
+
+    expect(chat().conversationId).toBe('conv-2');
+    expect(chat().loadError).toBeNull();
+    expect(chat().isLoadingConversation).toBe(true);
+  });
+
+  it('ignores a rejected load after a newer route replaces it', async () => {
+    mocks.pathname = '/dashboard/extensions/agent/chat/conv-1';
+    let rejectFirst: (error: Error) => void = () => undefined;
+    mocks.getConversationAction.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectFirst = reject;
+      }),
+    );
+    mocks.getConversationAction.mockReturnValueOnce(pending());
+    const { hook, chat } = mount();
+
+    mocks.pathname = '/dashboard/extensions/agent/chat/conv-2';
+    hook.rerender();
+    rejectFirst(new Error('stale failure'));
     await flushPromises();
 
     expect(chat().conversationId).toBe('conv-2');

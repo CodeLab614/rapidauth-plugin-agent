@@ -113,6 +113,22 @@ describe('api/transcribe', () => {
     expect(mocks.transcribeAudioWithGateway.mock.calls[0][1]).not.toHaveProperty('encryptedKey');
   });
 
+  it('omits an empty saved model when using a provider key', async () => {
+    mocks.findManyKeys.mockResolvedValue([
+      { provider: 'openai', encryptedKey: 'C-OPENAI', defaultModel: '' },
+    ]);
+    mocks.transcribeAudioWithGateway.mockResolvedValue({ ok: true, text: 'x', engine: 'openai' });
+
+    await POST(makeRequest({ audio: 'AAAA', sampleRate: 16000 }));
+
+    expect(mocks.transcribeAudioWithGateway.mock.calls[0][1]).toEqual({
+      audio: 'AAAA',
+      sampleRate: 16000,
+      provider: 'openai',
+      encryptedKey: 'C-OPENAI',
+    });
+  });
+
   it('rejects unauthenticated and inactive users', async () => {
     mocks.getSession.mockResolvedValueOnce(null);
     expect((await POST(makeRequest({}))).status).toBe(401);
