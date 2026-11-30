@@ -6,6 +6,8 @@ export interface AgentSystemPromptOptions {
   locale: Locale;
   role: ActionRole;
   userName?: string | null;
+  // The account is an admin that RapidAuth limits to user actions until 2FA is on.
+  adminNeedsTwoFactor?: boolean;
 }
 
 // Reply language for each locale saved on the user's profile (User.locale).
@@ -23,13 +25,17 @@ export function buildAgentSystemPrompt({
   locale,
   role,
   userName,
+  adminNeedsTwoFactor = false,
 }: AgentSystemPromptOptions): string {
   const replyLanguage = REPLY_LANGUAGE_BY_LOCALE[locale];
   const trimmedName = userName?.trim() ?? '';
-  const userLine =
+  let userLine =
     trimmedName.length > 0
       ? `Current user: ${trimmedName} (role: ${role}).`
       : `Current user role: ${role}.`;
+  if (adminNeedsTwoFactor) {
+    userLine = `Current user: ${trimmedName || 'an administrator'}. Their account role is admin, but RapidAuth grants admin actions only after they turn on two-factor authentication in Profile > Security, so for now you only have the actions of a regular user. When they ask for something that needs admin access (for example listing or managing users), say exactly that and point them to Profile > Security; never say their role is user.`;
+  }
 
   return [
     'You are the RapidAuth dashboard AI assistant.',

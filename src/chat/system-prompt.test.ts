@@ -34,4 +34,24 @@ describe('chat/system-prompt', () => {
     expect(withoutName).not.toContain('Current user:');
     expect(blankName).toBe(withoutName);
   });
+
+  it('tells the model that an admin without 2FA must turn it on instead of calling them a user', () => {
+    const prompt = buildAgentSystemPrompt({
+      locale: 'es',
+      role: 'user',
+      userName: 'Admin Preview',
+      adminNeedsTwoFactor: true,
+    });
+    const unnamed = buildAgentSystemPrompt({
+      locale: 'en',
+      role: 'user',
+      adminNeedsTwoFactor: true,
+    });
+
+    expect(prompt).toContain('Current user: Admin Preview. Their account role is admin');
+    expect(prompt).toContain('turn on two-factor authentication in Profile > Security');
+    expect(prompt).toContain('never say their role is user');
+    expect(prompt).not.toContain('(role: user)');
+    expect(unnamed).toContain('Current user: an administrator.');
+  });
 });

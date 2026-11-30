@@ -305,6 +305,8 @@ export async function POST(request: Request): Promise<Response> {
       locale,
       role,
       userName: user.name,
+      // An admin without two-factor authentication only gets the user catalog (core rule).
+      adminNeedsTwoFactor: role === 'user' && session.user.role === 'admin',
     });
     const turnMessages: ChatMessage[] = [
       ...priorMessages,
