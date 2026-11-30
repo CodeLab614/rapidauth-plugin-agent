@@ -33,6 +33,12 @@
       "source": "src/api/transcribe.ts"
     },
     {
+      "kind": "api",
+      "path": "dictation",
+      "methods": ["POST"],
+      "source": "src/api/dictation.ts"
+    },
+    {
       "kind": "navigation",
       "path": "",
       "labelKey": "navigation.title"

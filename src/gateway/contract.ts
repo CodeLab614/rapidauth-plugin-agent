@@ -21,6 +21,7 @@ export const GATEWAY_ERROR_CODES = [
   'PROVIDER_UNAVAILABLE',
   'AUDIO_TOO_LONG',
   'TRANSCRIPTION_UNAVAILABLE',
+  'DICTATION_SESSION_NOT_FOUND',
 ] as const;
 
 // Maximum allowed character length for a plaintext provider API key.
