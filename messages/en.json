@@ -125,7 +125,7 @@
     "toolDone": "Checked {tool}",
     "toolCardOpened": "Opened {tool}",
     "toolError": "Could not check {tool}",
-    "toolPendingConfirmation": "Waiting for confirmation: {tool}",
+    "toolPendingConfirmation": "Asked you to confirm {tool}",
     "confirmationTitle": "Confirmation required",
     "confirmationDescription": "Review the action details before running it. Clicking Confirm or Cancel runs directly without an extra AI request.",
     "confirmationActionLabel": "Action",

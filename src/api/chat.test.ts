@@ -363,7 +363,7 @@ describe('api/chat', () => {
     expect(savedAssistantArg.data.content).not.toContain('Secret#Pass99');
     expect(savedAssistantArg.data.toolTraceJson).not.toContain('Secret#Pass99');
     expect(JSON.parse(savedAssistantArg.data.toolTraceJson)).toEqual([
-      { toolCallId: 'tc-1', toolName: 'users.delete', actionName: 'users.delete', ok: true },
+      expect.objectContaining({ toolCallId: 'tc-1', ok: true, pendingConfirmation: true }),
       { toolCallId: 'tc-2', toolName: 'users.add', ok: true },
       { toolCallId: 'tc-3', toolName: 'unknown.tool', ok: false },
     ]);

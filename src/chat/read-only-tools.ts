@@ -20,6 +20,8 @@ export interface ToolTraceEntry {
   // Original action name (for example `users.list`); absent in traces saved before 0.6.0.
   actionName?: string;
   ok: boolean;
+  // The action is waiting for the user's confirmation on its card (it has not run).
+  pendingConfirmation?: boolean;
 }
 
 // Read-only tool definitions sent to the gateway paired with their lookup map.

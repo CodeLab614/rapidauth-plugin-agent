@@ -14,6 +14,7 @@ import { MAX_TOOL_ROUNDS } from '../chat/read-only-tools';
 import type { ToolTraceEntry } from '../chat/read-only-tools';
 import { openSecureCard } from '../chat/open-secure-card';
 import { resolveReplyLocale } from '../chat/resolve-reply-locale';
+import { getRoundSeparator } from '../chat/get-round-separator';
 import { getSecureCardKind, SECURE_CARD_TOOL_DEFINITIONS } from '../chat/secure-cards';
 import { buildAgentSystemPrompt } from '../chat/system-prompt';
 import { streamChatWithGateway } from '../gateway/chat-stream';
@@ -355,9 +356,10 @@ export async function POST(request: Request): Promise<Response> {
               { signal: request.signal },
             )) {
               if (event.event === 'text-delta') {
+                const delta = getRoundSeparator(assistantText, roundText) + event.data.delta;
                 roundText += event.data.delta;
-                assistantText += event.data.delta;
-                emit('text-delta', { delta: event.data.delta });
+                assistantText += delta;
+                emit('text-delta', { delta });
               } else if (event.event === 'tool-call') {
                 roundToolCalls.push(event.data);
               } else if (event.event === 'error') {
@@ -428,6 +430,7 @@ export async function POST(request: Request): Promise<Response> {
                   toolName: call.toolName,
                   ...actionRef,
                   ok: true,
+                  pendingConfirmation: true,
                 });
                 emit('tool-status', {
                   toolCallId: call.toolCallId,

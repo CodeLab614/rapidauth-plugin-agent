@@ -370,5 +370,72 @@ describe('ChatPanel', () => {
         expect.objectContaining({ locale: 'en', card: 'uploadAvatar', user }),
       ]);
     });
+
+    it('shows the cards opened by a reply only after its answer is written', async () => {
+      const encoder = new TextEncoder();
+      let push: (event: string, data: unknown) => void = () => {};
+      let close: () => void = () => {};
+      fetchMock.mockResolvedValue(
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              push = (event, data) =>
+                controller.enqueue(
+                  encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
+                );
+              close = () => controller.close();
+            },
+          }),
+        ),
+      );
+      vi.resetModules();
+      const { findAll, mountComponent, reactMock } =
+        await import('../../testing/react-hook-runtime');
+      vi.doMock('react', () => reactMock);
+      vi.doMock('../../actions/provider-keys', () => ({
+        listSavedProviderModelsAction: vi.fn().mockResolvedValue({ response: 'error' }),
+      }));
+      const { ChatPanel: StatefulChatPanel } = await import('./chat-panel');
+      const { ChatMessageList } = await import('./chat-message-list');
+      const { SecureCard } = await import('./secure-card');
+      const { Textarea } = await import('@/components/ui/textarea');
+      const hook = mountComponent(StatefulChatPanel, {
+        locale: 'en' as const,
+        gatewayReady: true,
+        keys: sampleKeys,
+        conversationId: null,
+        messages: [],
+        user: { name: 'Ada', hasPassword: true },
+        onConversationUpsert: vi.fn(),
+        onMessagesChange: vi.fn(),
+      });
+      const textarea = findAll(hook.current, Textarea)[0].props as ComponentProps<typeof Textarea>;
+      textarea.onChange?.({ target: { value: 'change my password' } } as never);
+      const form = findAll(hook.current, 'form')[0].props as { onSubmit: (event: unknown) => void };
+      form.onSubmit({ preventDefault: vi.fn() });
+
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      push('tool-status', {
+        toolCallId: 'tc-1',
+        toolName: 'ui_change_password',
+        actionName: 'ui.changePassword',
+        status: 'done',
+      });
+      push('secure-card', { toolCallId: 'tc-1', card: 'changePassword' });
+      push('text-delta', { delta: 'Complete the card below.' });
+      await vi.waitFor(() => {
+        const list = findAll(hook.current, ChatMessageList)[0].props as {
+          streamingAssistant: { content: string } | null;
+        };
+        expect(list.streamingAssistant?.content).toBe('Complete the card below.');
+      });
+      expect(findAll(hook.current, SecureCard)).toHaveLength(0);
+
+      push('done', { conversationId: 'c1', messageId: 'm1' });
+      close();
+      await vi.waitFor(() => {
+        expect(findAll(hook.current, SecureCard)).toHaveLength(1);
+      });
+    });
   });
 });

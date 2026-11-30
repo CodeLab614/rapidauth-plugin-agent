@@ -61,6 +61,17 @@ const TOOL_STATUS_TONE: Record<ChatToolStatus, StatusTone> = {
 };
 
 /**
+ * Reads the pill status of a saved trace entry; an action that asked for
+ * confirmation is shown as pending, never as failed.
+ */
+function getTraceStatus(entry: ToolTraceEntry): ChatToolStatus {
+  if (entry.pendingConfirmation) {
+    return 'pending_confirmation';
+  }
+  return entry.ok ? 'done' : 'error';
+}
+
+/**
  * Converts persisted tool trace records into displayable tool status entries.
  */
 function traceToToolStatuses(trace: ToolTraceEntry[]): LiveToolStatus[] {
@@ -68,7 +79,7 @@ function traceToToolStatuses(trace: ToolTraceEntry[]): LiveToolStatus[] {
     toolCallId: entry.toolCallId,
     toolName: entry.toolName,
     actionName: entry.actionName,
-    status: entry.ok ? 'done' : 'error',
+    status: getTraceStatus(entry),
   }));
 }
 

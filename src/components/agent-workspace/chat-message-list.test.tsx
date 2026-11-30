@@ -87,4 +87,37 @@ describe('ChatMessageList', () => {
     expect(html).toContain('Partial streamed answer');
     expect(html).not.toContain(agentMessages.en.chat.thinking);
   });
+
+  it('shows a saved action that asked for confirmation as pending, never as failed', () => {
+    const html = renderToStaticMarkup(
+      <ChatMessageList
+        locale="es"
+        messages={[
+          {
+            id: 'm1',
+            role: 'assistant',
+            content: 'Confírmalo en la tarjeta.',
+            toolTrace: [
+              {
+                toolCallId: 't1',
+                toolName: 'users_changeRole',
+                actionName: 'users.changeRole',
+                ok: true,
+                pendingConfirmation: true,
+              },
+            ],
+            createdAt: '2026-11-30T00:00:00.000Z',
+          },
+        ]}
+        streamingAssistant={null}
+        isLoadingConversation={false}
+        scrollContainerRef={createRef<HTMLDivElement>()}
+      />,
+    );
+    const { chat } = agentMessages.es;
+    const tool = agentMessages.es.actionLabels.usersChangeRole;
+
+    expect(html).toContain(chat.toolPendingConfirmation.replace('{tool}', tool));
+    expect(html).not.toContain(chat.toolError.replace('{tool}', tool));
+  });
 });
