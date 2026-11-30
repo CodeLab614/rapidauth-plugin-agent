@@ -2,10 +2,9 @@
 
 import type * as React from 'react';
 import { useState } from 'react';
-import { MessageSquare, Plus, Trash2 } from 'lucide-react';
+import { MessageSquare, SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/dashboard/confirm-dialog';
-import { PanelHeading } from '@/components/panel-heading';
 import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
 import type { Locale } from '@/lib/i18n/locale';
@@ -13,6 +12,12 @@ import { cn } from '@/lib/utils';
 import { deleteConversationAction } from '../../actions/conversations';
 import type { ConversationSummary } from '../../actions/conversations';
 import { agentMessages } from '../../messages';
+
+// Row of RapidAuth's AppSidebarItem (44 px, 12 px radius, muted text, sidebar-accent when active).
+// The core only renders AppSidebarItem inside AppSidebar and as a route link, so the row is
+// mirrored here for conversations, which are selections rather than routes.
+const SIDEBAR_ROW_CLASSES =
+  'relative flex h-11 shrink-0 items-center gap-3 rounded-[12px] px-3.5 select-none text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-muted-foreground not-data-[active=true]:hover:bg-muted hover:text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-foreground';
 
 // Props accepted by the AI Agent conversations panel.
 export interface ConversationSidebarProps {
@@ -26,9 +31,9 @@ export interface ConversationSidebarProps {
 }
 
 /**
- * Lists saved conversations inside a RapidAuth panel: a panel heading with the
- * new-chat action, rows shaped like the dashboard sidebar items, and a
- * confirmed delete per conversation.
+ * Conversations panel laid out like RapidAuth's main sidebar: the same padding,
+ * a 40 px heading, rows 6 px apart with the AppSidebarItem look (new chat
+ * first, then each saved conversation) and a confirmed delete per row.
  */
 export function ConversationSidebar({
   locale,
@@ -70,43 +75,43 @@ export function ConversationSidebar({
     : '';
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 flex-col gap-2.5 px-5 pt-5 pb-2.5">
-        <PanelHeading title={copy.workspace.conversationsHeading} />
-        <Button
+    <div className="flex h-full min-h-0 flex-col px-[18px] pt-6 pb-[18px] text-sidebar-foreground">
+      <h2 className="flex h-10 shrink-0 items-center pl-2.5 text-xl font-medium tracking-[-0.02em]">
+        {copy.workspace.conversationsHeading}
+      </h2>
+
+      <nav
+        aria-label={copy.workspace.conversationsHeading}
+        className="mt-12 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto"
+      >
+        <button
           type="button"
-          variant="piece"
-          size="lg"
-          className="w-full justify-start px-3"
+          className={cn(SIDEBAR_ROW_CLASSES, 'w-full cursor-pointer text-left')}
           onClick={() => {
             onNewChat();
             onNavigate?.();
           }}
         >
-          <Plus data-icon="inline-start" strokeWidth={1.5} />
-          {copy.workspace.newChat}
-        </Button>
+          <span className="inline-flex shrink-0 [&_svg]:size-5">
+            <SquarePen aria-hidden="true" strokeWidth={1.5} />
+          </span>
+          <span className="truncate">{copy.workspace.newChat}</span>
+        </button>
+
         {errorMessage ? <StatusNotice tone="error" title={errorMessage} /> : null}
-      </div>
 
-      {conversations.length === 0 ? (
-        <p className="px-5 py-2 text-sm text-muted-foreground">
-          {copy.workspace.emptyConversations}
-        </p>
-      ) : (
-        <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3">
-          {conversations.map((item) => {
+        {conversations.length === 0 ? (
+          <p className="px-3.5 py-2 text-sm text-muted-foreground">
+            {copy.workspace.emptyConversations}
+          </p>
+        ) : (
+          conversations.map((item) => {
             const isActive = item.id === activeConversationId;
-
             return (
-              <li
+              <div
                 key={item.id}
-                className={cn(
-                  'group/conversation flex h-10 items-center gap-1 rounded-xl pr-1 transition-colors',
-                  isActive
-                    ? 'bg-piece text-foreground'
-                    : 'text-muted-foreground hover:bg-row-hover hover:text-foreground',
-                )}
+                data-active={isActive ? 'true' : undefined}
+                className={cn(SIDEBAR_ROW_CLASSES, 'group/conversation pr-1.5')}
               >
                 <button
                   type="button"
@@ -115,9 +120,11 @@ export function ConversationSidebar({
                     onSelectConversation(item.id);
                     onNavigate?.();
                   }}
-                  className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl pl-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-data-violet/45"
+                  className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-3 text-left outline-none"
                 >
-                  <MessageSquare aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0" />
+                  <span className="inline-flex shrink-0 [&_svg]:size-5">
+                    <MessageSquare aria-hidden="true" strokeWidth={1.5} />
+                  </span>
                   <span className="truncate">{item.title}</span>
                 </button>
                 <Button
@@ -133,11 +140,11 @@ export function ConversationSidebar({
                 >
                   <Trash2 strokeWidth={1.5} />
                 </Button>
-              </li>
+              </div>
             );
-          })}
-        </ul>
-      )}
+          })
+        )}
+      </nav>
 
       <ConfirmDialog
         open={pendingDelete !== null}

@@ -190,7 +190,7 @@ export function AgentWorkspaceShell({
       </PageHeader>
 
       <div className="flex min-h-0 flex-1 gap-3">
-        <Panel className="hidden w-[288px] shrink-0 flex-col p-0 lg:flex">
+        <Panel className="hidden w-[268px] shrink-0 flex-col p-0 lg:flex">
           {conversationList()}
         </Panel>
 
