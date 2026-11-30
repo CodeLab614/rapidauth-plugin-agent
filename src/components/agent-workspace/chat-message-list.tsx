@@ -136,7 +136,7 @@ export function ChatMessageList({
   const hasFooterContent = Boolean(children);
 
   return (
-    <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto px-5 py-2.5">
+    <div ref={scrollContainerRef} className="relative min-h-0 flex-1 overflow-y-auto px-5 py-2.5">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
         {isLoadingConversation ? (
           <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
