@@ -156,7 +156,9 @@ export async function resolvePendingActionAction(
       });
     }
 
-    const descriptor = getAgentToolCatalog(role).byName.get(claimedPending.actionName);
+    const descriptor = [...getAgentToolCatalog(role).byName.values()].find(
+      (action) => action.name === claimedPending.actionName,
+    );
     let parsedInputJson: unknown;
     let jsonValid = true;
     try {

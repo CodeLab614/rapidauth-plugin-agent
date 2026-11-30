@@ -202,11 +202,12 @@ describe('actions/pending-actions', () => {
     const pendingRow = {
       id: 'pa-forbid',
       conversationId: 'conv-1',
-      actionName: 'users.delete',
+      actionName: 'users.changeRole',
       inputJson: JSON.stringify({ userId: 'u-2' }),
     };
     mocks.txFindFirstPending.mockResolvedValue(pendingRow);
     mocks.txUpdateManyPending.mockResolvedValue({ count: 1 });
+    mocks.getSessionActionRole.mockResolvedValueOnce('member');
     mocks.getAgentToolCatalog.mockReturnValueOnce({
       definitions: [],
       byName: new Map<string, ActionDescriptor>(),
@@ -222,6 +223,7 @@ describe('actions/pending-actions', () => {
       message: agentMessages.en.errors.actionForbidden,
       data: null,
     });
+    expect(mocks.getAgentToolCatalog).toHaveBeenCalledWith('member');
     expect(mocks.updatePending).toHaveBeenCalledWith({
       where: { id: 'pa-forbid' },
       data: { status: 'failed' },
@@ -239,6 +241,7 @@ describe('actions/pending-actions', () => {
     };
     mocks.txFindFirstPending.mockResolvedValueOnce({
       ...pendingRow,
+      actionName: 'users.delete',
       inputJson: '{broken-json',
     });
     mocks.getAgentToolCatalog.mockReturnValueOnce({
@@ -258,6 +261,7 @@ describe('actions/pending-actions', () => {
 
     mocks.txFindFirstPending.mockResolvedValueOnce({
       ...pendingRow,
+      actionName: 'users.delete',
       inputJson: JSON.stringify({ userId: '' }),
     });
     mocks.getAgentToolCatalog.mockReturnValueOnce({
@@ -325,6 +329,49 @@ describe('actions/pending-actions', () => {
     };
     expect(savedMessageCall.data.content).toBe(agentMessages.en.success.actionConfirmed);
     expect(savedMessageCall.data.content).not.toContain('OneTime#Password99');
+  });
+
+  it('executes a pending action by its original name from the provider-safe catalog', async () => {
+    const run = vi.fn().mockResolvedValue({ success: true });
+    const descriptor: ActionDescriptor = {
+      name: 'users.changeRole',
+      description: 'Change user role',
+      schema: z.object({ userId: z.string(), role: z.string() }),
+      roles: ['admin'],
+      effect: 'write',
+      confirmation: true,
+      sensitive: { input: [], output: [] },
+      run,
+    };
+    mocks.txFindFirstPending.mockResolvedValue({
+      id: 'pa-change-role',
+      conversationId: 'conv-1',
+      actionName: 'users.changeRole',
+      inputJson: JSON.stringify({ userId: 'u-2', role: 'editor' }),
+    });
+    mocks.txUpdateManyPending.mockResolvedValue({ count: 1 });
+    mocks.getAgentToolCatalog.mockReturnValue({
+      definitions: [{ name: 'users_changeRole' }],
+      byName: new Map([['users_changeRole', descriptor]]),
+    });
+
+    const result = await resolvePendingActionAction({
+      pendingActionId: 'pa-change-role',
+      decision: 'confirm',
+    });
+
+    expect(mocks.getAgentToolCatalog).toHaveBeenCalledWith('admin');
+    expect(run).toHaveBeenCalledWith({ userId: 'u-2', role: 'editor' });
+    expect(result).toEqual({
+      response: 'success',
+      message: agentMessages.en.success.actionConfirmed,
+      data: {
+        pendingActionId: 'pa-change-role',
+        actionName: 'users.changeRole',
+        status: 'confirmed',
+        sensitiveOutputs: [],
+      },
+    });
   });
 
   it('handles non-object success results, thrown errors, failed structured responses, and unexpected errors', async () => {
