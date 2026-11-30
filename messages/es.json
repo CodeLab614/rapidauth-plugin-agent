@@ -125,7 +125,7 @@
     "toolDone": "Consulté {tool}",
     "toolCardOpened": "Abrí {tool}",
     "toolError": "No se pudo consultar {tool}",
-    "toolPendingConfirmation": "Esperando confirmación: {tool}",
+    "toolPendingConfirmation": "Pedí confirmación para {tool}",
     "confirmationTitle": "Confirmación necesaria",
     "confirmationDescription": "Revisa los datos antes de ejecutar esta acción. Confirmar o cancelar se ejecuta directo sin gastar otro turno de IA.",
     "confirmationActionLabel": "Acción",

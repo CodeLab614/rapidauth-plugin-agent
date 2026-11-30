@@ -14,8 +14,9 @@ import { MAX_TOOL_ROUNDS } from '../chat/read-only-tools';
 import type { ToolTraceEntry } from '../chat/read-only-tools';
 import { openSecureCard } from '../chat/open-secure-card';
 import { resolveReplyLocale } from '../chat/resolve-reply-locale';
+import { getOfferedSecureCards } from '../chat/get-offered-secure-cards';
+import { getRoundSeparator } from '../chat/get-round-separator';
 import { readHasPassword } from '../chat/read-has-password';
-import { getSecureCardKind, getSecureCardToolDefinitions } from '../chat/secure-cards';
 import { buildAgentSystemPrompt } from '../chat/system-prompt';
 import { streamChatWithGateway } from '../gateway/chat-stream';
 import type { ChatMessage, ChatToolCall } from '../gateway/chat-stream';
@@ -314,13 +315,10 @@ export async function POST(request: Request): Promise<Response> {
       twoFactorEnabled: user.twoFactorEnabled === true,
     });
     // Only the secure cards that apply to the account now; any other ui_ call is refused as unknown.
-    const secureCardTools = getSecureCardToolDefinitions({
+    const secureCards = getOfferedSecureCards({
       twoFactorEnabled: user.twoFactorEnabled === true,
       hasPassword: await readHasPassword(session.user.id),
     });
-    const offeredCardTools = new Set(secureCardTools.map((tool) => tool.name));
-    const getOfferedCard = (toolName: string) =>
-      offeredCardTools.has(toolName) ? getSecureCardKind(toolName) : null;
     const turnMessages: ChatMessage[] = [
       ...priorMessages,
       { role: 'user', content: parsedBody.data.message },
@@ -360,14 +358,15 @@ export async function POST(request: Request): Promise<Response> {
                   : {}),
                 system: systemPrompt,
                 messages: turnMessages,
-                tools: [...toolCatalog.definitions, ...secureCardTools],
+                tools: [...toolCatalog.definitions, ...secureCards.definitions],
               },
               { signal: request.signal },
             )) {
               if (event.event === 'text-delta') {
+                const delta = getRoundSeparator(assistantText, roundText) + event.data.delta;
                 roundText += event.data.delta;
-                assistantText += event.data.delta;
-                emit('text-delta', { delta: event.data.delta });
+                assistantText += delta;
+                emit('text-delta', { delta });
               } else if (event.event === 'tool-call') {
                 roundToolCalls.push(event.data);
               } else if (event.event === 'error') {
@@ -389,13 +388,15 @@ export async function POST(request: Request): Promise<Response> {
 
             // UI tools only open a secure card in the browser; nothing runs here.
             for (const call of roundToolCalls) {
-              const card = getOfferedCard(call.toolName);
+              const card = secureCards.getCard(call.toolName);
               if (card) {
                 openSecureCard({ call, card, emit, toolTrace, turnMessages });
               }
             }
 
-            for (const call of roundToolCalls.filter((item) => !getOfferedCard(item.toolName))) {
+            for (const call of roundToolCalls.filter(
+              (item) => !secureCards.getCard(item.toolName),
+            )) {
               const actionRef = withActionName(toolCatalog.byName, call.toolName);
               emit('tool-status', {
                 toolCallId: call.toolCallId,
@@ -438,6 +439,7 @@ export async function POST(request: Request): Promise<Response> {
                   toolName: call.toolName,
                   ...actionRef,
                   ok: true,
+                  pendingConfirmation: true,
                 });
                 emit('tool-status', {
                   toolCallId: call.toolCallId,

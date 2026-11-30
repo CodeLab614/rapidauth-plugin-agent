@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionDescriptor } from '@/lib/action-catalog/types';
 import {
+  anthropicKeyRow,
   configuredGateway,
+  makeConversationRow,
   makeRequest,
   makeUsersListCatalog,
   parseSseFrames,
@@ -366,7 +368,7 @@ describe('api/chat', () => {
     expect(savedAssistantArg.data.content).not.toContain('Secret#Pass99');
     expect(savedAssistantArg.data.toolTraceJson).not.toContain('Secret#Pass99');
     expect(JSON.parse(savedAssistantArg.data.toolTraceJson)).toEqual([
-      { toolCallId: 'tc-1', toolName: 'users.delete', actionName: 'users.delete', ok: true },
+      expect.objectContaining({ toolCallId: 'tc-1', ok: true, pendingConfirmation: true }),
       { toolCallId: 'tc-2', toolName: 'users.add', ok: true },
       { toolCallId: 'tc-3', toolName: 'unknown.tool', ok: false },
     ]);
@@ -485,5 +487,45 @@ describe('api/chat', () => {
     expect(mocks.reportError).toHaveBeenCalledWith(expect.any(Error), {
       area: 'agent.chat.stream',
     });
+  });
+
+  it('opens only the secure cards that apply, keeps the model blind and refuses stale ones', async () => {
+    mocks.findUser.mockResolvedValue({ status: 'active', locale: 'en', twoFactorEnabled: true });
+    mocks.findFirstKey.mockResolvedValueOnce(anthropicKeyRow);
+    mocks.createConversation.mockResolvedValue(makeConversationRow('conv-card'));
+    mocks.createMessage.mockResolvedValue({ id: 'msg-card' });
+    mocks.prepareOrExecuteToolCall.mockResolvedValueOnce({
+      kind: 'executed',
+      ok: false,
+      result: { error: 'Tool not allowed' },
+      sensitiveOutputs: [],
+    });
+    const seen: { system: string; tools: { name: string }[]; messages: unknown[] }[] = [];
+    const uiCall = (toolCallId: string, toolName: string) => ({
+      event: 'tool-call' as const,
+      data: { toolCallId, toolName, input: {} },
+    });
+    mocks.streamChatWithGateway.mockImplementation((_cfg: unknown, req: (typeof seen)[number]) => {
+      seen.push({ ...req, messages: [...req.messages] });
+      return seen.length === 1
+        ? yieldEvents([
+            uiCall('tc-off', 'ui_disable_two_factor'),
+            uiCall('tc-old', 'ui_enable_two_factor'),
+          ])
+        : yieldEvents([stopFinish]);
+    });
+
+    const frames = parseSseFrames(
+      await (await POST(makeRequest({ message: 'Turn off 2FA' }))).text(),
+    );
+
+    expect(seen[0].tools.map((tool) => tool.name)).not.toContain('ui_enable_two_factor');
+    expect(seen[0].system).toContain('two-step verification is ON');
+    expect(frames.filter((frame) => frame.event === 'secure-card')).toEqual([
+      { event: 'secure-card', data: { toolCallId: 'tc-off', card: 'disableTwoFactor' } },
+    ]);
+    expect(seen[1].messages).toContainEqual(expect.objectContaining({ toolCallId: 'tc-off' }));
+    const refused = mocks.prepareOrExecuteToolCall.mock.calls.map((call) => call[1].toolCallId);
+    expect(refused).toEqual(['tc-old']);
   });
 });

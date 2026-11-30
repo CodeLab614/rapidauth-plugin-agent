@@ -17,8 +17,10 @@ import type {
   ResolvedPendingActionData,
 } from '../../actions/pending-actions';
 import type { SensitiveOutputItem } from '../../chat/action-tools';
+import { hideCurrentTurnCards } from '../../chat/hide-current-turn-cards';
 import { mapChatErrorMessage } from '../../chat/map-chat-error';
 import { parseChatSseStream } from '../../chat/parse-chat-sse';
+import { toToolTrace } from '../../chat/to-tool-trace';
 import type { AgentProvider, ReasoningEffort } from '../../gateway/contract';
 import type { ProviderKeySummary } from '../../keys/read-provider-keys';
 import { agentMessages } from '../../messages';
@@ -133,6 +135,9 @@ export function ChatPanel({
         !initialPendingActions.some((initialItem) => initialItem.id === streamItem.id),
     ),
   ].filter((item) => !resolvedPendingIds.includes(item.id));
+  // Cards opened by the reply being streamed wait until the answer is written.
+  const shownPendingActions = hideCurrentTurnCards(visiblePendingActions, streamingAssistant);
+  const shownSecureCards = hideCurrentTurnCards(secureCards, streamingAssistant);
 
   useEffect(
     () => () => {
@@ -149,9 +154,9 @@ export function ChatPanel({
   }, [
     messages,
     streamingAssistant,
-    visiblePendingActions.length,
+    shownPendingActions.length,
     sensitiveOutputs.length,
-    secureCards.length,
+    shownSecureCards.length,
   ]);
 
   const handleModelChange = (nextProvider: AgentProvider, modelId: string) => {
@@ -289,12 +294,7 @@ export function ChatPanel({
           id: completedMessageId ?? `assistant-${Date.now()}`,
           role: 'assistant',
           content: accumulatedText,
-          toolTrace: liveTools.map((item) => ({
-            toolCallId: item.toolCallId,
-            toolName: item.toolName,
-            actionName: item.actionName,
-            ok: item.status === 'done',
-          })),
+          toolTrace: toToolTrace(liveTools),
           createdAt: new Date().toISOString(),
         };
         onMessagesChange((previous) => [...previous, assistantMessage]);
@@ -312,14 +312,7 @@ export function ChatPanel({
             id: `assistant-${Date.now()}`,
             role: 'assistant',
             content: accumulatedText,
-            toolTrace: liveTools
-              .filter((item) => item.status !== 'running')
-              .map((item) => ({
-                toolCallId: item.toolCallId,
-                toolName: item.toolName,
-                actionName: item.actionName,
-                ok: item.status === 'done',
-              })),
+            toolTrace: toToolTrace(liveTools),
             createdAt: new Date().toISOString(),
           };
           onMessagesChange((previous) => [...previous, partialMessage]);
@@ -414,15 +407,15 @@ export function ChatPanel({
         onSuggestionSelect={canCompose ? (suggestion) => setDraft(suggestion) : undefined}
       >
         {sensitiveOutputs.length > 0 ||
-        visiblePendingActions.length > 0 ||
-        secureCards.length > 0 ? (
+        shownPendingActions.length > 0 ||
+        shownSecureCards.length > 0 ? (
           <>
             <SensitiveOutputBanner
               locale={locale}
               items={sensitiveOutputs}
               onDismiss={() => setSensitiveOutputs([])}
             />
-            {visiblePendingActions.map((action) => (
+            {shownPendingActions.map((action) => (
               <PendingActionCard
                 key={action.id}
                 locale={locale}
@@ -430,7 +423,7 @@ export function ChatPanel({
                 onResolved={handlePendingActionResolved}
               />
             ))}
-            {secureCards.map((item) => (
+            {shownSecureCards.map((item) => (
               <SecureCard key={item.toolCallId} locale={locale} card={item.card} user={user} />
             ))}
           </>
