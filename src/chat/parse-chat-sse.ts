@@ -48,7 +48,10 @@ export type AgentChatSseEvent =
     }
   | { event: 'secure-card'; data: { toolCallId: string; card: SecureCardKind } }
   | { event: 'error'; data: { code: string } }
-  | { event: 'done'; data: { conversationId: string; messageId: string } };
+  | {
+      event: 'done';
+      data: { conversationId: string; messageId: string; telemetryTurnId?: string };
+    };
 
 // Matches a blank-line SSE frame separator for both LF and CRLF streams.
 const SSE_FRAME_DELIMITER = /\r?\n\r?\n/;
@@ -113,6 +116,10 @@ const errorDataSchema = z.object({
 const doneDataSchema = z.object({
   conversationId: z.string().min(1),
   messageId: z.string().min(1),
+  telemetryTurnId: z
+    .string()
+    .regex(/^[a-f0-9]{32}$/)
+    .optional(),
 });
 
 /**

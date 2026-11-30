@@ -113,6 +113,14 @@
     "inputPlaceholder": "Pregúntale al agente…",
     "sendButton": "Enviar",
     "stopButton": "Detener",
+    "feedbackGroupLabel": "Califica esta respuesta",
+    "feedbackPositive": "Útil",
+    "feedbackNegative": "No fue útil",
+    "feedbackCommentLabel": "Comentario opcional",
+    "feedbackCommentPlaceholder": "¿Qué falló?",
+    "feedbackSendButton": "Enviar comentarios",
+    "feedbackSendingButton": "Enviando…",
+    "feedbackSent": "Gracias por tus comentarios.",
     "reasoningOptions": {
       "auto": "Auto",
       "low": "Bajo",
@@ -200,6 +208,7 @@
     "invalidModel": "Selecciona uno de los modelos verificados devueltos por el proveedor.",
     "notFound": "No se encontró una clave guardada para este proveedor.",
     "conversationNotFound": "No se encontró la conversación.",
+    "telemetryUnavailable": "Los comentarios no están disponibles temporalmente. Inténtalo más tarde.",
     "pendingActionExpired": "Esta solicitud de confirmación expiró o ya fue resuelta.",
     "actionForbidden": "Ya no tienes permiso para ejecutar esta acción.",
     "actionFailed": "No se pudo completar la acción. Revisa los detalles e inténtalo de nuevo.",
@@ -217,7 +226,8 @@
     "conversationLoaded": "Conversación cargada.",
     "conversationDeleted": "Conversación eliminada.",
     "actionConfirmed": "Acción confirmada y completada.",
-    "actionCancelled": "Acción cancelada."
+    "actionCancelled": "Acción cancelada.",
+    "feedbackSent": "Gracias por tus comentarios."
   },
   "viewTransition": {
     "progressLabel": "Progreso del cambio",

@@ -14,6 +14,7 @@ const AGENT_DASHBOARD_VIEW: DashboardViewMode = 'agent';
 export interface AgentWorkspaceState {
   dashboardView: DashboardViewMode;
   gatewayReady: boolean;
+  feedbackEnabled: boolean;
   keys: ProviderKeySummary[];
   conversations: ConversationSummary[];
   // The user has a credential account with a password (social-only accounts do not).
@@ -53,6 +54,7 @@ export async function readAgentWorkspaceState(
   return {
     dashboardView: userRow?.dashboardView === AGENT_DASHBOARD_VIEW ? 'agent' : 'dashboard',
     gatewayReady: keysState.gatewayStatus === 'ready',
+    feedbackEnabled: keysState.feedbackEnabled,
     keys: keysState.keys,
     conversations: conversationRows.map((row) => ({
       id: row.id,

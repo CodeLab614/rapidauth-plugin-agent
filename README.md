@@ -8,6 +8,20 @@ view, dictate messages with the microphone, and run streaming chat
 backed by persisted conversation history and guided RapidAuth actions (reads and
 confirmed writes) in English and Spanish.
 
+## What `0.8.0` contributes
+
+Version `0.8.0` keeps the RapidAuth `>=2.13.0 <3.0.0` compatibility range and
+adds optional Langfuse telemetry through `rapidauth-agent-gateway` `0.5.0` or
+later, with Langfuse configured in that gateway; without Langfuse, telemetry is
+discarded silently. It measures model timing and token usage, tool duration and
+outcomes, confirmation decisions, turn summaries, and gateway-side dictation
+metrics. The plugin's telemetry events contain identifiers, hashes, timings,
+outcomes, token counts, and ratings, never chat prompts, assistant responses,
+tool inputs, tool outputs, or audio. A comment typed explicitly with 👎 is sent
+as part of that feedback score. Thumbs-up and thumbs-down controls appear under
+assistant answers with a telemetry turn id when the gateway health response
+reports version `0.5.0` or later.
+
 ## What `0.7.0` contributes
 
 Version `0.7.0` targets RapidAuth `>=2.13.0 <3.0.0` (`coreRange.since: "2.13.0"`,

@@ -61,7 +61,7 @@ describe('gateway/telemetry', () => {
     };
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 202 }));
 
-    await sendTelemetryScore(configuredGateway, score, { fetchFn });
+    await expect(sendTelemetryScore(configuredGateway, score, { fetchFn })).resolves.toBe(true);
 
     expect(fetchFn).toHaveBeenCalledWith(
       'https://gateway.example.com/v1/telemetry/scores',
@@ -114,7 +114,7 @@ describe('gateway/telemetry', () => {
         },
         { fetchFn },
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
     await expect(
       sendTelemetryScore(configuredGateway, {
         turnId: '4'.repeat(32),
@@ -124,8 +124,29 @@ describe('gateway/telemetry', () => {
         value: 1,
         comment: 'x'.repeat(501),
       }),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
 
     expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns false when the gateway configuration object is malformed', async () => {
+    const malformedGateway = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error('unreadable gateway config');
+        },
+      },
+    ) as GatewayConfigResult;
+
+    await expect(
+      sendTelemetryScore(malformedGateway, {
+        turnId: '5'.repeat(32),
+        sessionId: 'conversation-1',
+        userId: 'e'.repeat(64),
+        name: 'user-feedback',
+        value: 1,
+      }),
+    ).resolves.toBe(false);
   });
 });

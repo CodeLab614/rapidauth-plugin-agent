@@ -23,10 +23,10 @@ async function sendTelemetryRequest(
   path: string,
   payload: TelemetryEventsRequest | TelemetryScoreRequest,
   options?: TelemetryOptions,
-): Promise<void> {
+): Promise<boolean> {
   try {
     const fetchFn = options?.fetchFn ?? fetch;
-    await fetchFn(`${gateway.baseUrl}${path}`, {
+    const response = await fetchFn(`${gateway.baseUrl}${path}`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${gateway.token}`,
@@ -35,8 +35,10 @@ async function sendTelemetryRequest(
       },
       body: JSON.stringify(payload),
     });
+    return response.ok;
   } catch {
     // Telemetry is best-effort and never affects the chat or confirmation flow.
+    return false;
   }
 }
 
@@ -68,14 +70,15 @@ export async function sendTelemetryScore(
   gatewayResult: GatewayConfigResult | null,
   payload: TelemetryScoreRequest,
   options?: TelemetryOptions,
-): Promise<void> {
+): Promise<boolean> {
   try {
     const gateway = getConfiguredGateway(gatewayResult);
     if (!gateway || !telemetryScoreRequestSchema.safeParse(payload).success) {
-      return;
+      return false;
     }
-    await sendTelemetryRequest(gateway, '/v1/telemetry/scores', payload, options);
+    return await sendTelemetryRequest(gateway, '/v1/telemetry/scores', payload, options);
   } catch {
     // Malformed caller values are ignored just like transport failures.
+    return false;
   }
 }

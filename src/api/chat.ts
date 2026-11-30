@@ -462,6 +462,7 @@ export async function POST(request: Request): Promise<Response> {
           emit('done', {
             conversationId: conversation.id,
             messageId: savedAssistant.id,
+            telemetryTurnId: turnTelemetry.turnId,
           });
         } catch (error) {
           reportError(error, { area: 'agent.chat.stream' });

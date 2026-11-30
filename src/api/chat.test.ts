@@ -180,15 +180,16 @@ describe('api/chat', () => {
       },
       { event: 'text-delta', data: { delta: 'Hello ' } },
       { event: 'text-delta', data: { delta: 'Ada' } },
-      { event: 'done', data: { conversationId: 'conv-new', messageId: 'msg-assistant-1' } },
+      { event: 'done', data: expect.any(Object) },
     ]);
+    expect(rawText).toMatch(/"telemetryTurnId":"[a-f0-9]{32}"/);
     const [, gatewayRequest] = mocks.streamChatWithGateway.mock.calls[0];
     expect(gatewayRequest.system).toContain('Always reply in Spanish');
     expect(gatewayRequest.telemetry).toEqual({
       turnId: expect.stringMatching(/^[a-f0-9]{32}$/),
       sessionId: 'conv-new',
       userId: expect.stringMatching(/^[a-f0-9]{64}$/),
-      pluginVersion: '0.7.0',
+      pluginVersion: '0.8.0',
       locale: 'es',
       round: 0,
     });

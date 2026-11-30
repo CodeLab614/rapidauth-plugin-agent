@@ -21,6 +21,7 @@ vi.mock('@/components/dashboard', () => ({
   VerifyCodeForm: () => null,
 }));
 vi.mock('../../actions/pending-actions', () => ({ resolvePendingActionAction: vi.fn() }));
+vi.mock('../../actions/message-feedback', () => ({ rateAssistantMessageAction: vi.fn() }));
 vi.mock('../../actions/provider-keys', () => ({
   listSavedProviderModelsAction: vi.fn().mockResolvedValue({ response: 'error' }),
 }));
@@ -105,7 +106,15 @@ describe('ChatPanel stream branches', () => {
             items: [{ key: 'temporaryPassword', value: 'Temp-1' }],
           },
         ],
-        ['done', { conversationId: 'conv-1', messageId: 'message-1' }],
+        ['done', { conversationId: 'conv-1', messageId: 'discarded-done' }],
+        [
+          'done',
+          {
+            conversationId: 'conv-1',
+            messageId: 'message-1',
+            telemetryTurnId: 'a'.repeat(32),
+          },
+        ],
       ]),
     );
     vi.stubGlobal('fetch', fetchMock);
@@ -125,7 +134,11 @@ describe('ChatPanel stream branches', () => {
     expect(panel.onConversationUpsert).toHaveBeenCalledTimes(2);
     expect(panel.onMessagesChange).toHaveBeenCalledTimes(2);
     expect(panel.onMessagesChangeMock.mock.results[1]?.value).toEqual([
-      expect.objectContaining({ id: 'message-1', content: 'Here is the overview.' }),
+      expect.objectContaining({
+        id: 'message-1',
+        content: 'Here is the overview.',
+        telemetryTurnId: 'a'.repeat(32),
+      }),
     ]);
     expect(panel.findAll(panel.hook.current, panel.SecureCard)).toHaveLength(1);
     const pending = panel.findAll(panel.hook.current, panel.PendingActionCard)[0].props as {
@@ -216,6 +229,7 @@ describe('ChatPanel stream branches', () => {
     const hook = mountComponent(ChatPanel, {
       locale: 'en' as const,
       gatewayReady: true,
+      feedbackEnabled: false,
       keys: coverageKeys,
       conversationId: 'conv-7',
       messages: [],

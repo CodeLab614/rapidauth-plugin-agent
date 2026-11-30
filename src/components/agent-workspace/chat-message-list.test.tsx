@@ -6,6 +6,8 @@ import { agentMessages } from '../../messages';
 import { findAll } from '../../testing/react-hook-runtime';
 import { ChatMessageList } from './chat-message-list';
 
+vi.mock('../../actions/message-feedback', () => ({ rateAssistantMessageAction: vi.fn() }));
+
 describe('ChatMessageList', () => {
   it('keeps the scroll container positioned relative to its screen reader labels', () => {
     const html = renderToStaticMarkup(
@@ -34,6 +36,41 @@ describe('ChatMessageList', () => {
 
     expect(html).toContain(agentMessages.en.chat.emptyTitle);
     expect(html).toContain(agentMessages.en.chat.emptyDescription);
+  });
+
+  it('shows feedback controls only for assistant messages with a turn id when enabled', () => {
+    const message = {
+      id: 'assistant-1',
+      role: 'assistant' as const,
+      content: 'A helpful response.',
+      toolTrace: [],
+      createdAt: '2026-11-30T00:00:00.000Z',
+      telemetryTurnId: 'a'.repeat(32),
+    };
+    const feedback = renderToStaticMarkup(
+      <ChatMessageList
+        locale="en"
+        feedbackEnabled
+        messages={[message]}
+        streamingAssistant={null}
+        isLoadingConversation={false}
+        scrollContainerRef={createRef<HTMLDivElement>()}
+      />,
+    );
+    const hidden = renderToStaticMarkup(
+      <ChatMessageList
+        locale="en"
+        messages={[message]}
+        streamingAssistant={null}
+        isLoadingConversation={false}
+        scrollContainerRef={createRef<HTMLDivElement>()}
+      />,
+    );
+
+    expect(feedback).toContain(`aria-label="${agentMessages.en.chat.feedbackPositive}"`);
+    expect(feedback).toContain(`aria-label="${agentMessages.en.chat.feedbackNegative}"`);
+    expect(feedback).not.toContain('rounded-full border');
+    expect(hidden).not.toContain(agentMessages.en.chat.feedbackPositive);
   });
 
   it('shows the loading state and hides saved messages and footer content', () => {

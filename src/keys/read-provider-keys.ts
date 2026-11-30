@@ -25,9 +25,34 @@ export type GatewayConnectionStatus =
 // Server-loaded state rendered by the AI Agent provider keys dashboard page.
 export interface AgentKeysPageState {
   gatewayStatus: GatewayConnectionStatus;
+  feedbackEnabled: boolean;
   missingVariables: string[];
   gatewayVersion: string | null;
   keys: ProviderKeySummary[];
+}
+
+/** Returns whether a health response reports gateway version 0.5.0 or later. */
+function supportsFeedbackVersion(version: string | null): boolean {
+  if (!version) {
+    return false;
+  }
+
+  const parsed = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(version);
+  if (!parsed) {
+    return false;
+  }
+
+  const [major, minor, patch] = parsed.slice(1, 4).map(Number);
+  if (![major, minor, patch].every(Number.isSafeInteger)) {
+    return false;
+  }
+  if (major !== 0) {
+    return major > 0;
+  }
+  if (minor !== 5) {
+    return minor > 5;
+  }
+  return patch > 0 || (patch === 0 && parsed[4] === undefined);
 }
 
 // Optional environment and fetch overrides for reading gateway and key state.
@@ -110,6 +135,7 @@ export async function readAgentKeysPageState(
 
     return {
       gatewayStatus,
+      feedbackEnabled: false,
       missingVariables: [...gatewayConfig.missing],
       gatewayVersion: null,
       keys: mapProviderKeyRows(rows, gatewayStatus, null),
@@ -136,6 +162,7 @@ export async function readAgentKeysPageState(
 
   return {
     gatewayStatus,
+    feedbackEnabled: supportsFeedbackVersion(gatewayVersion),
     missingVariables: [],
     gatewayVersion,
     keys: mapProviderKeyRows(rows, gatewayStatus, gatewayConfig.config.keyFingerprint),

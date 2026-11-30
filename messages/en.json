@@ -113,6 +113,14 @@
     "inputPlaceholder": "Ask the agent…",
     "sendButton": "Send",
     "stopButton": "Stop",
+    "feedbackGroupLabel": "Rate this response",
+    "feedbackPositive": "Helpful",
+    "feedbackNegative": "Not helpful",
+    "feedbackCommentLabel": "Optional feedback",
+    "feedbackCommentPlaceholder": "What went wrong?",
+    "feedbackSendButton": "Send feedback",
+    "feedbackSendingButton": "Sending…",
+    "feedbackSent": "Thanks for your feedback.",
     "reasoningOptions": {
       "auto": "Auto",
       "low": "Low",
@@ -200,6 +208,7 @@
     "invalidModel": "Select one of the verified models returned by the provider.",
     "notFound": "No saved key was found for this provider.",
     "conversationNotFound": "Conversation not found.",
+    "telemetryUnavailable": "Feedback is temporarily unavailable. Try again later.",
     "pendingActionExpired": "This confirmation request expired or was already resolved.",
     "actionForbidden": "You no longer have permission to run this action.",
     "actionFailed": "The action could not be completed. Review the details and try again.",
@@ -217,7 +226,8 @@
     "conversationLoaded": "Conversation loaded.",
     "conversationDeleted": "Conversation deleted.",
     "actionConfirmed": "Action confirmed and completed.",
-    "actionCancelled": "Action cancelled."
+    "actionCancelled": "Action cancelled.",
+    "feedbackSent": "Thanks for your feedback."
   },
   "viewTransition": {
     "progressLabel": "Switching progress",

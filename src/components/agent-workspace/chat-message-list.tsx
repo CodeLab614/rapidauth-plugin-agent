@@ -20,6 +20,7 @@ import { getActionLabel } from '../../chat/get-action-label';
 import type { ToolTraceEntry } from '../../chat/read-only-tools';
 import { agentMessages } from '../../messages';
 import { MarkdownMessage } from './markdown-message';
+import { MessageFeedback } from './message-feedback';
 
 // Status badge descriptor for one tool invocation inside a message.
 export interface LiveToolStatus {
@@ -44,6 +45,7 @@ interface ToolStatusPillsProps {
 // Props accepted by the scrollable conversation message list.
 export interface ChatMessageListProps {
   locale: Locale;
+  feedbackEnabled?: boolean;
   messages: ConversationMessageItem[];
   streamingAssistant: StreamingAssistantState | null;
   isLoadingConversation: boolean;
@@ -125,6 +127,7 @@ function ToolStatusPills({ locale, items }: ToolStatusPillsProps): React.JSX.Ele
  */
 export function ChatMessageList({
   locale,
+  feedbackEnabled = false,
   messages,
   streamingAssistant,
   isLoadingConversation,
@@ -200,6 +203,9 @@ export function ChatMessageList({
                   <ToolStatusPills locale={locale} items={traceToToolStatuses(message.toolTrace)} />
                   {message.content.length > 0 ? (
                     <MarkdownMessage content={message.content} />
+                  ) : null}
+                  {feedbackEnabled && message.telemetryTurnId ? (
+                    <MessageFeedback locale={locale} messageId={message.id} />
                   ) : null}
                 </div>
               );
