@@ -149,6 +149,7 @@ export const telemetryToolEventSchema = z.object({
   startedAt: z.string().datetime(),
   durationMs: z.number().finite().nonnegative(),
   outcome: telemetryToolOutcomeSchema,
+  effect: z.enum(['read', 'write']).optional(),
 });
 
 // One content-free confirmation decision sent to the gateway.
@@ -168,6 +169,7 @@ export const telemetryTurnEventSchema = z.object({
   toolCalls: z.number().int().nonnegative(),
   aborted: z.boolean(),
   errorCode: z.string().min(1).max(100).optional(),
+  firstTextMs: z.number().int().nonnegative().optional(),
 });
 
 // Any event accepted by POST /v1/telemetry/events.

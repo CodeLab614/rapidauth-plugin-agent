@@ -75,6 +75,63 @@ describe('chat/turn-telemetry', () => {
     });
   });
 
+  it('sends first-text timing and action effect when performance telemetry is supported', () => {
+    let now = 100;
+    const telemetry = createTurnTelemetry({
+      sessionId: 'conversation-performance',
+      userId: 'user-performance',
+      locale: 'en',
+      performanceEnabled: true,
+      now: () => now,
+    });
+    now = 130;
+    telemetry.recordFirstText();
+    now = 145;
+    telemetry.recordTool('call-write', 'users.update', 'executed', new Date(110), 'write');
+    telemetry.sendSummary(gateway, { aborted: false });
+
+    const [, payload] = mocks.sendTelemetryEvents.mock.calls[0];
+    expect(payload.events).toEqual([
+      expect.objectContaining({ type: 'tool', effect: 'write' }),
+      expect.objectContaining({ type: 'turn', firstTextMs: 30 }),
+    ]);
+  });
+
+  it('omits first-text timing when no text was produced', () => {
+    const telemetry = createTurnTelemetry({
+      sessionId: 'conversation-empty',
+      userId: 'user-empty',
+      locale: 'en',
+      performanceEnabled: true,
+      now: () => 100,
+    });
+    telemetry.sendSummary(gateway, { aborted: false });
+
+    const [, payload] = mocks.sendTelemetryEvents.mock.calls[0];
+    expect(payload.events[0]).not.toHaveProperty('firstTextMs');
+  });
+
+  it('does not send performance fields to gateways without performance support', () => {
+    const telemetry = createTurnTelemetry({
+      sessionId: 'conversation-legacy',
+      userId: 'user-legacy',
+      locale: 'en',
+      performanceEnabled: false,
+      now: () => 100,
+    });
+    telemetry.recordFirstText();
+    telemetry.recordTool('call-legacy', 'users.update', 'executed', new Date(90), 'write');
+    telemetry.sendSummary(gateway, { aborted: false });
+
+    const [, payload] = mocks.sendTelemetryEvents.mock.calls[0];
+    expect(payload.events).not.toContainEqual(
+      expect.objectContaining({ firstTextMs: expect.anything() }),
+    );
+    expect(payload.events).not.toContainEqual(
+      expect.objectContaining({ effect: expect.anything() }),
+    );
+  });
+
   it('records all outcomes and chunks batches while preserving optional error codes', () => {
     let now = 0;
     const telemetry = createTurnTelemetry({

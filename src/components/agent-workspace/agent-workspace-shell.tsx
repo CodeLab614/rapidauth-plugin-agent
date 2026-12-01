@@ -194,6 +194,7 @@ export function AgentWorkspaceShell({
         locale={locale}
         gatewayReady={initialState.gatewayReady}
         feedbackEnabled={initialState.feedbackEnabled}
+        gatewayFeatures={initialState.gatewayFeatures}
         keys={initialState.keys}
         conversationId={activeConversationId}
         conversationTitle={activeConversation?.title ?? null}

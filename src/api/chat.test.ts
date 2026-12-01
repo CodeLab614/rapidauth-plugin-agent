@@ -5,6 +5,11 @@ import {
   configuredGateway,
   makeConversationRow,
   makeRequest,
+  makePerformanceChatRequest,
+  makeToolCallEvent,
+  makeToolNotAllowedOutcome,
+  captureToolCallRounds,
+  findTelemetryTurnEvent,
   makeUsersListCatalog,
   parseSseFrames,
   stopFinish,
@@ -488,30 +493,18 @@ describe('api/chat', () => {
     mocks.findFirstKey.mockResolvedValueOnce(anthropicKeyRow);
     mocks.createConversation.mockResolvedValue(makeConversationRow('conv-card'));
     mocks.createMessage.mockResolvedValue({ id: 'msg-card' });
-    mocks.prepareOrExecuteToolCall.mockResolvedValueOnce({
-      kind: 'executed',
-      ok: false,
-      result: { error: 'Tool not allowed' },
-      sensitiveOutputs: [],
-    });
+    mocks.prepareOrExecuteToolCall.mockResolvedValueOnce(makeToolNotAllowedOutcome());
     const seen: { system: string; tools: { name: string }[]; messages: unknown[] }[] = [];
-    const uiCall = (toolCallId: string, toolName: string) => ({
-      event: 'tool-call' as const,
-      data: { toolCallId, toolName, input: {} },
-    });
-    mocks.streamChatWithGateway.mockImplementation((_cfg: unknown, req: (typeof seen)[number]) => {
-      seen.push({ ...req, messages: [...req.messages] });
-      return seen.length === 1
-        ? yieldEvents([
-            uiCall('tc-off', 'ui_disable_two_factor'),
-            uiCall('tc-old', 'ui_enable_two_factor'),
-          ])
-        : yieldEvents([stopFinish]);
-    });
-
-    const frames = parseSseFrames(
-      await (await POST(makeRequest({ message: 'Turn off 2FA' }))).text(),
+    mocks.streamChatWithGateway.mockImplementation(
+      captureToolCallRounds(seen, [
+        { event: 'text-delta', data: { delta: '' } },
+        makeToolCallEvent('tc-off', 'ui_disable_two_factor'),
+        makeToolCallEvent('tc-old', 'ui_enable_two_factor'),
+      ]),
     );
+
+    const response = await POST(makePerformanceChatRequest('Turn off 2FA'));
+    const frames = parseSseFrames(await response.text());
 
     expect(seen[0].tools.map((tool) => tool.name)).not.toContain('ui_enable_two_factor');
     expect(seen[0].system).toContain('two-step verification is ON');
@@ -519,8 +512,16 @@ describe('api/chat', () => {
       { event: 'secure-card', data: { toolCallId: 'tc-off', card: 'disableTwoFactor' } },
     ]);
     expect(seen[1].messages).toContainEqual(expect.objectContaining({ toolCallId: 'tc-off' }));
-    const refused = mocks.prepareOrExecuteToolCall.mock.calls.map((call) => call[1].toolCallId);
-    expect(refused).toEqual(['tc-old']);
+    expect(mocks.prepareOrExecuteToolCall.mock.calls.map((call) => call[1].toolCallId)).toEqual([
+      'tc-old',
+    ]);
+    expect(mocks.sendTelemetryEvents.mock.calls[0]?.[1].events[0]).toMatchObject({
+      effect: 'write',
+      outcome: 'card_opened',
+    });
+    expect(
+      findTelemetryTurnEvent(mocks.sendTelemetryEvents.mock.calls[0]?.[1].events),
+    ).not.toHaveProperty('firstTextMs');
   });
 
   it('forwards the requested reasoning effort to the gateway', async () => {

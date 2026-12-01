@@ -12,6 +12,8 @@ export interface TurnTelemetryInput {
   sessionId: string;
   userId: string;
   locale: 'en' | 'es';
+  performanceEnabled?: boolean;
+  startedAtMs?: number;
   now?: () => number;
 }
 
@@ -29,7 +31,9 @@ export interface TurnTelemetry {
     actionName: string,
     outcome: TurnToolOutcome,
     startedAt?: Date,
+    effect?: 'read' | 'write',
   ): void;
+  recordFirstText(): void;
   sendSummary(
     gateway: GatewayConfigResult,
     options: { aborted: boolean; errorCode?: string },
@@ -52,9 +56,11 @@ function hashUserId(userId: string): string {
  */
 export function createTurnTelemetry(input: TurnTelemetryInput): TurnTelemetry {
   const now = input.now ?? Date.now;
-  const startedAtMs = now();
+  const startedAtMs = input.startedAtMs ?? now();
+  const performanceEnabled = input.performanceEnabled === true;
   const turnId = createTurnId();
   const toolEvents: TelemetryEvent[] = [];
+  let firstTextMs: number | undefined;
   const common = {
     turnId,
     sessionId: input.sessionId,
@@ -74,7 +80,7 @@ export function createTurnTelemetry(input: TurnTelemetryInput): TurnTelemetry {
       rounds += 1;
       return { ...common, round };
     },
-    recordTool(toolCallId, actionName, outcome, toolStartedAt) {
+    recordTool(toolCallId, actionName, outcome, toolStartedAt, effect) {
       const start = toolStartedAt ?? new Date(now());
       toolEvents.push({
         type: 'tool',
@@ -83,7 +89,13 @@ export function createTurnTelemetry(input: TurnTelemetryInput): TurnTelemetry {
         startedAt: start.toISOString(),
         durationMs: Math.max(0, now() - start.getTime()),
         outcome,
+        ...(performanceEnabled && effect ? { effect } : {}),
       });
+    },
+    recordFirstText() {
+      if (performanceEnabled && firstTextMs === undefined) {
+        firstTextMs = Math.max(0, Math.floor(now() - startedAtMs));
+      }
     },
     sendSummary(gateway, options) {
       const turnEvent: TelemetryEvent = {
@@ -92,6 +104,7 @@ export function createTurnTelemetry(input: TurnTelemetryInput): TurnTelemetry {
         rounds,
         toolCalls: toolEvents.filter((event) => event.type === 'tool').length,
         aborted: options.aborted,
+        ...(performanceEnabled && firstTextMs !== undefined ? { firstTextMs } : {}),
         ...(options.errorCode ? { errorCode: options.errorCode } : {}),
       };
       const events = [...toolEvents, turnEvent];

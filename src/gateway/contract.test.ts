@@ -235,10 +235,28 @@ describe('gateway/contract', () => {
             rounds: 1,
             toolCalls: 0,
             aborted: false,
+            firstTextMs: 12,
+          },
+          {
+            type: 'tool',
+            toolCallId: 'call-2',
+            actionName: 'users.update',
+            startedAt: '2026-11-30T12:00:00.000Z',
+            durationMs: 8,
+            outcome: 'executed',
+            effect: 'write',
           },
         ],
       }).events,
-    ).toHaveLength(2);
+    ).toHaveLength(3);
+    expect(
+      telemetryEventsRequestSchema.safeParse({
+        ...common,
+        events: [
+          { type: 'turn', totalMs: 0, rounds: 0, toolCalls: 0, aborted: false, firstTextMs: 1.5 },
+        ],
+      }).success,
+    ).toBe(false);
     expect(telemetryEventsRequestSchema.safeParse({ ...common, events: [] }).success).toBe(false);
     expect(
       telemetryEventsRequestSchema.safeParse({

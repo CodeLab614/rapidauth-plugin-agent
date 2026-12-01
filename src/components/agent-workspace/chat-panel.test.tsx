@@ -119,6 +119,7 @@ describe('ChatPanel stream branches', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     const panel = await mountStatefulChatPanel({
+      gatewayFeatures: { feedback: true, performance: true },
       initialPendingActions: [
         {
           id: 'pending-1',
@@ -167,6 +168,9 @@ describe('ChatPanel stream branches', () => {
       '/api/extensions/agent/chat',
       expect.objectContaining({ method: 'POST' }),
     );
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
+      gatewayFeatures: { feedback: true, performance: true },
+    });
   });
 
   it('maps an SSE error and leaves the assistant response unpersisted', async () => {
@@ -230,6 +234,7 @@ describe('ChatPanel stream branches', () => {
       locale: 'en' as const,
       gatewayReady: true,
       feedbackEnabled: false,
+      gatewayFeatures: { feedback: false, performance: false },
       keys: coverageKeys,
       conversationId: 'conv-7',
       messages: [],
