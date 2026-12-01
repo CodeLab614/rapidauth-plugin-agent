@@ -102,10 +102,10 @@ export function PerformanceChart({
 /** Reads one metric from a daily aggregate. */
 function readDayValue(day: PerformanceResponse['daily'][number], key: GoalKey): number | null {
   if (key === 'waitTime') {
-    return day.waitTimeP95Ms / 1000;
+    return day.waitTimeP95Ms === null ? null : day.waitTimeP95Ms / 1000;
   }
   if (key === 'totalTime') {
-    return day.totalTimeP95Ms / 1000;
+    return day.totalTimeP95Ms === null ? null : day.totalTimeP95Ms / 1000;
   }
   if (key === 'unanswered') {
     return day.turns > 0 ? day.unansweredTurns / day.turns : null;
@@ -114,7 +114,7 @@ function readDayValue(day: PerformanceResponse['daily'][number], key: GoalKey): 
     return day.feedbackCount > 0 ? day.dislikeCount / day.feedbackCount : null;
   }
   if (key === 'dictation') {
-    return day.dictationPartialP95Ms / 1000;
+    return day.dictationPartialP95Ms === null ? null : day.dictationPartialP95Ms / 1000;
   }
   if (key === 'costSavings') {
     return day.inputTokens > 0 && day.cachedInputTokens !== null

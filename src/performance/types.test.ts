@@ -66,4 +66,48 @@ describe('PerformanceResponse', () => {
     expect(response.recentDislikeComments[0].userId).toBe('user-hash');
     expect(response.allEnvironments).toBe(false);
   });
+
+  it('accepts unavailable percentile data across periods and daily rows', () => {
+    const current: PerformanceResponse['current'] = {
+      turns: 5,
+      waitTimeP95Ms: null,
+      totalTimeP95Ms: null,
+      unansweredTurns: 0,
+      writeAttempts: 0,
+      writeFailures: 0,
+      feedbackCount: 0,
+      dislikeCount: 0,
+      dictationSessions: 0,
+      dictationPartialP95Ms: null,
+      inputTokens: 0,
+      cachedInputTokens: null,
+      totalCost: 0,
+      modelShare: 0,
+      avgRounds: 0,
+    };
+    const previous: PerformanceResponse['previous'] = { ...current };
+    const daily: PerformanceResponse['daily'][number] = {
+      day: '2026-12-01',
+      waitTimeP95Ms: null,
+      totalTimeP95Ms: null,
+      unansweredTurns: 0,
+      turns: 5,
+      totalCost: 0,
+      cachedInputTokens: null,
+      inputTokens: 0,
+      dislikeCount: 0,
+      feedbackCount: 0,
+      dictationPartialP95Ms: null,
+    };
+
+    expect(current.waitTimeP95Ms).toBeNull();
+    expect(current.totalTimeP95Ms).toBeNull();
+    expect(current.dictationPartialP95Ms).toBeNull();
+    expect(previous.waitTimeP95Ms).toBeNull();
+    expect(previous.totalTimeP95Ms).toBeNull();
+    expect(previous.dictationPartialP95Ms).toBeNull();
+    expect(daily.waitTimeP95Ms).toBeNull();
+    expect(daily.totalTimeP95Ms).toBeNull();
+    expect(daily.dictationPartialP95Ms).toBeNull();
+  });
 });

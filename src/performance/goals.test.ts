@@ -125,6 +125,24 @@ describe('evaluateGoals', () => {
     expect(result.find(({ key }) => key === 'costPerQuestion')?.status).toBe('informative');
   });
 
+  it('marks missing time percentiles insufficient instead of treating them as zero', () => {
+    const result = evaluateGoals(
+      totals({
+        waitTimeP95Ms: null,
+        totalTimeP95Ms: null,
+        dictationPartialP95Ms: null,
+      }),
+    );
+    expect(statuses(result)).toMatchObject({
+      waitTime: 'insufficient',
+      totalTime: 'insufficient',
+      dictation: 'insufficient',
+    });
+    expect(
+      result.filter(({ key }) => ['waitTime', 'totalTime', 'dictation'].includes(key)),
+    ).toMatchObject([{ value: null }, { value: null }, { value: null }]);
+  });
+
   it('marks feedback and dictation as insufficient without enough observations', () => {
     expect(
       statuses(evaluateGoals(totals({ feedbackCount: 4, dictationSessions: 0 }))),

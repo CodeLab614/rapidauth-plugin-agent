@@ -4,7 +4,7 @@ import { agentMessages } from '../../../messages';
 import { PERFORMANCE_RESPONSE_FIXTURE } from '../../../testing/performance-response';
 import type { LazyTimeSeriesChart } from '@/components/charts/lazy';
 import { findAll, mountComponent } from '../../../testing/react-hook-runtime';
-import type { GoalKey, PerformanceResponse } from '../../../performance/types';
+import type { GoalKey, PerformanceDay, PerformanceResponse } from '../../../performance/types';
 import { PerformanceChart } from './performance-chart';
 
 vi.mock('react', async (importOriginal) => ({
@@ -62,6 +62,27 @@ it('uses bars and average daily cost for cost per question', () => {
   });
   expect(chartProps.referenceLines).toEqual([]);
 });
+
+it.each([
+  ['waitTime', 'waitTimeP95Ms', 4.6],
+  ['totalTime', 'totalTimeP95Ms', 11],
+  ['dictation', 'dictationPartialP95Ms', 0.7],
+] as const)(
+  'leaves a gap when the daily %s percentile is unavailable',
+  (selected, field, value) => {
+    const missingDay = {
+      ...PERFORMANCE_RESPONSE_FIXTURE.daily[0],
+      day: '2026-11-29',
+      [field]: null,
+    } satisfies PerformanceDay;
+    const response = {
+      ...PERFORMANCE_RESPONSE_FIXTURE,
+      daily: [missingDay, PERFORMANCE_RESPONSE_FIXTURE.daily[1]],
+    } satisfies PerformanceResponse;
+    const chart = renderChart(selected, 'en', response);
+    expect(chart.series[0].data).toEqual([[Date.parse('2026-11-30T00:00:00.000Z'), value]]);
+  },
+);
 
 it('includes the measured value with the full duration unit on chart labels', () => {
   const props: ComponentProps<typeof PerformanceChart> = {
@@ -175,11 +196,12 @@ it('formats rates and prices and leaves informational goals without a target', (
 function renderChart(
   selected: GoalKey,
   locale: 'en' | 'es' = 'es',
+  response: PerformanceResponse = PERFORMANCE_RESPONSE_FIXTURE,
 ): ComponentProps<typeof LazyTimeSeriesChart> {
   const { current } = mountComponent(PerformanceChart, {
     locale,
     messages: agentMessages[locale],
-    response: PERFORMANCE_RESPONSE_FIXTURE,
+    response,
     selected,
   });
   const element = findAll(current, 'div').find((item) => getProps(item).ariaLabel);

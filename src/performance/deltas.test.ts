@@ -26,6 +26,15 @@ describe('computeDelta', () => {
     expect(computeDelta('waitTime', totals(), totals({ turns: 0 }))).toBeNull();
   });
 
+  it.each([
+    ['waitTime', 'waitTimeP95Ms'],
+    ['totalTime', 'totalTimeP95Ms'],
+    ['dictation', 'dictationPartialP95Ms'],
+  ] as const)('returns null when either period has no %s percentile', (goal, field) => {
+    expect(computeDelta(goal, totals({ [field]: null }), totals())).toBeNull();
+    expect(computeDelta(goal, totals(), totals({ [field]: null }))).toBeNull();
+  });
+
   it('calculates percentage change and marks lower wait time as better', () => {
     expect(
       computeDelta('waitTime', totals({ waitTimeP95Ms: 800 }), totals({ waitTimeP95Ms: 1000 })),

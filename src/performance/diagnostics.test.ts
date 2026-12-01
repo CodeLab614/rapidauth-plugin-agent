@@ -43,6 +43,19 @@ const response = (
 });
 
 describe('buildDiagnostics', () => {
+  it('does not diagnose time goals when their percentiles are unavailable', () => {
+    const data = response(
+      totals({
+        waitTimeP95Ms: null,
+        totalTimeP95Ms: null,
+        dictationPartialP95Ms: null,
+      }),
+    );
+    const diagnoses = buildDiagnostics(data, evaluateGoals(data.current), 'viewer-hash');
+    expect(diagnoses.map(({ id }) => id)).not.toContain('waitTime');
+    expect(diagnoses.map(({ id }) => id)).not.toContain('dictation');
+  });
+
   it('returns no diagnostics when every rule is below its activation condition', () => {
     const data = response(totals());
     expect(buildDiagnostics(data, evaluateGoals(data.current), 'viewer-hash')).toEqual([]);

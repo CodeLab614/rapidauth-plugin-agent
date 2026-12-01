@@ -32,15 +32,15 @@ export interface Delta {
 // Aggregated performance counters for one reporting period.
 export interface PerformanceTotals {
   turns: number;
-  waitTimeP95Ms: number;
-  totalTimeP95Ms: number;
+  waitTimeP95Ms: number | null;
+  totalTimeP95Ms: number | null;
   unansweredTurns: number;
   writeAttempts: number;
   writeFailures: number;
   feedbackCount: number;
   dislikeCount: number;
   dictationSessions: number;
-  dictationPartialP95Ms: number;
+  dictationPartialP95Ms: number | null;
   inputTokens: number;
   cachedInputTokens: number | null;
   totalCost: number;
@@ -51,8 +51,8 @@ export interface PerformanceTotals {
 // Daily aggregate values used for performance charts.
 export interface PerformanceDay {
   day: string;
-  waitTimeP95Ms: number;
-  totalTimeP95Ms: number;
+  waitTimeP95Ms: number | null;
+  totalTimeP95Ms: number | null;
   unansweredTurns: number;
   turns: number;
   totalCost: number;
@@ -60,7 +60,7 @@ export interface PerformanceDay {
   inputTokens: number;
   dislikeCount: number;
   feedbackCount: number;
-  dictationPartialP95Ms: number;
+  dictationPartialP95Ms: number | null;
 }
 
 // An action with at least one recorded failure in the reporting period.
