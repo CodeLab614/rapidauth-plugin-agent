@@ -7,9 +7,13 @@ import { getFormatters } from '@/components/formatters';
 import type { Locale } from '@/lib/i18n/locale';
 import type { AgentPerformanceData } from '../../../actions/read-performance';
 import { formatMessage } from '../../../performance/format-message';
-import type { GoalKey, GoalResult, GoalStatus } from '../../../performance/types';
+import type { GoalKey, GoalResult } from '../../../performance/types';
 import type { agentMessages } from '../../../messages';
-import { formatPerformanceDelta } from '../helpers/performance-formatters';
+import { BaseChart } from '@/components/charts/base-chart';
+import { useChartColors } from '@/components/charts/hooks/use-chart-colors';
+import { buildGaugeOption } from '@/lib/charts/gauge-options';
+import { formatPerformanceDelta, formatPerformanceTarget } from '../helpers/performance-formatters';
+import { formatPerformanceMessageValues } from '../helpers/performance-message-values';
 import { PerformanceChart } from './performance-chart';
 import { PerformanceGoalTabs } from './performance-goal-tabs';
 
@@ -34,6 +38,32 @@ const GOAL_KEYS: readonly GoalKey[] = [
   'costPerQuestion',
 ];
 
+// States used by the overview meter.
+type OverviewStatus = 'good' | 'improve' | 'bad' | 'empty';
+
+// Monitor-aligned text colors for the overview state.
+const STATUS_TEXT_CLASSES: Record<OverviewStatus, string> = {
+  good: 'text-success',
+  improve: 'text-warning',
+  bad: 'text-destructive',
+  empty: 'text-muted-foreground',
+};
+
+// Monitor-aligned dot colors for the overview state.
+const STATUS_DOT_CLASSES: Record<OverviewStatus, string> = {
+  good: 'bg-success',
+  improve: 'bg-warning',
+  bad: 'bg-destructive',
+  empty: 'bg-muted-foreground',
+};
+
+// Gauge threshold references for each report state.
+const GAUGE_STATUS_COLORS: Record<Exclude<OverviewStatus, 'empty'>, string> = {
+  good: 'success',
+  improve: 'warning',
+  bad: 'destructive',
+};
+
 // Props of the composed performance report.
 export interface PerformanceReportProps {
   data: AgentPerformanceData;
@@ -53,6 +83,7 @@ export function PerformanceReport({
   onSelect,
   isPending,
 }: PerformanceReportProps): React.JSX.Element {
+  const chartColors = useChartColors();
   const copy = messages.performance;
   const labels = Object.fromEntries(
     GOAL_KEYS.map((key) => [
@@ -60,17 +91,22 @@ export function PerformanceReport({
       {
         title: copy.goal[key].title,
         description: copy.goal[key].description,
-        target: copy.goal.target[key],
+        target: formatMessage(messages, `performance.goal.target.${key}`, {
+          target: formatPerformanceTarget(key, locale),
+        }),
         status: copy.status,
       },
     ]),
   ) as Parameters<typeof PerformanceGoalTabs>[0]['labels'];
-  const status = getOverallStatus(data.goals);
   const met = data.goals.filter(({ status: goalStatus }) => goalStatus === 'good').length;
   const evaluated = data.goals.filter(({ status: goalStatus }) =>
     ['good', 'improve', 'bad'].includes(goalStatus),
   ).length;
   const score = evaluated > 0 ? Math.round((met / evaluated) * 100) : 0;
+  const overviewStatus = getOverviewStatus(data.goals, met, evaluated);
+  const gaugeOption = chartColors
+    ? buildGoalGaugeOption(met, evaluated, score, locale, overviewStatus, messages, chartColors)
+    : null;
 
   return (
     <div className="space-y-3" aria-busy={isPending}>
@@ -89,33 +125,32 @@ export function PerformanceReport({
       ) : null}
       <Panel className="space-y-5">
         <div className="grid gap-3 xl:grid-cols-[250px_minmax(0,1fr)]">
-          <div className="flex flex-col items-center justify-center rounded-[16px] bg-piece p-5 text-center">
-            <div
-              aria-label={formatMessage(messages, 'performance.overviewSummary', {
-                met,
-                total: evaluated,
-              })}
-              className="grid size-40 place-items-center rounded-full"
-              role="img"
-              style={{
-                background: `conic-gradient(${scoreColor(status)} ${score}%, var(--segmented-active) 0)`,
-              }}
-            >
-              <div className="grid size-32 place-items-center rounded-full bg-piece">
-                <span className="text-4xl font-medium tabular-nums">
-                  {met}/{evaluated}
-                </span>
-              </div>
+          <section
+            aria-label={copy.overview}
+            className="relative flex min-h-56 flex-col items-center justify-center rounded-2xl bg-piece p-4 text-center"
+          >
+            <div className="relative w-44 max-w-full">
+              <BaseChart
+                ariaLabel={`${copy.overview}: ${formatMessage(messages, 'performance.overviewValue', { met: getFormatters(locale).number(met, 'integer'), total: getFormatters(locale).number(evaluated, 'integer') })}`}
+                height={127}
+                option={gaugeOption}
+              />
             </div>
-            <p className="mt-2 text-sm font-medium">{copy.overview}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{copy.overviewStatus[status]}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {formatMessage(messages, 'performance.overviewSummary', {
-                met,
-                total: evaluated,
-              })}
+            <h3 className="text-[13px] font-medium">{copy.overview}</h3>
+            <span
+              className={`mt-1.5 flex items-center gap-1.5 text-xs ${statusColorClass(overviewStatus)}`}
+            >
+              <span aria-hidden="true" className={`size-1.5 rounded-full ${statusDotClass(overviewStatus)}`} />
+              {copy.overviewStatus[overviewStatus]}
+            </span>
+            <p className="mt-2 max-w-48 text-xs text-muted-foreground">
+              {formatMessage(
+                messages,
+                'performance.overviewSummary',
+                formatPerformanceMessageValues({ met, total: evaluated }, locale, copy),
+              )}
             </p>
-          </div>
+          </section>
           <PerformanceGoalTabs
             locale={locale}
             messages={copy}
@@ -150,17 +185,25 @@ export function PerformanceReport({
                 />
                 {formatMessage(
                   messages,
-                  diagnosis.titleKey,
-                  readableValues(diagnosis.bodyValues, messages),
+                  getDiagnosisTitleKey(
+                    diagnosis.titleKey,
+                    typeof diagnosis.bodyValues?.count === 'number'
+                      ? diagnosis.bodyValues.count
+                      : undefined,
+                    locale,
+                  ),
+                  readableValues(diagnosis.bodyValues, messages, locale),
                 )}
               </h3>
-              <p className="mt-2 text-sm leading-5 text-muted-foreground">
+              {shouldShowDiagnosisBody(diagnosis.bodyValues) ? (
+                <p className="mt-2 text-sm leading-5 text-muted-foreground">
                 {formatMessage(
                   messages,
                   diagnosis.bodyKey,
-                  readableValues(diagnosis.bodyValues, messages),
+                  readableValues(diagnosis.bodyValues, messages, locale),
                 )}
-              </p>
+                </p>
+              ) : null}
               <div className="mt-3 flex flex-wrap gap-2">
                 {diagnosis.actions.map((action) => (
                   <span
@@ -173,7 +216,7 @@ export function PerformanceReport({
                     {formatMessage(
                       messages,
                       action.key,
-                      readableValues(action.values, messages, action.who === 'code'),
+                      readableValues(action.values, messages, locale, action.who === 'code'),
                     )}
                   </span>
                 ))}
@@ -190,11 +233,15 @@ export function PerformanceReport({
             const isOwn = Boolean(question.conversationPath);
             const visibleComment = isOwn ? question.comment : undefined;
             const reasonKey = getReviewReasonKey(question.reason, visibleComment);
-            const reasonValues = {
-              duration: getFormatters(locale).number((question.totalMs ?? 0) / 1000, 'decimal'),
-              rounds: question.rounds ?? 0,
-              comment: visibleComment ?? '',
-            };
+            const reasonValues = formatPerformanceMessageValues(
+              {
+                duration: (question.totalMs ?? 0) / 1000,
+                rounds: question.rounds ?? 0,
+                comment: visibleComment ?? '',
+              },
+              locale,
+              copy,
+            );
             return (
               <article
                 className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-[14px] bg-piece p-3"
@@ -223,10 +270,7 @@ export function PerformanceReport({
                 <p className="text-xs text-muted-foreground">
                   {formatMessage(messages, `performance.reviews.reason.${reasonKey}`, reasonValues)}
                   {' · '}
-                  {new Intl.DateTimeFormat(locale === 'es' ? 'es-MX' : 'en-US', {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  }).format(new Date(question.startedAt))}
+                  {getFormatters(locale).time(new Date(question.startedAt), 'dateTime')}
                 </p>
               </article>
             );
@@ -235,36 +279,6 @@ export function PerformanceReport({
       </div>
     </div>
   );
-}
-
-/** Selects the report-wide state from the available goal states. */
-function getOverallStatus(
-  goals: GoalResult[],
-): Exclude<GoalStatus, 'insufficient' | 'informative'> | 'empty' {
-  if (goals.some(({ status }) => status === 'bad')) {
-    return 'bad';
-  }
-  if (goals.some(({ status }) => status === 'improve')) {
-    return 'improve';
-  }
-  if (goals.some(({ status }) => status === 'good')) {
-    return 'good';
-  }
-  return 'empty';
-}
-
-/** Chooses the report score's theme color. */
-function scoreColor(status: Exclude<GoalStatus, 'insufficient' | 'informative'> | 'empty'): string {
-  if (status === 'good') {
-    return 'var(--success)';
-  }
-  if (status === 'improve') {
-    return 'var(--warning)';
-  }
-  if (status === 'bad') {
-    return 'var(--destructive)';
-  }
-  return 'var(--muted-foreground)';
 }
 
 /** Uses a generic label for dislikes without a written comment. */
@@ -285,12 +299,16 @@ function getReviewReasonKey(
 function readableValues(
   values: Record<string, string | number | string[]> | undefined,
   messages: typeof agentMessages.en,
+  locale: Locale,
   keepTechnicalAction = false,
-): Record<string, string | number | string[]> {
+): Record<string, string | string[]> {
   if (!values) {
     return {};
   }
-  const result = { ...values };
+  const result = formatPerformanceMessageValues(values, locale, messages.performance);
+  if (typeof values.count === 'number') {
+    result.count = getFormatters(locale).number(values.count, 'integer');
+  }
   if (typeof result.actionName === 'string' && !keepTechnicalAction) {
     const known = ACTION_LABEL_KEYS[result.actionName];
     if (known) {
@@ -298,4 +316,84 @@ function readableValues(
     }
   }
   return result;
+}
+
+/** Builds the Monitor gauge with a goal count in its center rather than a score. */
+function buildGoalGaugeOption(
+  met: number,
+  evaluated: number,
+  score: number,
+  locale: Locale,
+  status: 'good' | 'improve' | 'bad' | 'empty',
+  messages: typeof agentMessages.en,
+  colors: NonNullable<ReturnType<typeof useChartColors>>,
+) {
+  const option = buildGaugeOption(
+    {
+      value: score,
+      thresholds: [{ max: 100, color: gaugeColor(status, colors) }],
+    },
+    colors,
+  );
+  const gauge = (option.series as {
+    detail: { formatter?: (value: number) => string };
+  }[])[0];
+  gauge.detail.formatter = () =>
+    formatMessage(messages, 'performance.overviewValue', {
+      met: getFormatters(locale).number(met, 'integer'),
+      total: getFormatters(locale).number(evaluated, 'integer'),
+    });
+  return option;
+}
+
+/** Uses the matching Monitor status color for the evaluated goal state. */
+function gaugeColor(
+  status: OverviewStatus,
+  colors: NonNullable<ReturnType<typeof useChartColors>>,
+) {
+  return status === 'empty' ? colors.mutedForeground : GAUGE_STATUS_COLORS[status];
+}
+
+/** Selects the singular or plural unanswered title and formats its number. */
+function getDiagnosisTitleKey(
+  titleKey: string,
+  count: string | number | undefined,
+  locale: Locale,
+): string {
+  if (titleKey === 'performance.diagnostics.unanswered.title' && typeof count === 'number') {
+    return new Intl.PluralRules(locale).select(count) === 'one'
+      ? 'performance.diagnostics.unanswered.titleOne'
+      : titleKey;
+  }
+  return titleKey;
+}
+
+/** Hides a diagnosis body when its only optional content is empty. */
+function shouldShowDiagnosisBody(values: Record<string, string | number | string[]> | undefined) {
+  return !(typeof values?.comments === 'string' && values.comments.trim().length === 0);
+}
+
+/** Resolves the state color used by the overview card. */
+function statusColorClass(status: OverviewStatus) {
+  return STATUS_TEXT_CLASSES[status];
+}
+
+/** Resolves the state dot color used by the overview card. */
+function statusDotClass(status: OverviewStatus) {
+  return STATUS_DOT_CLASSES[status];
+}
+
+/** Chooses the overall rating from the evaluated goals. */
+function getOverviewStatus(
+  goals: GoalResult[],
+  met: number,
+  evaluated: number,
+): OverviewStatus {
+  if (evaluated === 0) {
+    return 'empty';
+  }
+  if (met === evaluated) {
+    return 'good';
+  }
+  return goals.some(({ status }) => status === 'bad') ? 'bad' : 'improve';
 }

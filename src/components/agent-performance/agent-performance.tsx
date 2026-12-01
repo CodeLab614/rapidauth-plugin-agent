@@ -8,7 +8,7 @@ import {
   PageHeaderActions,
   PageHeaderDescription,
   PageHeaderTitle,
-} from '@/components/dashboard';
+} from '@/components/dashboard/page-header';
 import { Segmented, SegmentedItem } from '@/components/segmented';
 import type { Locale } from '@/lib/i18n/locale';
 import { readPerformanceAction } from '../../actions/read-performance';
@@ -23,10 +23,10 @@ const RANGES: readonly PerformanceRange[] = ['today', '7d', '30d', '90d'];
 
 // Human-readable periods keyed separately from the gateway values.
 const RANGE_LABELS: Record<PerformanceRange, keyof typeof agentMessages.en.performance.range> = {
-  today: 'today',
-  '7d': 'sevenDays',
-  '30d': 'thirtyDays',
-  '90d': 'ninetyDays',
+  today: 'todayShort',
+  '7d': 'sevenDaysShort',
+  '30d': 'thirtyDaysShort',
+  '90d': 'ninetyDaysShort',
 };
 
 // Props of the admin performance dashboard.
@@ -68,7 +68,7 @@ export function AgentPerformance({
         <PageHeaderActions>
           <Segmented
             aria-label={copy.range.label}
-            className="w-auto"
+            className="w-auto max-w-full"
             display="full"
             onValueChange={(value) => {
               if (RANGES.includes(value as PerformanceRange)) {
@@ -78,7 +78,7 @@ export function AgentPerformance({
             value={range}
           >
             {RANGES.map((item) => (
-              <SegmentedItem key={item} value={item}>
+              <SegmentedItem className="h-8 flex-none px-3.5" key={item} value={item}>
                 {copy.range[RANGE_LABELS[item]]}
               </SegmentedItem>
             ))}

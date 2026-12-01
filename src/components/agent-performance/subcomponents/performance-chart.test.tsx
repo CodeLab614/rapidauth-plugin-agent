@@ -1,117 +1,176 @@
 import { expect, it, vi } from 'vitest';
-import type { ComponentProps, ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { agentMessages } from '../../../messages';
 import { PERFORMANCE_RESPONSE_FIXTURE } from '../../../testing/performance-response';
-import type { LazyTimeSeriesChart } from '@/components/charts/lazy';
+import type { GoalKey, PerformanceResponse } from '../../../performance/types';
+import type { TimePoint } from '@/lib/charts/types';
 import { findAll, mountComponent } from '../../../testing/react-hook-runtime';
-import type { GoalKey, PerformanceDay, PerformanceResponse } from '../../../performance/types';
 import { PerformanceChart } from './performance-chart';
 
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal()),
   ...(await import('../../../testing/react-hook-runtime')).reactMock,
 }));
-vi.mock('@/components/panel', () => ({ Panel: 'section' }));
-vi.mock('@/components/panel-heading', () => ({ PanelHeading: 'header' }));
 vi.mock('@/components/charts/lazy', () => ({
-  ChartLegend: 'div',
-  LazyTimeSeriesChart: 'div',
+  ChartLegend: 'chart-legend',
+  LazyTimeSeriesChart: 'time-chart',
+}));
+vi.mock('@/components/dashboard/monitor/subcomponents/chart-section', () => ({
+  ChartSection: 'chart-section',
 }));
 
-it('builds the selected time chart with daily data, status zones, and its target', () => {
-  const props: ComponentProps<typeof PerformanceChart> = {
-    locale: 'es',
-    messages: agentMessages.es,
-    response: PERFORMANCE_RESPONSE_FIXTURE,
-    selected: 'waitTime',
-  };
-  const { current } = mountComponent(PerformanceChart, props);
-  const chart = findAll(current, 'div').find(
-    (element) => (element as { props: Record<string, unknown> }).props.ariaLabel,
-  ) as { props: ComponentProps<typeof LazyTimeSeriesChart> };
-  const chartProps = chart.props;
-  expect(chartProps).toMatchObject({
-    valueBands: { good: 2, poor: 5, higherIsBetter: false },
-    referenceLines: [{ value: 2, label: 'Meta' }],
-    series: [
-      {
-        data: [
-          [Date.parse('2026-11-29T00:00:00.000Z'), 5.8],
-          [Date.parse('2026-11-30T00:00:00.000Z'), 4.6],
-        ],
-      },
-    ],
+// Props passed to the host time-series chart.
+interface ChartProps {
+  series: { name: string; data: TimePoint[]; color?: string }[];
+  variant: 'line' | 'bar';
+  smooth: boolean;
+  fitAxis: boolean;
+  valueBands?: { good: number; poor: number; timestamps: number[]; higherIsBetter?: boolean };
+  referenceLines?: { value: number; label: string }[];
+  valueFormatter: (value: number) => string;
+  axisFormatter: (value: number) => string;
+  granularity: string;
+  timeZone: string;
+  ariaLabel: string;
+}
+
+it('aligns numeric daily points with band timestamps and the target line', () => {
+  const props = renderChart('waitTime');
+  const timestamps = [
+    Date.parse('2026-11-29T00:00:00.000Z'),
+    Date.parse('2026-11-30T00:00:00.000Z'),
+  ];
+
+  expect(props.series).toEqual([
+    {
+      name: agentMessages.es.performance.goal.waitTime.title,
+      data: [
+        [timestamps[0], 5.8],
+        [timestamps[1], 4.6],
+      ],
+      color: 'data-violet',
+    },
+  ]);
+  expect(props.series[0].data).toHaveLength(2);
+  expect(
+    props.series[0].data.every(
+      ([time]) => typeof time === 'number' && timestamps.indexOf(time) !== -1,
+    ),
+  ).toBe(true);
+  expect(props).toMatchObject({
+    variant: 'line',
+    smooth: true,
+    fitAxis: true,
+    valueBands: {
+      good: 2,
+      poor: 5,
+      timestamps,
+    },
+    referenceLines: [{ value: 2, label: 'Meta: 2 s' }],
+    granularity: 'day',
+    timeZone: 'UTC',
   });
+  expect(props.valueFormatter(5.2)).toBe('5,2 s');
+  expect(props.axisFormatter(0)).toBe('0 s');
 });
 
-it('uses bars and average daily cost for cost per question', () => {
-  const props: ComponentProps<typeof PerformanceChart> = {
+it('keeps unavailable daily percentiles as gaps while retaining each date in the bands', () => {
+  const response = {
+    ...PERFORMANCE_RESPONSE_FIXTURE,
+    daily: [
+      { ...PERFORMANCE_RESPONSE_FIXTURE.daily[0], waitTimeP95Ms: null },
+      PERFORMANCE_RESPONSE_FIXTURE.daily[1],
+    ],
+  } satisfies PerformanceResponse;
+  const props = renderChart('waitTime', 'en', response);
+
+  expect(props.series[0].data).toEqual([[Date.parse('2026-11-30T00:00:00.000Z'), 4.6]]);
+  expect(props.valueBands?.timestamps).toEqual([
+    Date.parse('2026-11-29T00:00:00.000Z'),
+    Date.parse('2026-11-30T00:00:00.000Z'),
+  ]);
+});
+
+it('uses total response time thresholds and keeps unavailable values out of the series', () => {
+  const response = {
+    ...PERFORMANCE_RESPONSE_FIXTURE,
+    daily: [
+      { ...PERFORMANCE_RESPONSE_FIXTURE.daily[0], totalTimeP95Ms: null },
+      PERFORMANCE_RESPONSE_FIXTURE.daily[1],
+    ],
+  } satisfies PerformanceResponse;
+  const props = renderChart('totalTime', 'en', response);
+
+  expect(props.series[0].data).toEqual([[Date.parse('2026-11-30T00:00:00.000Z'), 11]]);
+  expect(props.valueBands).toMatchObject({ good: 10, poor: 20 });
+  expect(props.referenceLines).toEqual([{ value: 10, label: 'Goal: 10 s' }]);
+});
+
+it('uses bars without goal bands or reference lines for average daily cost', () => {
+  const props = renderChart('costPerQuestion', 'en');
+
+  expect(props.variant).toBe('bar');
+  expect(props.series[0].data).toEqual([
+    [Date.parse('2026-11-29T00:00:00.000Z'), 0.19],
+    [Date.parse('2026-11-30T00:00:00.000Z'), 0.19],
+  ]);
+  expect(props.series[0].data).toHaveLength(2);
+  expect(props.series[0].data.every(([time]) => Number.isInteger(time))).toBe(true);
+  expect(props.valueBands).toBeUndefined();
+  expect(props.referenceLines).toEqual([]);
+  expect(props.valueFormatter(0.25)).toBe('$0.25');
+  expect(props.axisFormatter(0.25)).toBe('$0.25');
+});
+
+it('keeps percentage goals as fractions and formats them as percentages', () => {
+  const props = renderChart('unanswered', 'en');
+
+  expect(props.valueBands).toMatchObject({ good: 0.02, poor: 0.05 });
+  expect(props.referenceLines).toEqual([{ value: 0.02, label: 'Goal: 2%' }]);
+  expect(props.valueFormatter(0.25)).toBe('25%');
+  expect(props.axisFormatter(0.25)).toBe('25%');
+});
+
+it('plots dislike rates when feedback votes are present', () => {
+  const props = renderChart('dislikes', 'en');
+
+  expect(props.series[0].data.map(([, value]) => value)).toEqual([1 / 3, 1 / 2]);
+  expect(props.valueBands).toMatchObject({ good: 0.1, poor: 0.25 });
+});
+
+it('plots cost savings when cached input is reported', () => {
+  const props = renderChart('costSavings', 'en');
+
+  expect(props.series[0].data.map(([, value]) => value)).toEqual([1 / 3, 1 / 3]);
+  expect(props.valueBands).toMatchObject({ good: 0.5, poor: 0.5, higherIsBetter: true });
+});
+
+it('formats every dictation axis tick in milliseconds when the scale stays below one second', () => {
+  const props = renderChart('dictation', 'en');
+
+  expect(props.axisFormatter(0)).toBe('0 ms');
+  expect(props.axisFormatter(0.4)).toBe('400 ms');
+});
+
+it('keeps a single-day chart readable with its formatted date and value', () => {
+  const response = {
+    ...PERFORMANCE_RESPONSE_FIXTURE,
+    daily: [PERFORMANCE_RESPONSE_FIXTURE.daily[0]],
+  };
+  const { current } = mountComponent(PerformanceChart, {
     locale: 'en',
     messages: agentMessages.en,
-    response: PERFORMANCE_RESPONSE_FIXTURE,
-    selected: 'costPerQuestion',
-  };
-  const { current } = mountComponent(PerformanceChart, props);
-  const chart = findAll(current, 'div').find(
-    (element) => (element as { props: Record<string, unknown> }).props.ariaLabel,
-  ) as { props: ComponentProps<typeof LazyTimeSeriesChart> };
-  const chartProps = chart.props;
-  expect(chartProps.series[0]).toMatchObject({
-    type: 'bar',
-    data: expect.any(Array),
-  });
-  expect(chartProps.referenceLines).toEqual([]);
-});
-
-it.each([
-  ['waitTime', 'waitTimeP95Ms', 4.6],
-  ['totalTime', 'totalTimeP95Ms', 11],
-  ['dictation', 'dictationPartialP95Ms', 0.7],
-] as const)(
-  'leaves a gap when the daily %s percentile is unavailable',
-  (selected, field, value) => {
-    const missingDay = {
-      ...PERFORMANCE_RESPONSE_FIXTURE.daily[0],
-      day: '2026-11-29',
-      [field]: null,
-    } satisfies PerformanceDay;
-    const response = {
-      ...PERFORMANCE_RESPONSE_FIXTURE,
-      daily: [missingDay, PERFORMANCE_RESPONSE_FIXTURE.daily[1]],
-    } satisfies PerformanceResponse;
-    const chart = renderChart(selected, 'en', response);
-    expect(chart.series[0].data).toEqual([[Date.parse('2026-11-30T00:00:00.000Z'), value]]);
-  },
-);
-
-it('includes the measured value with the full duration unit on chart labels', () => {
-  const props: ComponentProps<typeof PerformanceChart> = {
-    locale: 'es',
-    messages: agentMessages.es,
-    response: PERFORMANCE_RESPONSE_FIXTURE,
+    response,
     selected: 'waitTime',
-  };
-  const { current } = mountComponent(PerformanceChart, props);
-  const chart = findAll(current, 'div').find(
-    (element) => (element as { props: Record<string, unknown> }).props.valueFormatter,
-  ) as { props: ComponentProps<typeof LazyTimeSeriesChart> };
-  expect(chart.props.valueFormatter?.(5.2)).toBe('5,2 segundos');
-  expect(renderChart('waitTime', 'en').valueFormatter?.(5.2)).toBe('5.2 seconds');
+  });
+  const props = readProps(current);
+
+  expect(props.series[0].data).toEqual([[Date.parse('2026-11-29T00:00:00.000Z'), 5.8]]);
+  expect(JSON.stringify(current)).toContain('5.8 s');
+  expect(JSON.stringify(current)).toContain('Nov 29, 2026');
 });
 
-it.each([
-  ['totalTime', 10, { good: 10, poor: 20, higherIsBetter: false }],
-  ['unanswered', 0.02, { good: 0.02, poor: 0.05, higherIsBetter: false }],
-  ['dislikes', 0.1, { good: 0.1, poor: 0.25, higherIsBetter: false }],
-  ['dictation', 0.3, { good: 0.3, poor: 0.8, higherIsBetter: false }],
-  ['costSavings', 0.5, { good: 0.5, poor: 0.5, higherIsBetter: true }],
-] as const)('uses the correct goal zones for %s', (selected, target, valueBands) => {
-  const chart = renderChart(selected);
-  expect(chart.referenceLines).toEqual([{ value: target, label: 'Meta' }]);
-  expect(chart.valueBands).toEqual(valueBands);
-});
-
-it('renders an empty state when the selected value or day is unavailable', () => {
+it('shows an empty state when the selected values or days are unavailable', () => {
   const unavailable = {
     ...PERFORMANCE_RESPONSE_FIXTURE.daily[0],
     day: 'not-a-date',
@@ -124,91 +183,76 @@ it('renders an empty state when the selected value or day is unavailable', () =>
   const response = {
     ...PERFORMANCE_RESPONSE_FIXTURE,
     daily: [unavailable],
-  } as PerformanceResponse;
-  const { current } = mountComponent(PerformanceChart, {
+  } satisfies PerformanceResponse;
+  const empty = mountComponent(PerformanceChart, {
     locale: 'en',
     messages: agentMessages.en,
     response,
     selected: 'waitTime',
   });
-  expect(findAll(current, 'div').some((element) => getProps(element).ariaLabel)).toBe(false);
-  expect(JSON.stringify(current)).toContain(agentMessages.en.performance.chart.empty);
-
-  const invalidDateResponse = {
-    ...PERFORMANCE_RESPONSE_FIXTURE,
-    daily: [{ ...PERFORMANCE_RESPONSE_FIXTURE.daily[0], day: 'not-a-date' }],
-  };
-  const invalidDate = mountComponent(PerformanceChart, {
-    locale: 'en',
-    messages: agentMessages.en,
-    response: invalidDateResponse,
-    selected: 'waitTime',
-  });
-  expect(findAll(invalidDate.current, 'div').some((element) => getProps(element).ariaLabel)).toBe(
-    false,
-  );
+  expect(findAll(empty.current, 'time-chart')).toHaveLength(0);
+  expect(JSON.stringify(empty.current)).toContain(agentMessages.en.performance.chart.empty);
 
   for (const key of [
     'unanswered',
     'dislikes',
-    'costSavings',
     'failedChanges',
+    'costSavings',
     'costPerQuestion',
   ] as const) {
-    const empty = mountComponent(PerformanceChart, {
+    const result = mountComponent(PerformanceChart, {
       locale: 'en',
       messages: agentMessages.en,
       response,
       selected: key,
     });
-    expect(findAll(empty.current, 'div').some((element) => getProps(element).ariaLabel)).toBe(
-      false,
-    );
+    expect(findAll(result.current, 'time-chart')).toHaveLength(0);
   }
+});
 
-  const missingCacheValue = {
-    ...response,
-    daily: [{ ...unavailable, day: '2026-11-30', inputTokens: 10, cachedInputTokens: null }],
+it('omits ratings that lack votes, dictation samples or cached input', () => {
+  const day = {
+    ...PERFORMANCE_RESPONSE_FIXTURE.daily[0],
+    feedbackCount: 0,
+    dictationPartialP95Ms: null,
+    inputTokens: 10,
+    cachedInputTokens: null,
   };
-  const noCache = mountComponent(PerformanceChart, {
-    locale: 'en',
-    messages: agentMessages.en,
-    response: missingCacheValue,
-    selected: 'costSavings',
-  });
-  expect(findAll(noCache.current, 'div').some((element) => getProps(element).ariaLabel)).toBe(
-    false,
-  );
+  const response = { ...PERFORMANCE_RESPONSE_FIXTURE, daily: [day] } satisfies PerformanceResponse;
+
+  for (const selected of ['dislikes', 'dictation', 'costSavings'] as const) {
+    const { current } = mountComponent(PerformanceChart, {
+      locale: 'en',
+      messages: agentMessages.en,
+      response,
+      selected,
+    });
+    expect(findAll(current, 'time-chart')).toHaveLength(0);
+    expect(JSON.stringify(current)).toContain(agentMessages.en.performance.chart.empty);
+  }
 });
 
-it('formats rates and prices and leaves informational goals without a target', () => {
-  const rateChart = renderChart('unanswered', 'en');
-  expect(rateChart.valueFormatter?.(0.25)).toBe('25%');
-  expect(renderChart('unanswered', 'es').valueFormatter?.(0.25)).toBe('25%');
-  const priceChart = renderChart('costPerQuestion', 'en');
-  expect(priceChart.valueFormatter?.(0.25)).toContain('$0.25');
-  expect(renderChart('costPerQuestion', 'es').valueFormatter?.(0.25)).toBe('USD 0.25');
-  expect(priceChart.referenceLines).toEqual([]);
-  expect(priceChart.valueBands).toBeUndefined();
-});
-
-/** Renders a selected chart and returns the time-series component props. */
+/** Renders a selected chart and returns the props passed to the shared chart. */
 function renderChart(
   selected: GoalKey,
   locale: 'en' | 'es' = 'es',
   response: PerformanceResponse = PERFORMANCE_RESPONSE_FIXTURE,
-): ComponentProps<typeof LazyTimeSeriesChart> {
+): ChartProps {
   const { current } = mountComponent(PerformanceChart, {
     locale,
     messages: agentMessages[locale],
     response,
     selected,
   });
-  const element = findAll(current, 'div').find((item) => getProps(item).ariaLabel);
-  return (element?.props ?? {}) as ComponentProps<typeof LazyTimeSeriesChart>;
+  return readProps(current);
 }
 
-/** Reads mounted element props as values supplied by the test renderer. */
-function getProps(element: ReactElement): Record<string, unknown> {
-  return element.props as Record<string, unknown>;
+/** Reads the props supplied to the shared time-series chart. */
+function readProps(current: ReactElement): ChartProps {
+  const chart = findAll(current, 'time-chart')[0];
+  const props = chart?.props as ChartProps | undefined;
+  if (!props) {
+    throw new Error('Expected a time-series chart');
+  }
+  return props;
 }

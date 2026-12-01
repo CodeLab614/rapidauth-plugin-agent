@@ -152,19 +152,20 @@ export const buildDiagnostics = (
     });
   }
 
+  const viewerComments = data.recentDislikeComments
+    .filter(({ userId }) => userId === viewerUserHash)
+    .slice(0, 3)
+    .map(({ comment }) => comment);
   const dislikes = goalDiagnosis(
     'dislikes',
     'dislikes',
     indexedGoals,
     'performance.diagnostics.dislikes.title',
-    'performance.diagnostics.dislikes.body',
+    viewerComments.length > 0
+      ? 'performance.diagnostics.dislikes.body'
+      : 'performance.diagnostics.dislikes.bodyNoComments',
     [{ who: 'you', key: 'performance.diagnostics.dislikes.action.reviewChats' }],
-    {
-      comments: data.recentDislikeComments
-        .filter(({ userId }) => userId === viewerUserHash)
-        .slice(0, 3)
-        .map(({ comment }) => comment),
-    },
+    viewerComments.length > 0 ? { comments: viewerComments } : { count: data.current.dislikeCount },
   );
   if (dislikes) {
     diagnoses.push(dislikes);

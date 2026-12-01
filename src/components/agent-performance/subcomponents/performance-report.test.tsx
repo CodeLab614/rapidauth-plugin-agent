@@ -8,16 +8,44 @@ import type { Diagnosis, GoalResult } from '../../../performance/types';
 import { findAll, mountComponent } from '../../../testing/react-hook-runtime';
 import { PerformanceReport } from './performance-report';
 
+const chartState = vi.hoisted(() => ({ colorsAvailable: true }));
+
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal()),
   ...(await import('../../../testing/react-hook-runtime')).reactMock,
 }));
-vi.mock('@/components/dashboard', () => ({}));
 vi.mock('@/components/panel', () => ({ Panel: 'section' }));
 vi.mock('@/components/panel-heading', () => ({ PanelHeading: 'header' }));
+vi.mock('@/components/dashboard/monitor/subcomponents/score-overview-card', () => ({
+  ScoreOverviewCard: 'score-card',
+}));
+vi.mock('@/components/charts/base-chart', () => ({ BaseChart: 'score-gauge' }));
+vi.mock('@/components/charts/hooks/use-chart-colors', () => ({
+  useChartColors: () =>
+    chartState.colorsAvailable
+      ? {
+          series: ['#111', '#222'],
+          palette: ['#111', '#222', '#333'],
+          status: { success: '#0a0', warning: '#fa0', destructive: '#a00' },
+          data: { teal: '#0aa', orange: '#f80', violet: '#80f' },
+          foreground: '#111',
+          mutedForeground: '#666',
+          border: '#ddd',
+          background: '#fff',
+          popover: '#fff',
+          popoverForeground: '#111',
+          piece: '#fff',
+          muted: '#eee',
+          surface: '#fff',
+          fontSans: 'sans-serif',
+          fontMono: 'monospace',
+        }
+      : null,
+}));
 vi.mock('@/components/ui/button', () => ({ Button: 'button' }));
 vi.mock('../helpers/performance-formatters', () => ({
   formatPerformanceDelta: () => '+2%',
+  formatPerformanceTarget: () => '2 segundos',
 }));
 vi.mock('./performance-chart', () => ({ PerformanceChart: 'mock-chart' }));
 vi.mock('./performance-goal-tabs', () => ({ PerformanceGoalTabs: 'mock-tabs' }));
@@ -105,6 +133,14 @@ it('shows an empty message when there are no questions to review', () => {
 it('shows readable diagnoses, setup notes, and the empty score state', () => {
   const diagnoses: Diagnosis[] = [
     {
+      id: 'wait-share',
+      severity: 'improve',
+      titleKey: 'performance.diagnostics.waitTime.title',
+      bodyKey: 'performance.diagnostics.waitTime.body',
+      bodyValues: { modelShare: 0.9917850181008075 },
+      actions: [],
+    },
+    {
       id: 'known-action',
       severity: 'bad',
       titleKey: 'performance.diagnostics.action.title',
@@ -179,38 +215,133 @@ it('shows readable diagnoses, setup notes, and the empty score state', () => {
   expect(visibleText).toContain('Helpful feedback');
   expect(visibleText).toContain('Review the users.update action');
   expect(visibleText).toContain('unknown.action');
+  expect(visibleText).toContain('99% of the wait comes from the AI.');
+  expect(visibleText).not.toContain('Comments: .');
   const heading = findAll(current, 'header')[0] as unknown as {
     props: Record<string, unknown>;
   };
   expect(heading.props.title).toBe(agentMessages.en.performance.empty.insufficientTitle);
-  const score = getProps(
-    findAll(current, 'div').find((element) => getProps(element).role === 'img'),
-  );
-  expect(score.style).toMatchObject({
-    background: 'conic-gradient(var(--muted-foreground) 0%, var(--segmented-active) 0)',
-  });
 });
 
-it.each([
-  ['good', 'var(--success)'],
-  ['improve', 'var(--warning)'],
-] as const)('uses the %s score color when it is the only evaluated state', (status, color) => {
-  const goal: GoalResult = {
-    key: 'waitTime',
-    status,
-    value: 1000,
-    target: 'target',
+it('uses the Monitor score card for the overview meter', () => {
+  const { current } = mountComponent(PerformanceReport, props);
+  const scoreCard = findAll(current, 'score-gauge')[0] as {
+    props: Record<string, unknown>;
+  };
+  expect(scoreCard.props).toMatchObject({
+    height: 127,
+    ariaLabel: 'Metas cumplidas: 0/7',
+  });
+  const option = scoreCard.props.option as {
+    series: {
+      data: { value: number }[];
+      detail: { formatter: (value: number) => string };
+      progress: { itemStyle: { color: string } };
+    }[];
+  };
+  expect(option.series[0].data[0].value).toBe(0);
+  expect(option.series[0].detail.formatter(0)).toBe('0/7');
+  const { progress: poorProgress } = option.series[0];
+  expect(poorProgress.itemStyle.color).toBe('#a00');
+  expect(renderText(current)).toContain('Hay problemas');
+});
+
+it('uses the Monitor good rating at a full score', () => {
+  const { current } = mountComponent(PerformanceReport, {
+    ...props,
+    data: {
+      ...data,
+      goals: [{ key: 'waitTime', status: 'good', value: 1000, target: 'target' }],
+    },
+  });
+  const [scoreGauge] = findAll(current, 'score-gauge');
+  const { option } = scoreGauge.props as {
+    option: { series: { progress: { itemStyle: { color: string } } }[] };
+  };
+  const [goodGaugeSeries] = option.series;
+  const { progress: goodProgress } = goodGaugeSeries;
+  expect(goodProgress.itemStyle.color).toBe('#0a0');
+  expect(renderText(current)).toContain('Va bien');
+});
+
+it('uses the Monitor middle rating at a half score', () => {
+  const { current } = mountComponent(PerformanceReport, {
+    ...props,
+    data: {
+      ...data,
+      goals: [
+        { key: 'waitTime', status: 'good', value: 1000, target: 'target' },
+        { key: 'totalTime', status: 'improve', value: 15000, target: 'target' },
+      ],
+    },
+  });
+  const [scoreGauge] = findAll(current, 'score-gauge');
+  const { option } = scoreGauge.props as {
+    option: { series: { progress: { itemStyle: { color: string } } }[] };
+  };
+  const [improveGaugeSeries] = option.series;
+  const { progress: improveProgress } = improveGaugeSeries;
+  expect(improveProgress.itemStyle.color).toBe('#fa0');
+  expect(renderText(current)).toContain('Necesita mejorar');
+});
+
+it('uses a singular unanswered diagnosis title and omits empty comment text', () => {
+  const diagnosis: Diagnosis = {
+    id: 'unanswered',
+    severity: 'bad',
+    titleKey: 'performance.diagnostics.unanswered.title',
+    bodyKey: 'performance.diagnostics.unanswered.reason.providerUnavailable',
+    bodyValues: { count: 1 },
+    actions: [],
   };
   const { current } = mountComponent(PerformanceReport, {
     ...props,
-    data: { ...data, goals: [goal] },
+    data: {
+      ...data,
+      diagnoses: [
+        diagnosis,
+        {
+          id: 'empty-comments',
+          severity: 'improve',
+          titleKey: 'performance.diagnostics.dislikes.title',
+          bodyKey: 'performance.diagnostics.dislikes.body',
+          bodyValues: { comments: '' },
+          actions: [],
+        },
+      ],
+    },
   });
-  const score = getProps(
-    findAll(current, 'div').find((element) => getProps(element).role === 'img'),
-  );
-  expect(score.style).toMatchObject({
-    background: `conic-gradient(${color} ${status === 'good' ? 100 : 0}%, var(--segmented-active) 0)`,
+  const visibleText = renderText(current);
+  expect(visibleText).toContain('1 pregunta se quedó sin respuesta');
+  expect(visibleText).not.toContain('Comentarios recientes: .');
+});
+
+it('uses the plural unanswered title for more than one question', () => {
+  const { current } = mountComponent(PerformanceReport, {
+    ...props,
+    data: {
+      ...data,
+      diagnoses: [
+        {
+          id: 'unanswered-plural',
+          severity: 'bad',
+          titleKey: 'performance.diagnostics.unanswered.title',
+          bodyKey: 'performance.diagnostics.unanswered.reason.providerUnavailable',
+          bodyValues: { count: 2 },
+          actions: [],
+        },
+      ],
+    },
   });
+  expect(renderText(current)).toContain('2 preguntas se quedaron sin respuesta');
+});
+
+it('keeps the overview content when theme colors are not ready', () => {
+  chartState.colorsAvailable = false;
+  const { current } = mountComponent(PerformanceReport, props);
+  const gauge = findAll(current, 'score-gauge')[0];
+  expect((gauge.props as { option: unknown }).option).toBeNull();
+  chartState.colorsAvailable = true;
 });
 
 /** Collects visible text without reading data passed to child components. */
