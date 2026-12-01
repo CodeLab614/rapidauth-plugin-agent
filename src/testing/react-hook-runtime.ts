@@ -96,6 +96,7 @@ export const reactMock = {
   useRef,
   useEffect,
   useLayoutEffect: useEffect,
+  useTransition: () => [false, (callback: () => void) => callback()],
   useCallback: (fn: unknown, deps: Deps) => memoize(fn as () => unknown, deps, true),
   useMemo: (factory: () => unknown, deps: Deps) => memoize(factory, deps, false),
 };

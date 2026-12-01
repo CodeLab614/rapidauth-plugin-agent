@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ActionDescriptor } from '@/lib/action-catalog/types';
+import type { ToolCallOutcome } from '../chat/action-tools';
 import type { ChatSseEvent } from '../gateway/chat-stream';
 
 // Finish event that ends a mocked gateway stream normally.
@@ -17,11 +18,51 @@ export function makeRequest(body: unknown): Request {
   });
 }
 
+/** Builds a chat request advertising support for performance telemetry. */
+export function makePerformanceChatRequest(message: string): Request {
+  return makeRequest({ message, gatewayFeatures: { feedback: true, performance: true } });
+}
+
 /** Yields the given gateway events as an async stream. */
 export async function* yieldEvents(events: ChatSseEvent[]): AsyncGenerator<ChatSseEvent> {
   for (const event of events) {
     yield event;
   }
+}
+
+/** Builds a model tool-call event for chat route tests. */
+export function makeToolCallEvent(toolCallId: string, toolName: string): ChatSseEvent {
+  return { event: 'tool-call', data: { toolCallId, toolName, input: {} } };
+}
+
+/** Builds the safe result returned when a chat route refuses a tool call. */
+export function makeToolNotAllowedOutcome(): ToolCallOutcome {
+  return {
+    kind: 'executed',
+    ok: false,
+    result: { error: 'Tool not allowed' },
+    sensitiveOutputs: [],
+  };
+}
+
+/** Captures request history while yielding model tool calls in the first round. */
+export function captureToolCallRounds<TRequest extends { messages: unknown[] }>(
+  requests: TRequest[],
+  firstRoundCalls: ChatSseEvent[],
+): (_config: unknown, request: TRequest) => AsyncGenerator<ChatSseEvent> {
+  let round = 0;
+  return (_config, request) => {
+    requests.push({ ...request, messages: [...request.messages] });
+    round += 1;
+    return yieldEvents(round === 1 ? firstRoundCalls : [stopFinish]);
+  };
+}
+
+/** Returns the turn event from a batch of telemetry test events. */
+export function findTelemetryTurnEvent<TEvent extends { type: string }>(
+  events: readonly TEvent[],
+): TEvent | undefined {
+  return events.find((event) => event.type === 'turn');
 }
 
 /** Parses an SSE response body into event and data pairs. */

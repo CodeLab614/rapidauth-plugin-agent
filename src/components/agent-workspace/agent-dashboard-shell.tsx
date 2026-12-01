@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 import type { ConversationSummary } from '../../actions/conversations';
 import { getRouteConversationId } from '../../chat/get-route-conversation-id';
 import type { AgentWorkspaceState } from '../../chat/read-workspace-state';
+import { agentMessages } from '../../messages';
 import { AgentWorkspaceShell } from './agent-workspace-shell';
 import { ConversationSidebar } from './conversation-sidebar';
 
@@ -71,6 +72,15 @@ export function AgentDashboardShell({
   const pages = [...navigation.flatMap((section) => section.items), profile];
   const routeConversationId = getRouteConversationId(pathname);
   const routeConversation = conversations.find((item) => item.id === routeConversationId);
+  const isPerformanceRoute = pathname === '/dashboard/extensions/agent/performance';
+  let breadcrumbTail: React.ReactNode = null;
+  if (routeConversation) {
+    breadcrumbTail = <BreadcrumbItem>{routeConversation.title}</BreadcrumbItem>;
+  } else if (isPerformanceRoute) {
+    breadcrumbTail = (
+      <BreadcrumbItem>{agentMessages[locale].performance.navigation}</BreadcrumbItem>
+    );
+  }
 
   const handleLogout = async () => {
     await signOut();
@@ -87,14 +97,16 @@ export function AgentDashboardShell({
         onOpenChange={setCommandOpen}
         onLogout={handleLogout}
       />
-      <ConversationSidebar locale={locale} conversations={conversations} />
+      <ConversationSidebar
+        locale={locale}
+        conversations={conversations}
+        hasAdminAccess={hasAdminAccess}
+      />
       <main className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
         <Header
           sections={navigation}
           extraPages={[profile]}
-          breadcrumbTail={
-            routeConversation ? <BreadcrumbItem>{routeConversation.title}</BreadcrumbItem> : null
-          }
+          breadcrumbTail={breadcrumbTail}
           user={user}
           version={version}
           onLogout={handleLogout}

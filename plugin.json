@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "agent",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "coreRange": {
     "since": "2.13.0",
     "before": "3.0.0"
@@ -19,6 +19,12 @@
       "surface": "dashboard",
       "path": "chat/[conversationId]",
       "source": "src/conversation-page.tsx"
+    },
+    {
+      "kind": "page",
+      "surface": "dashboard",
+      "path": "performance",
+      "source": "src/performance-page.tsx"
     },
     {
       "kind": "api",

@@ -24,8 +24,12 @@ vi.mock('react', async () => (await import('../../testing/react-hook-runtime')).
 vi.mock('next/navigation', () => ({ usePathname: () => mocks.pathname }));
 vi.mock('@/components/ui/sidebar', () => ({
   Sidebar: () => null,
-  useSidebar: () => ({ isMobile: mocks.isMobile, setOpenMobile: mocks.setOpenMobile }),
+  useSidebar: () => ({
+    isMobile: mocks.isMobile,
+    setOpenMobile: mocks.setOpenMobile,
+  }),
 }));
+vi.mock('@/components/ui/badge', () => ({ Badge: 'span' }));
 vi.mock('@/components/dashboard/app-sidebar', () => ({
   AppSidebar: () => null,
   AppSidebarFooter: () => null,
@@ -70,7 +74,10 @@ describe('ConversationSidebar', () => {
     'renders new chat, one linked item per conversation and the footer in %s',
     (locale) => {
       const { workspace } = agentMessages[locale];
-      const { current } = mountComponent(ConversationSidebar, { locale, conversations });
+      const { current } = mountComponent(ConversationSidebar, {
+        locale,
+        conversations,
+      });
       const items = itemProps(current);
 
       expect(items.map((item) => item.href)).toEqual([
@@ -100,13 +107,43 @@ describe('ConversationSidebar', () => {
     expect(itemProps(current)).toHaveLength(2);
   });
 
+  it('shows the performance link with its admin badge only for admins', () => {
+    const { current } = mountComponent(ConversationSidebar, {
+      locale: 'es' as const,
+      conversations: [],
+      hasAdminAccess: true,
+    });
+    const items = itemProps(current);
+    expect(items.map((item) => item.href)).toEqual([
+      '/dashboard',
+      '/dashboard/extensions/agent/performance',
+      '/dashboard/extensions/agent',
+    ]);
+    expect(items[1].children).toEqual(
+      expect.arrayContaining([
+        agentMessages.es.performance.navigation,
+        expect.objectContaining({ type: 'span' }),
+      ]),
+    );
+    const { current: regular } = mountComponent(ConversationSidebar, {
+      locale: 'es' as const,
+      conversations: [],
+      hasAdminAccess: false,
+    });
+    expect(itemProps(regular).map((item) => item.href)).not.toContain(
+      '/dashboard/extensions/agent/performance',
+    );
+  });
+
   it('wraps the panel in a desktop container on wide screens', () => {
     const { current } = mountComponent(ConversationSidebar, {
       locale: 'en' as const,
       conversations,
     });
     expect(findAll(current, Sidebar)).toHaveLength(0);
-    expect(findAll(current, AppSidebar)[0].props).toMatchObject({ className: undefined });
+    expect(findAll(current, AppSidebar)[0].props).toMatchObject({
+      className: undefined,
+    });
   });
 
   it('renders the panel inside the mobile sheet on narrow screens', () => {

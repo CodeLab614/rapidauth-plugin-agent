@@ -45,6 +45,7 @@ const chatRequestBodySchema = z
     provider: agentProviderSchema.optional(),
     model: z.string().trim().min(1).max(MAX_IDENTIFIER_LENGTH).optional(),
     reasoningEffort: reasoningEffortSchema.optional(),
+    gatewayFeatures: z.object({ feedback: z.boolean(), performance: z.boolean() }).optional(),
     message: z.string().trim().min(1).max(MAX_USER_MESSAGE_LENGTH),
   })
   .strict();
@@ -83,6 +84,7 @@ function jsonError(status: number, code: string, error: string): Response {
  * streaming read-only assistant turns as Server-Sent Events.
  */
 export async function POST(request: Request): Promise<Response> {
+  const requestStartedAt = Date.now();
   try {
     const session = await getSession();
     if (!session?.user?.id) {
@@ -209,6 +211,8 @@ export async function POST(request: Request): Promise<Response> {
       sessionId: conversation.id,
       userId: session.user.id,
       locale,
+      performanceEnabled: parsedBody.data.gatewayFeatures?.performance === true,
+      startedAtMs: requestStartedAt,
     });
 
     const stream = new ReadableStream<Uint8Array>({
@@ -252,6 +256,9 @@ export async function POST(request: Request): Promise<Response> {
               { signal: request.signal },
             )) {
               if (event.event === 'text-delta') {
+                if (event.data.delta.length > 0) {
+                  turnTelemetry.recordFirstText();
+                }
                 const delta = getRoundSeparator(assistantText, roundText) + event.data.delta;
                 roundText += event.data.delta;
                 assistantText += delta;
@@ -284,6 +291,8 @@ export async function POST(request: Request): Promise<Response> {
                   call.toolCallId,
                   getSecureCardActionName(card),
                   'card_opened',
+                  undefined,
+                  'write',
                 );
                 openSecureCard({ call, card, emit, toolTrace, turnMessages });
               }
@@ -384,6 +393,7 @@ export async function POST(request: Request): Promise<Response> {
                   outcome.actionName,
                   'confirmation_required',
                   toolStartedAt,
+                  toolCatalog.byName.get(call.toolName)?.effect,
                 );
               } else {
                 if (outcome.sensitiveOutputs.length > 0) {
@@ -430,6 +440,7 @@ export async function POST(request: Request): Promise<Response> {
                   actionRef.actionName ?? call.toolName,
                   telemetryOutcome,
                   toolStartedAt,
+                  toolCatalog.byName.get(call.toolName)?.effect,
                 );
               }
             }

@@ -30,6 +30,7 @@ vi.mock('../keys/read-provider-keys', () => ({
 const readyKeysState: AgentKeysPageState = {
   gatewayStatus: 'ready',
   feedbackEnabled: true,
+  gatewayFeatures: { feedback: true, performance: true },
   missingVariables: [],
   gatewayVersion: '1.0.0',
   keys: [
@@ -71,6 +72,7 @@ describe('readAgentWorkspaceState', () => {
       dashboardView: 'agent',
       gatewayReady: true,
       feedbackEnabled: true,
+      gatewayFeatures: { feedback: true, performance: true },
       keys: readyKeysState.keys,
       conversations: [
         {
@@ -112,6 +114,7 @@ describe('readAgentWorkspaceState', () => {
     mocks.readAgentKeysPageState.mockResolvedValue({
       gatewayStatus: 'unreachable',
       feedbackEnabled: false,
+      gatewayFeatures: { feedback: false, performance: false },
       missingVariables: [],
       gatewayVersion: null,
       keys: [],
@@ -127,6 +130,7 @@ describe('readAgentWorkspaceState', () => {
       dashboardView: 'dashboard',
       gatewayReady: false,
       feedbackEnabled: false,
+      gatewayFeatures: { feedback: false, performance: false },
       keys: [],
       conversations: [],
       hasPassword: false,

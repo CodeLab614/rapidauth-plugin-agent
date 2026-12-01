@@ -26,13 +26,14 @@ export type GatewayConnectionStatus =
 export interface AgentKeysPageState {
   gatewayStatus: GatewayConnectionStatus;
   feedbackEnabled: boolean;
+  gatewayFeatures: { feedback: boolean; performance: boolean };
   missingVariables: string[];
   gatewayVersion: string | null;
   keys: ProviderKeySummary[];
 }
 
-/** Returns whether a health response reports gateway version 0.5.0 or later. */
-function supportsFeedbackVersion(version: string | null): boolean {
+/** Returns whether a gateway release meets the requested minor-version floor. */
+function supportsGatewayVersion(version: string | null, minimumMinor: number): boolean {
   if (!version) {
     return false;
   }
@@ -49,8 +50,8 @@ function supportsFeedbackVersion(version: string | null): boolean {
   if (major !== 0) {
     return major > 0;
   }
-  if (minor !== 5) {
-    return minor > 5;
+  if (minor !== minimumMinor) {
+    return minor > minimumMinor;
   }
   return patch > 0 || (patch === 0 && parsed[4] === undefined);
 }
@@ -136,6 +137,7 @@ export async function readAgentKeysPageState(
     return {
       gatewayStatus,
       feedbackEnabled: false,
+      gatewayFeatures: { feedback: false, performance: false },
       missingVariables: [...gatewayConfig.missing],
       gatewayVersion: null,
       keys: mapProviderKeyRows(rows, gatewayStatus, null),
@@ -160,9 +162,15 @@ export async function readAgentKeysPageState(
     gatewayStatus = 'unreachable';
   }
 
+  const gatewayFeatures = {
+    feedback: supportsGatewayVersion(gatewayVersion, 5),
+    performance: supportsGatewayVersion(gatewayVersion, 6),
+  };
+
   return {
     gatewayStatus,
-    feedbackEnabled: supportsFeedbackVersion(gatewayVersion),
+    feedbackEnabled: gatewayFeatures.feedback,
+    gatewayFeatures,
     missingVariables: [],
     gatewayVersion,
     keys: mapProviderKeyRows(rows, gatewayStatus, gatewayConfig.config.keyFingerprint),

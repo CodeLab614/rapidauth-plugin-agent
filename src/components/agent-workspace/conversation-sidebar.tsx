@@ -3,7 +3,8 @@
 import type * as React from 'react';
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { KeyRound, MessageSquare, SquarePen } from 'lucide-react';
+import { Activity, KeyRound, MessageSquare, SquarePen } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import {
   AppSidebar,
   AppSidebarFooter,
@@ -31,6 +32,7 @@ const TRUNCATED_ITEM_CLASS = '[&>[data-sidebar-fade]]:min-w-0 [&>[data-sidebar-f
 export interface ConversationSidebarProps {
   locale: Locale;
   conversations: ConversationSummary[];
+  hasAdminAccess?: boolean;
 }
 
 /**
@@ -44,6 +46,7 @@ export interface ConversationSidebarProps {
 export function ConversationSidebar({
   locale,
   conversations,
+  hasAdminAccess = false,
 }: ConversationSidebarProps): React.JSX.Element {
   const copy = agentMessages[locale];
   const pathname = usePathname();
@@ -83,6 +86,16 @@ export function ConversationSidebar({
         ))}
       </AppSidebarNav>
       <AppSidebarFooter>
+        {hasAdminAccess ? (
+          <AppSidebarItem
+            href="/dashboard/extensions/agent/performance"
+            exact
+            icon={<Activity strokeWidth={1.5} />}
+          >
+            {copy.performance.navigation}{' '}
+            <Badge variant="secondary">{copy.performance.adminBadge}</Badge>
+          </AppSidebarItem>
+        ) : null}
         <AppSidebarItem href={AGENT_SETTINGS_PATH} exact icon={<KeyRound strokeWidth={1.5} />}>
           {copy.workspace.providerKeys}
         </AppSidebarItem>

@@ -41,6 +41,7 @@ const initialState: AgentWorkspaceState = {
   dashboardView: 'agent',
   gatewayReady: true,
   feedbackEnabled: true,
+  gatewayFeatures: { feedback: true, performance: true },
   keys: [],
   conversations: [conversation],
   hasPassword: true,
@@ -126,6 +127,15 @@ describe('AgentDashboardShell', () => {
     expect(
       (findAll(tail as never, BreadcrumbItem)[0].props as { children: unknown }).children,
     ).toBe('Workspace summary');
+  });
+
+  it('adds the performance page name to its breadcrumb', () => {
+    mocks.pathname = '/dashboard/extensions/agent/performance';
+    const { props } = mount();
+    const tail = props<ComponentProps<typeof Header>>(Header).breadcrumbTail;
+    expect(
+      (findAll(tail as never, BreadcrumbItem)[0].props as { children: unknown }).children,
+    ).toBe('Rendimiento');
   });
 
   it('adds no tail for a conversation that is not in the list', () => {

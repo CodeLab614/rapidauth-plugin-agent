@@ -22,7 +22,7 @@ import { mapChatErrorMessage } from '../../chat/map-chat-error';
 import { parseChatSseStream } from '../../chat/parse-chat-sse';
 import { toToolTrace } from '../../chat/to-tool-trace';
 import type { AgentProvider, ReasoningEffort } from '../../gateway/contract';
-import type { ProviderKeySummary } from '../../keys/read-provider-keys';
+import type { AgentKeysPageState, ProviderKeySummary } from '../../keys/read-provider-keys';
 import { agentMessages } from '../../messages';
 import { ChatMessageList } from './chat-message-list';
 import type { LiveToolStatus, StreamingAssistantState } from './chat-message-list';
@@ -56,6 +56,7 @@ export interface ChatPanelProps {
   locale: Locale;
   gatewayReady: boolean;
   feedbackEnabled: boolean;
+  gatewayFeatures: AgentKeysPageState['gatewayFeatures'];
   keys: ProviderKeySummary[];
   conversationId: string | null;
   conversationTitle?: string | null;
@@ -81,6 +82,7 @@ export function ChatPanel({
   locale,
   gatewayReady,
   feedbackEnabled,
+  gatewayFeatures,
   keys,
   conversationId,
   conversationTitle,
@@ -242,6 +244,7 @@ export function ChatPanel({
           provider: activeProvider,
           ...(activeModel ? { model: activeModel } : {}),
           ...(reasoningEffort !== 'auto' ? { reasoningEffort } : {}),
+          gatewayFeatures,
           message: trimmed,
         }),
         signal: controller.signal,
