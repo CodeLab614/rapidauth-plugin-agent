@@ -129,6 +129,15 @@ describe('AgentDashboardShell', () => {
     ).toBe('Workspace summary');
   });
 
+  it('adds the performance page name to its breadcrumb', () => {
+    mocks.pathname = '/dashboard/extensions/agent/performance';
+    const { props } = mount();
+    const tail = props<ComponentProps<typeof Header>>(Header).breadcrumbTail;
+    expect(
+      (findAll(tail as never, BreadcrumbItem)[0].props as { children: unknown }).children,
+    ).toBe('Rendimiento');
+  });
+
   it('adds no tail for a conversation that is not in the list', () => {
     mocks.pathname = '/dashboard/extensions/agent/chat/other';
     const { props } = mount();

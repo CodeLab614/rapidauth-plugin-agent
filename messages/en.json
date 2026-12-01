@@ -336,5 +336,188 @@
       }
     },
     "closeButton": "Close"
+  },
+  "performance": {
+    "navigation": "Performance",
+    "adminBadge": "Admin",
+    "title": "Performance",
+    "description": "How quickly and how well the agent answers, compared with its goals.",
+    "range": {
+      "label": "Period",
+      "today": "Today",
+      "sevenDays": "7 days",
+      "thirtyDays": "30 days",
+      "ninetyDays": "90 days"
+    },
+    "allEnvironments": "Includes information from every environment.",
+    "overview": "Goals met",
+    "overviewStatus": {
+      "good": "Going well",
+      "improve": "Needs improvement",
+      "bad": "Issues found",
+      "empty": "Not enough information"
+    },
+    "overviewSummary": "{met} of {total} goals met.",
+    "goal": {
+      "waitTime": {
+        "title": "Wait time",
+        "description": "How long it takes to start answering.",
+        "chart": "Wait time by day — how long the agent took to start answering, in seconds."
+      },
+      "totalTime": {
+        "title": "Total answer time",
+        "description": "From your question until the answer is done.",
+        "chart": "Total answer time by day, in seconds."
+      },
+      "unanswered": {
+        "title": "Unanswered questions",
+        "description": "Failed and were left without an answer.",
+        "chart": "Unanswered questions by day."
+      },
+      "failedChanges": {
+        "title": "Changes that did not happen",
+        "description": "A requested change failed.",
+        "chart": "Changes that did not happen by day."
+      },
+      "dislikes": {
+        "title": "Answers people disliked",
+        "description": "Marked with 👎.",
+        "chart": "Answers people disliked by day."
+      },
+      "dictation": {
+        "title": "Dictation speed",
+        "description": "How long spoken words take to appear.",
+        "chart": "Dictation speed by day, in seconds."
+      },
+      "costSavings": {
+        "title": "Cost savings",
+        "description": "How much of each question is not paid for again.",
+        "chart": "Cost savings by day."
+      },
+      "costPerQuestion": {
+        "title": "Cost per question",
+        "description": "Average cost of each question.",
+        "chart": "Cost per question by day."
+      },
+      "target": {
+        "waitTime": "Under 2 seconds",
+        "totalTime": "Under 10 seconds",
+        "unanswered": "Under 2%",
+        "failedChanges": "Under 2%",
+        "dislikes": "Under 10%",
+        "dictation": "Under 0.3 seconds",
+        "costSavings": "Over 50%",
+        "costPerQuestion": "No goal"
+      }
+    },
+    "status": {
+      "good": "Good",
+      "improve": "Needs work",
+      "bad": "Poor",
+      "insufficient": "Not enough information",
+      "informative": "For your information"
+    },
+    "chart": {
+      "good": "Good",
+      "improve": "Needs work",
+      "bad": "Poor",
+      "target": "Goal",
+      "empty": "No daily information for this period.",
+      "byDay": "by day"
+    },
+    "units": { "seconds": "seconds", "costPrefix": "$" },
+    "diagnostics": {
+      "title": "Why and what to do",
+      "description": "What is going wrong and how to improve it.",
+      "you": "You can",
+      "code": "Needs a change",
+      "empty": "No issues to review for this period.",
+      "waitTime": {
+        "title": "The agent takes too long to start answering",
+        "body": "Most of the wait is the AI thinking; RapidAuth responds right away. {modelShare}% of the wait comes from the AI.",
+        "action": {
+          "chooseModel": "Choose a faster model in the chat picker",
+          "rememberInstructions": "Have the AI remember instructions between questions",
+          "sendRelevantInstructions": "Send only the instructions it needs"
+        }
+      },
+      "costSavings": {
+        "title": "You pay more than once for the same instructions",
+        "body": "Each question pays for the same instructions again. Having the AI remember them could lower the cost.",
+        "action": {
+          "rememberInstructions": "Have the AI remember instructions between questions"
+        }
+      },
+      "manyRounds": {
+        "title": "The AI has to think several times per question",
+        "body": "It takes about {avgRounds} steps to finish a question.",
+        "action": {
+          "adjustInstructions": "Adjust the instructions so it can solve the task in fewer steps"
+        }
+      },
+      "action": {
+        "title": "The action {actionName} often fails",
+        "body": "It failed {failures} times during this period.",
+        "action": {
+          "checkDashboard": "Check in the dashboard that {actionName} works",
+          "reviewAction": "Review the {actionName} action"
+        }
+      },
+      "unanswered": {
+        "title": "{count} questions were left without an answer",
+        "reason": {
+          "general": "The agent could not finish these questions.",
+          "providerUnavailable": "The AI provider was unavailable.",
+          "invalidKey": "The provider key could not be used.",
+          "interrupted": "The question was interrupted before it finished."
+        },
+        "action": {
+          "checkProviderKey": "Check your provider key settings",
+          "reviewGateway": "Check that the agent service is running"
+        }
+      },
+      "dislikes": {
+        "title": "Some answers did not help",
+        "body": "Recent comments: {comments}.",
+        "action": { "reviewChats": "Open those chats and see what was asked" }
+      },
+      "dictation": {
+        "title": "Dictation takes too long to show words",
+        "body": "Spoken words are taking longer than expected to appear.",
+        "action": {
+          "reviewGatewayCapacity": "Check the capacity of the agent server"
+        }
+      }
+    },
+    "reviews": {
+      "title": "Questions to review",
+      "description": "The ones that took too long, failed, or were not helpful.",
+      "empty": "No questions to review for this period.",
+      "otherChat": "Chat from another person",
+      "ownChat": "Your chat",
+      "openChat": "Open chat →",
+      "technicalDetails": "View in Langfuse →",
+      "reason": {
+        "slow": "Took {duration} seconds",
+        "error": "No answer was given",
+        "dislike": "👎 “{comment}”",
+        "dislikeGeneric": "Someone marked an answer 👎",
+        "manyRounds": "The AI had to think {rounds} times"
+      }
+    },
+    "empty": {
+      "notConfiguredTitle": "Langfuse is not set up",
+      "notConfiguredDescription": "Set up Langfuse in the agent service to see performance information.",
+      "notConfiguredAction": "How to set it up",
+      "gatewayOldTitle": "The agent service is older than 0.6.0",
+      "gatewayOldDescription": "Update the agent service to 0.6.0 or later to see this report.",
+      "insufficientTitle": "Not enough information yet",
+      "insufficientDescription": "At least five questions are needed before goals can be checked.",
+      "errorTitle": "Could not load performance",
+      "errorDescription": "Try again in a moment.",
+      "retry": "Try again",
+      "loading": "Loading performance…"
+    },
+    "chartA11y": "Agent performance over time"
   }
 }

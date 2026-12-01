@@ -336,5 +336,188 @@
       }
     },
     "closeButton": "Cerrar"
+  },
+  "performance": {
+    "navigation": "Rendimiento",
+    "adminBadge": "Admin",
+    "title": "Rendimiento",
+    "description": "Qué tan rápido y qué tan bien responde el agente, comparado con sus metas.",
+    "range": {
+      "label": "Periodo",
+      "today": "Hoy",
+      "sevenDays": "7 días",
+      "thirtyDays": "30 días",
+      "ninetyDays": "90 días"
+    },
+    "allEnvironments": "Incluye datos de todos los entornos.",
+    "overview": "Metas cumplidas",
+    "overviewStatus": {
+      "good": "Va bien",
+      "improve": "Necesita mejorar",
+      "bad": "Hay problemas",
+      "empty": "Aún hay pocos datos"
+    },
+    "overviewSummary": "Cumples {met} de {total} metas.",
+    "goal": {
+      "waitTime": {
+        "title": "Tiempo de espera",
+        "description": "Lo que tarda en empezar a contestarte.",
+        "chart": "Tiempo de espera por día — cuánto tardó el agente en empezar a contestar, en segundos."
+      },
+      "totalTime": {
+        "title": "Tiempo total de respuesta",
+        "description": "Desde que preguntas hasta que termina.",
+        "chart": "Tiempo total de respuesta por día, en segundos."
+      },
+      "unanswered": {
+        "title": "Preguntas sin contestar",
+        "description": "Fallaron y se quedaron sin respuesta.",
+        "chart": "Preguntas sin contestar por día."
+      },
+      "failedChanges": {
+        "title": "Cambios que no se hicieron",
+        "description": "Pediste un cambio y falló.",
+        "chart": "Cambios que no se hicieron por día."
+      },
+      "dislikes": {
+        "title": "Respuestas que no gustaron",
+        "description": "Marcadas con 👎.",
+        "chart": "Respuestas que no gustaron por día."
+      },
+      "dictation": {
+        "title": "Velocidad del dictado",
+        "description": "Lo que tarda en salir el texto al hablar.",
+        "chart": "Velocidad del dictado por día, en segundos."
+      },
+      "costSavings": {
+        "title": "Ahorro en costos",
+        "description": "Parte de cada pregunta que no se vuelve a pagar.",
+        "chart": "Ahorro en costos por día."
+      },
+      "costPerQuestion": {
+        "title": "Costo por pregunta",
+        "description": "Lo que cuesta en promedio cada pregunta.",
+        "chart": "Costo por pregunta por día."
+      },
+      "target": {
+        "waitTime": "Menos de 2 segundos",
+        "totalTime": "Menos de 10 segundos",
+        "unanswered": "Menos del 2 %",
+        "failedChanges": "Menos del 2 %",
+        "dislikes": "Menos del 10 %",
+        "dictation": "Menos de 0,3 segundos",
+        "costSavings": "Más del 50 %",
+        "costPerQuestion": "No tiene meta"
+      }
+    },
+    "status": {
+      "good": "Bien",
+      "improve": "Mejorable",
+      "bad": "Mal",
+      "insufficient": "Aún hay pocos datos",
+      "informative": "Solo para tu información"
+    },
+    "chart": {
+      "good": "Bien",
+      "improve": "Mejorable",
+      "bad": "Mal",
+      "target": "Meta",
+      "empty": "No hay datos por día para este periodo.",
+      "byDay": "por día"
+    },
+    "units": { "seconds": "segundos", "costPrefix": "US$" },
+    "diagnostics": {
+      "title": "Por qué y qué hacer",
+      "description": "Qué está fallando y cómo mejorarlo.",
+      "you": "Tú puedes",
+      "code": "Hay que programar",
+      "empty": "No hay problemas que revisar en este periodo.",
+      "waitTime": {
+        "title": "El agente tarda mucho en empezar a contestar",
+        "body": "Casi toda la espera es la IA pensando; RapidAuth contesta al instante. El {modelShare} % de la espera es de la IA.",
+        "action": {
+          "chooseModel": "Elegir un modelo más rápido en el selector del chat",
+          "rememberInstructions": "Hacer que la IA recuerde las instrucciones entre preguntas",
+          "sendRelevantInstructions": "Mandar solo las instrucciones que hacen falta"
+        }
+      },
+      "costSavings": {
+        "title": "Pagas varias veces por las mismas instrucciones",
+        "body": "Cada pregunta vuelve a pagar las mismas instrucciones. Si la IA las recordara, el costo podría bajar.",
+        "action": {
+          "rememberInstructions": "Hacer que la IA recuerde las instrucciones entre preguntas"
+        }
+      },
+      "manyRounds": {
+        "title": "La IA tiene que pensar varias veces por pregunta",
+        "body": "Tarda alrededor de {avgRounds} pasos en terminar cada pregunta.",
+        "action": {
+          "adjustInstructions": "Ajustar las instrucciones para que resuelva en menos pasos"
+        }
+      },
+      "action": {
+        "title": "La acción {actionName} falla a menudo",
+        "body": "Falló {failures} veces durante este periodo.",
+        "action": {
+          "checkDashboard": "Revisar en el dashboard si funciona {actionName}",
+          "reviewAction": "Revisar la acción {actionName}"
+        }
+      },
+      "unanswered": {
+        "title": "{count} preguntas se quedaron sin respuesta",
+        "reason": {
+          "general": "El agente no pudo terminar estas preguntas.",
+          "providerUnavailable": "El proveedor de IA no estaba disponible.",
+          "invalidKey": "No se pudo usar la clave del proveedor.",
+          "interrupted": "La pregunta se interrumpió antes de terminar."
+        },
+        "action": {
+          "checkProviderKey": "Revisar tu clave en Claves de proveedor",
+          "reviewGateway": "Revisar que el servicio del agente esté activo"
+        }
+      },
+      "dislikes": {
+        "title": "Algunas respuestas no ayudaron",
+        "body": "Comentarios recientes: {comments}.",
+        "action": { "reviewChats": "Abrir esos chats y ver qué pidieron" }
+      },
+      "dictation": {
+        "title": "El dictado tarda en mostrar el texto",
+        "body": "Las palabras habladas están tardando más de lo esperado en aparecer.",
+        "action": {
+          "reviewGatewayCapacity": "Revisar la capacidad del servidor del gateway"
+        }
+      }
+    },
+    "reviews": {
+      "title": "Preguntas a revisar",
+      "description": "Las que tardaron mucho, fallaron o no gustaron.",
+      "empty": "No hay preguntas que revisar en este periodo.",
+      "otherChat": "Chat de otra persona",
+      "ownChat": "Tu chat",
+      "openChat": "Abrir chat →",
+      "technicalDetails": "Ver en Langfuse →",
+      "reason": {
+        "slow": "Tardó {duration} segundos",
+        "error": "Se quedó sin respuesta",
+        "dislike": "👎 «{comment}»",
+        "dislikeGeneric": "Alguien marcó 👎 una respuesta",
+        "manyRounds": "La IA tuvo que pensar {rounds} veces"
+      }
+    },
+    "empty": {
+      "notConfiguredTitle": "Langfuse no está configurado",
+      "notConfiguredDescription": "Configura Langfuse en el servicio del agente para ver los datos de rendimiento.",
+      "notConfiguredAction": "Cómo configurarlo",
+      "gatewayOldTitle": "El gateway es anterior a 0.6.0",
+      "gatewayOldDescription": "Actualiza el gateway a 0.6.0 o posterior para ver este informe.",
+      "insufficientTitle": "Aún hay pocos datos",
+      "insufficientDescription": "Se necesitan al menos cinco preguntas para revisar las metas.",
+      "errorTitle": "No se pudo cargar el rendimiento",
+      "errorDescription": "Inténtalo de nuevo en un momento.",
+      "retry": "Reintentar",
+      "loading": "Cargando rendimiento…"
+    },
+    "chartA11y": "Rendimiento del agente a lo largo del tiempo"
   }
 }

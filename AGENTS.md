@@ -6,17 +6,20 @@ Guidelines for engineers and AI coding agents working in
 ## Plugin identity & compatibility
 
 - **Plugin ID**: `agent` (declared in [`plugin.json`](plugin.json))
-- **Current version**: `0.8.0`
+- **Current version**: `0.9.0`
 - **Host compatibility (`coreRange`)**: `since: "2.13.0"`, `before: "3.0.0"`
 - **Installed path inside RapidAuth**: `plugins/agent/`
 - **Dashboard route**: `/dashboard/extensions/agent`
 - **Streaming chat API route**: `POST /api/extensions/agent/chat`
 - **Dictation API route**: `POST /api/extensions/agent/transcribe`
 - **Conversation route**: `/dashboard/extensions/agent/chat/[conversationId]`
+- **Performance route**: `/dashboard/extensions/agent/performance` (admin only)
 - **Alternative dashboard view**: `src/dashboard-view.tsx` (`User.dashboardView`
   = `"dashboard"` | `"agent"`)
 - **Required host environment variables**: `AGENT_GATEWAY_URL`,
   `AGENT_GATEWAY_TOKEN`, `AGENT_KEYS_PUBLIC_KEY`
+- **Optional host environment variable**: `AGENT_LANGFUSE_UI_URL` (adds links to
+  Langfuse details; credentials and provider content stay in the gateway)
 
 Within a major version, RapidAuth only adds plugin extension points without
 breaking existing ones. Keep `coreRange.since` at the minimum RapidAuth release
@@ -189,6 +192,9 @@ the browser stream emits two guided-action events parsed by
    assistant messages. Feedback appears only when the gateway reports version
    `0.5.0` or later; Langfuse credentials and provider content stay in the
    gateway.
+10. **`0.9.0`**: Adds an admin-only performance page using aggregate telemetry
+    from gateway `0.6.0` or later. Review questions show chat text and feedback
+    comments only for conversations owned by the signed-in admin.
 
 ## Code & quality standards
 
@@ -218,14 +224,14 @@ Always validate changes by installing this plugin into a disposable RapidAuth
 checkout (`>=2.13.0 <3.0.0`) following the
 [local host test procedure](README.md#test-from-a-rapidauth-host):
 
-- Run `bun run plugin:install agent@0.4.0 --dry-run` and
-  `bun run plugin:install agent@0.4.0` (and `bun run plugin:update agent@0.4.0`
+- Run `bun run plugin:install agent@0.9.0 --dry-run` and
+  `bun run plugin:install agent@0.9.0` (and `bun run plugin:update agent@0.9.0`
   from `0.3.0` when verifying upgrade paths).
 - Run `bunx prisma validate`, `bunx prisma generate`, `bun run test plugins/agent`,
   `bun run typecheck`, `bun run lint`, `bun run i18n:validate`,
   `bun run lists:validate`, and `bun run tests:check`.
 - Verify live interoperability against a running `rapidauth-agent-gateway`
-  (`0.2.0` or later) instance (fingerprint match, `GET /v1/health`, RSA-OAEP
+  (`0.6.0` or later for the performance report) instance (fingerprint match, `GET /v1/health`, RSA-OAEP
   decryption via `POST /v1/keys/test` and `POST /v1/chat/stream`, plus negative
   auth and key-mismatch controls).
 - For Prisma changes, verify `bun run db:deploy` on an empty PostgreSQL database

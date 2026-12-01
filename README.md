@@ -22,6 +22,17 @@ as part of that feedback score. Thumbs-up and thumbs-down controls appear under
 assistant answers with a telemetry turn id when the gateway health response
 reports version `0.5.0` or later.
 
+## What `0.9.0` contributes
+
+Version `0.9.0` adds an admin-only performance page at
+`/dashboard/extensions/agent/performance`. It shows goals, daily changes,
+plain-language suggestions, and questions worth reviewing. Chat text and
+negative-feedback comments are shown only for conversations owned by the
+signed-in admin; other people’s rows show only a reason and date. The report
+uses aggregate data returned by `rapidauth-agent-gateway` `0.6.0` or later.
+Langfuse credentials and provider content stay in the gateway. Set the optional
+`AGENT_LANGFUSE_UI_URL` on the RapidAuth host to add links to Langfuse details.
+
 ## What `0.7.0` contributes
 
 Version `0.7.0` targets RapidAuth `>=2.13.0 <3.0.0` (`coreRange.since: "2.13.0"`,
@@ -142,6 +153,7 @@ SHA-256**) across two separate runtimes:
 | `AGENT_GATEWAY_URL`      | RapidAuth host           | Base URL of `rapidauth-agent-gateway` (`https://...` in production; `http://` is only accepted for `localhost`, `127.0.0.1`, and `host.docker.internal`).     |
 | `AGENT_GATEWAY_TOKEN`    | RapidAuth host + gateway | Shared bearer token (at least 16 characters after trimming) sent as `Authorization: Bearer <token>`.                                                          |
 | `AGENT_KEYS_PUBLIC_KEY`  | RapidAuth host           | 2048-bit RSA public key in SPKI PEM format used by RapidAuth to encrypt user API keys before storing ciphertext and to verify the gateway's `keyFingerprint`. |
+| `AGENT_LANGFUSE_UI_URL`  | RapidAuth host           | Optional base URL for links to Langfuse details. It must use HTTP or HTTPS and have no embedded credentials.                                                  |
 | `AGENT_KEYS_PRIVATE_KEY` | **Gateway only**         | Matching 2048-bit RSA private key kept strictly inside `CodeLab614/rapidauth-agent-gateway`.                                                                  |
 
 **Why `AGENT_KEYS_PRIVATE_KEY` never enters RapidAuth:** RapidAuth only holds
@@ -204,8 +216,8 @@ From your RapidAuth project (compatible with `>=2.13.0 <3.0.0`), preview the
 installation, apply it, install dependencies, and deploy the Prisma migrations:
 
 ```bash
-bun run plugin:install agent@0.4.0 --dry-run
-bun run plugin:install agent@0.4.0
+bun run plugin:install agent@0.9.0 --dry-run
+bun run plugin:install agent@0.9.0
 bun install
 bun run db:deploy
 ```
@@ -228,7 +240,9 @@ dashboard view to start a conversation.
 
 | File                                                                                                                                           | Purpose                                                                                                                                         |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`plugin.json`](plugin.json)                                                                                                                   | Plugin ID (`agent`), version (`0.4.0`), `coreRange`, required env vars, and contributions                                                       |
+| [`plugin.json`](plugin.json)                                                                                                                   | Plugin ID (`agent`), version (`0.9.0`), `coreRange`, required env vars, and contributions                                                       |
+| [`src/performance-page.tsx`](src/performance-page.tsx)                                                                                         | Admin-only performance page at `/dashboard/extensions/agent/performance`                                                                        |
+| [`src/actions/read-performance.ts`](src/actions/read-performance.ts)                                                                           | Reads gateway totals and filters review questions to conversations owned by the admin                                                           |
 | [`src/page.tsx`](src/page.tsx)                                                                                                                 | Server Component mounted at `/dashboard/extensions/agent` (provider keys and dashboard view toggle)                                             |
 | [`src/dashboard-view.tsx`](src/dashboard-view.tsx)                                                                                             | Alternative `dashboardView` contribution backed by `User.dashboardView` (`"dashboard"` \| `"agent"`)                                            |
 | [`src/api/chat.ts`](src/api/chat.ts)                                                                                                           | Streaming `POST /api/extensions/agent/chat` route handler with full action loop, confirmation staging, sensitive output isolation, and storage  |
@@ -237,7 +251,7 @@ dashboard view to start a conversation.
 | [`src/gateway/contract.ts`](src/gateway/contract.ts)                                                                                           | Closed provider enum, error codes, and Zod schemas for gateway Contract v1                                                                      |
 | [`src/gateway/config.ts`](src/gateway/config.ts)                                                                                               | Environment variable validation, HTTPS enforcement, and public key fingerprint derivation                                                       |
 | [`src/gateway/crypto.ts`](src/gateway/crypto.ts)                                                                                               | PEM normalization, canonical SPKI DER SHA-256 fingerprint, and RSA-OAEP SHA-256 encryption                                                      |
-| [`src/gateway/client.ts`](src/gateway/client.ts)                                                                                               | Typed HTTP client for `GET /v1/health`, `POST /v1/keys/test` and `POST /v1/audio/transcriptions`                                                                                 |
+| [`src/gateway/client.ts`](src/gateway/client.ts)                                                                                               | Typed HTTP client for `GET /v1/health`, `POST /v1/keys/test` and `POST /v1/audio/transcriptions`                                                |
 | [`src/gateway/chat-stream.ts`](src/gateway/chat-stream.ts)                                                                                     | Typed SSE client for `POST /v1/chat/stream` with secret redaction and chunked frame parsing                                                     |
 | [`src/chat/action-tools.ts`](src/chat/action-tools.ts)                                                                                         | Full `getActionCatalog(role)` filtering (excludes `sensitive.input`), `needsConfirmation` gating, `sensitive.output` extraction, and runner     |
 | [`src/chat/read-only-tools.ts`](src/chat/read-only-tools.ts)                                                                                   | Read-only `getActionCatalog(role)` helpers and recursive `sensitive.output` key stripping                                                       |
@@ -245,15 +259,15 @@ dashboard view to start a conversation.
 | [`src/chat/read-workspace-state.ts`](src/chat/read-workspace-state.ts)                                                                         | Server-side loader for workspace state (dashboard view, gateway readiness, saved keys, recent conversations, pending actions)                   |
 | [`src/chat/parse-chat-sse.ts`](src/chat/parse-chat-sse.ts)                                                                                     | Client-side SSE parser for `/api/extensions/agent/chat` streams (including `confirmation-required` and `sensitive-output`)                      |
 | [`src/chat/map-chat-error.ts`](src/chat/map-chat-error.ts)                                                                                     | Maps structured chat and gateway error codes to localized UI copy                                                                               |
-| [`src/chat/audio/`](src/chat/audio/) | Microphone capture (`AudioWorklet`), 16 kHz downsampling, PCM16 base64 encoding, level metering, error mapping, and transcription key selection |
+| [`src/chat/audio/`](src/chat/audio/)                                                                                                           | Microphone capture (`AudioWorklet`), 16 kHz downsampling, PCM16 base64 encoding, level metering, error mapping, and transcription key selection |
 | [`src/keys/read-provider-keys.ts`](src/keys/read-provider-keys.ts)                                                                             | Server-side page state loader combining gateway health, dashboard view preference, and sanitized saved keys                                     |
 | [`src/actions/provider-keys.ts`](src/actions/provider-keys.ts)                                                                                 | Server actions to test, save, refresh models, update default model, and remove provider keys                                                    |
 | [`src/actions/conversations.ts`](src/actions/conversations.ts)                                                                                 | Server actions to toggle `User.dashboardView` and list, load, or delete user-owned conversations                                                |
 | [`src/actions/pending-actions.ts`](src/actions/pending-actions.ts)                                                                             | Server action (`resolvePendingActionAction`) to atomically confirm or cancel pending actions without an extra AI turn                           |
 | [`src/actions/shared.ts`](src/actions/shared.ts)                                                                                               | Shared session checks, error mapping, and trial helpers for server actions                                                                      |
-| [`src/components/agent-workspace/hooks/use-audio-dictation.ts`](src/components/agent-workspace/hooks/use-audio-dictation.ts) | Client hook for the recording lifecycle, level and timer, silence guard, transcription request, and microphone cleanup |
-| [`src/api/transcribe.ts`](src/api/transcribe.ts) | `POST /api/extensions/agent/transcribe`: session checks, payload limits, server-side key selection, and gateway forwarding |
-| [`src/components/agent-workspace/voice-dictation-button.tsx`](src/components/agent-workspace/voice-dictation-button.tsx) | Composer microphone button with level ring, timer, transcribing state, engine tooltip, and localized errors |
+| [`src/components/agent-workspace/hooks/use-audio-dictation.ts`](src/components/agent-workspace/hooks/use-audio-dictation.ts)                   | Client hook for the recording lifecycle, level and timer, silence guard, transcription request, and microphone cleanup                          |
+| [`src/api/transcribe.ts`](src/api/transcribe.ts)                                                                                               | `POST /api/extensions/agent/transcribe`: session checks, payload limits, server-side key selection, and gateway forwarding                      |
+| [`src/components/agent-workspace/voice-dictation-button.tsx`](src/components/agent-workspace/voice-dictation-button.tsx)                       | Composer microphone button with level ring, timer, transcribing state, engine tooltip, and localized errors                                     |
 | [`src/components/`](src/components/)                                                                                                           | Client UI for provider keys, view toggle, and `agent-workspace/` (chat shell, sidebar, inline confirmation cards, and sensitive output banners) |
 | [`prisma/schema.prisma`](prisma/schema.prisma)                                                                                                 | Prisma models `AgentProviderKey`, `AgentKeyTrial`, `AgentConversation`, `AgentMessage`, and `AgentPendingAction`                                |
 | [`prisma/migrations/20261129000000_agent_provider_keys/migration.sql`](prisma/migrations/20261129000000_agent_provider_keys/migration.sql)     | Initial PostgreSQL migration (`0.1.0`) for provider keys and temporary verification trials                                                      |
@@ -272,8 +286,8 @@ publishing details:
    disposable plugin clone using the version declared in `plugin.json`.
 
    ```bash
-   git tag v0.4.0
-   git show v0.4.0:plugin.json
+   git tag v0.9.0
+   git show v0.9.0:plugin.json
    ```
 
 2. In the disposable RapidAuth checkout, add `"agent"` to
@@ -285,8 +299,8 @@ publishing details:
    and host checks:
 
    ```bash
-   bun run plugin:install agent@0.4.0 --dry-run
-   bun run plugin:install agent@0.4.0
+   bun run plugin:install agent@0.9.0 --dry-run
+   bun run plugin:install agent@0.9.0
    bun install
    bunx prisma validate
    bunx prisma generate

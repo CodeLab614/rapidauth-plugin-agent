@@ -38,7 +38,7 @@ describe('chat/turn-telemetry', () => {
       turnId: telemetry.turnId,
       sessionId: 'conversation-1',
       userId: createHash('sha256').update('user-internal-id').digest('hex'),
-      pluginVersion: '0.8.0',
+      pluginVersion: '0.9.0',
       locale: 'es',
       round: 0,
     });
