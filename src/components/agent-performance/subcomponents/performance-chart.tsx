@@ -1,11 +1,14 @@
 'use client';
 
+import * as React from 'react';
 import { ChartLegend, LazyTimeSeriesChart } from '@/components/charts/lazy';
 import { getFormatters } from '@/components/formatters';
-import { PanelHeading } from '@/components/panel-heading';
+import { ChartSection } from '@/components/dashboard/monitor/subcomponents/chart-section';
 import type { Locale } from '@/lib/i18n/locale';
 import type { AgentMessages } from '../../../messages';
 import type { GoalKey, PerformanceResponse } from '../../../performance/types';
+import { formatMessage } from '../../../performance/format-message';
+import { formatPerformanceMessageValues } from '../helpers/performance-message-values';
 
 // Props of the selected daily metric chart.
 export interface PerformanceChartProps {
@@ -25,78 +28,137 @@ export function PerformanceChart({
   const copy = messages.performance;
   const key = selected;
   const { title } = copy.goal[key];
-  const data = response.daily.flatMap((day) => {
+  const timestamps = response.daily.flatMap((day) => {
+    const time = Date.parse(`${day.day}T00:00:00.000Z`);
+    return Number.isFinite(time) ? [time] : [];
+  });
+  const data: (readonly [number, number])[] = response.daily.flatMap((day) => {
     const value = readDayValue(day, key);
     const time = Date.parse(`${day.day}T00:00:00.000Z`);
     if (value === null || !Number.isFinite(value) || !Number.isFinite(time)) {
       return [];
     }
-    const point: [number, number] = [time, value];
+    const point = [time, value] as const;
     return [point];
   });
   const target = targetValue(key);
-  let unit: 'currency' | 'percent' | 'seconds' = 'seconds';
-  if (key === 'costPerQuestion') {
-    unit = 'currency';
-  } else if (key === 'unanswered' || key === 'dislikes' || key === 'costSavings') {
-    unit = 'percent';
-  }
-  const formatValue = (value: number) => {
-    if (unit === 'seconds') {
-      const number = getFormatters(locale).number(value, 'decimal');
-      return `${number} ${copy.units.seconds}`;
-    }
-    if (unit === 'percent') {
-      return new Intl.NumberFormat(locale === 'es' ? 'es-MX' : 'en-US', {
-        maximumFractionDigits: 1,
-        style: 'percent',
-      }).format(value);
-    }
-    return new Intl.NumberFormat(locale === 'es' ? 'es-MX' : 'en-US', {
-      currency: 'USD',
-      maximumFractionDigits: 2,
-      style: 'currency',
-    }).format(value);
-  };
-
-  return (
-    <section className="space-y-3" data-performance-chart>
-      <PanelHeading title={title} description={copy.goal[key].chart} />
-      <div className="min-h-[280px] rounded-xl bg-piece px-3 py-4">
-        {data.length === 0 ? (
-          <p className="grid min-h-[240px] place-items-center text-sm text-muted-foreground">
-            {copy.chart.empty}
-          </p>
-        ) : (
-          <>
-            <ChartLegend
-              items={[
-                { name: title, color: 'primary' },
-                ...(target === null ? [] : [{ name: copy.goal.target[key], color: 'success' }]),
-              ]}
-            />
-            <LazyTimeSeriesChart
-              ariaLabel={copy.goal[key].chart}
-              className="h-[240px]"
-              height={240}
-              referenceLines={target === null ? [] : [{ value: target, label: copy.chart.target }]}
-              series={[
-                {
-                  name: title,
-                  data,
-                  type: key === 'costPerQuestion' ? 'bar' : 'line',
-                },
-              ]}
-              smooth={key !== 'costPerQuestion'}
-              variant={key === 'costPerQuestion' ? 'bar' : 'area'}
-              valueBands={bandsFor(key)}
-              valueFormatter={formatValue}
-            />
-          </>
-        )}
-      </div>
-    </section>
+  const formatters = getFormatters(locale);
+  const durationAxisMilliseconds = usesMillisecondsAxis(key, data, target);
+  const formatValue = React.useCallback(
+    (value: number) => {
+      if (key === 'costPerQuestion') {
+        return `${copy.units.costPrefix}${formatters.number(value, 'fixed2')}`;
+      }
+      if (['unanswered', 'failedChanges', 'dislikes', 'costSavings'].includes(key)) {
+        return formatters.percent(value * 100, 'percentWhole');
+      }
+      return formatters.milliseconds(value * 1000);
+    },
+    [copy.units.costPrefix, formatters, key],
   );
+  const legendItems = [
+    { name: title, color: 'primary' as const },
+    ...(bandsFor(key)
+      ? [
+          { name: copy.status.good, color: 'success' as const },
+          { name: copy.status.improve, color: 'warning' as const },
+          { name: copy.status.bad, color: 'destructive' as const },
+        ]
+      : []),
+    ...(target === null
+      ? []
+      : [
+          {
+            name: `${copy.chart.target}: ${formatValue(target)}`,
+            color: 'muted-foreground' as const,
+            dashed: true,
+          },
+        ]),
+  ];
+  const timeZone = 'UTC';
+  const ratingBands = bandsFor(key);
+  const valueBands = ratingBands ? { ...ratingBands, timestamps } : undefined;
+  const referenceLines =
+    target === null
+      ? []
+      : [{ value: target, label: `${copy.chart.target}: ${formatValue(target)}` }];
+  const formatAxisValue = (value: number) => {
+    if (!isDurationGoal(key)) {
+      return formatValue(value);
+    }
+    return durationAxisMilliseconds
+      ? formatters.milliseconds(value * 1000)
+      : `${formatters.number(value, 'decimal')} s`;
+  };
+  return (
+    <div data-performance-chart>
+      <ChartSection
+        title={title}
+        description={formatMessage(
+          messages,
+          `performance.goal.${key}.chart`,
+          formatPerformanceMessageValues({ percentile: 95, total: 100 }, locale, copy),
+        )}
+        suspenseKey={key}
+        actions={<ChartLegend items={legendItems} />}
+      >
+        <div className="min-h-[280px] rounded-xl bg-piece px-3 py-4">
+          {data.length === 0 ? (
+            <p className="grid min-h-[240px] place-items-center text-sm text-muted-foreground">
+              {copy.chart.empty}
+            </p>
+          ) : (
+            <>
+              {data.length === 1 ? (
+                <p className="mb-2 text-sm font-medium tabular-nums">
+                  {formatters.date(new Date(data[0][0]), 'medium', { timeZone })} ·{' '}
+                  {formatValue(data[0][1])}
+                </p>
+              ) : null}
+              <LazyTimeSeriesChart
+                series={[{ name: title, data, color: 'data-violet' }]}
+                variant={key === 'costPerQuestion' ? 'bar' : 'line'}
+                smooth
+                fitAxis
+                valueBands={valueBands}
+                referenceLines={referenceLines}
+                valueFormatter={formatValue}
+                axisFormatter={formatAxisValue}
+                granularity="day"
+                timeZone={timeZone}
+                ariaLabel={copy.goal[key].chart}
+                className="h-[240px]"
+                height={240}
+              />
+            </>
+          )}
+        </div>
+      </ChartSection>
+    </div>
+  );
+}
+
+/** Chooses one duration unit for every value-axis tick. */
+function usesMillisecondsAxis(
+  key: GoalKey,
+  points: readonly (readonly [number, number])[],
+  target: number | null,
+): boolean {
+  if (!isDurationGoal(key)) {
+    return false;
+  }
+  const poorThreshold = bandsFor(key)!.poor;
+  const axisMaximum = Math.max(
+    target as number,
+    poorThreshold,
+    ...points.map(([, value]) => value),
+  );
+  return axisMaximum < 1;
+}
+
+/** Identifies measurements expressed as elapsed time. */
+function isDurationGoal(key: GoalKey): boolean {
+  return key === 'waitTime' || key === 'totalTime' || key === 'dictation';
 }
 
 /** Reads one metric from a daily aggregate. */
@@ -153,7 +215,7 @@ function targetValue(key: GoalKey): number | null {
 /** Sets colored chart zones for goals that have clear quality thresholds. */
 function bandsFor(
   key: GoalKey,
-): { good: number; poor: number; higherIsBetter: boolean } | undefined {
+): { good: number; poor: number; higherIsBetter: boolean; showLabels: boolean } | undefined {
   const thresholds: Partial<Record<GoalKey, [number, number]>> = {
     waitTime: [2, 5],
     totalTime: [10, 20],
@@ -170,5 +232,6 @@ function bandsFor(
     good: values[0],
     poor: values[1],
     higherIsBetter: key === 'costSavings',
+    showLabels: false,
   };
 }

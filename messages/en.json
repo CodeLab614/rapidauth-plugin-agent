@@ -347,10 +347,15 @@
       "today": "Today",
       "sevenDays": "7 days",
       "thirtyDays": "30 days",
-      "ninetyDays": "90 days"
+      "ninetyDays": "90 days",
+      "todayShort": "Today",
+      "sevenDaysShort": "7d",
+      "thirtyDaysShort": "30d",
+      "ninetyDaysShort": "90d"
     },
     "allEnvironments": "Includes information from every environment.",
     "overview": "Goals met",
+    "overviewValue": "{met}/{total}",
     "overviewStatus": {
       "good": "Going well",
       "improve": "Needs improvement",
@@ -400,13 +405,13 @@
         "chart": "Cost per question by day."
       },
       "target": {
-        "waitTime": "Under 2 seconds",
-        "totalTime": "Under 10 seconds",
-        "unanswered": "Under 2%",
-        "failedChanges": "Under 2%",
-        "dislikes": "Under 10%",
-        "dictation": "Under 0.3 seconds",
-        "costSavings": "Over 50%",
+        "waitTime": "Under {target}",
+        "totalTime": "Under {target}",
+        "unanswered": "Under {target}",
+        "failedChanges": "Under {target}",
+        "dislikes": "Under {target}",
+        "dictation": "Under {target}",
+        "costSavings": "Over {target}",
         "costPerQuestion": "No goal"
       }
     },
@@ -434,7 +439,7 @@
       "empty": "No issues to review for this period.",
       "waitTime": {
         "title": "The agent takes too long to start answering",
-        "body": "Most of the wait is the AI thinking; RapidAuth responds right away. {modelShare}% of the wait comes from the AI.",
+        "body": "Most of the wait is the AI thinking; RapidAuth responds right away. {modelShare} of the wait comes from the AI.",
         "action": {
           "chooseModel": "Choose a faster model in the chat picker",
           "rememberInstructions": "Have the AI remember instructions between questions",
@@ -465,6 +470,7 @@
       },
       "unanswered": {
         "title": "{count} questions were left without an answer",
+        "titleOne": "{count} question was left without an answer",
         "reason": {
           "general": "The agent could not finish these questions.",
           "providerUnavailable": "The AI provider was unavailable.",
@@ -479,6 +485,7 @@
       "dislikes": {
         "title": "Some answers did not help",
         "body": "Recent comments: {comments}.",
+        "bodyNoComments": "There were {count} answers marked 👎. Open your chats to see what happened.",
         "action": { "reviewChats": "Open those chats and see what was asked" }
       },
       "dictation": {

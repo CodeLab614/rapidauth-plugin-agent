@@ -17,7 +17,7 @@ vi.mock('react', async (importOriginal) => ({
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: mocks.replace }),
 }));
-vi.mock('@/components/dashboard', () => ({
+vi.mock('@/components/dashboard/page-header', () => ({
   PageHeader: 'header',
   PageHeaderActions: 'div',
   PageHeaderDescription: 'p',
@@ -59,6 +59,18 @@ it('renders the title, period selector, and successful report', () => {
     (element) => getProps(element)['aria-label'] === 'Periodo',
   );
   expect(getProps(selector).value).toBe('7d');
+  expect(getProps(selector).className).toContain('w-auto');
+  expect(findAll(current, 'button').map((item) => getProps(item).children)).toEqual([
+    'Hoy',
+    '7d',
+    '30d',
+    '90d',
+  ]);
+  expect(
+    findAll(current, 'button').every((item) =>
+      String(getProps(item).className).includes('h-8 flex-none px-3.5'),
+    ),
+  ).toBe(true);
   expect(findAll(current, 'mock-report')).toHaveLength(1);
 });
 

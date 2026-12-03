@@ -161,6 +161,20 @@ describe('buildDiagnostics', () => {
     expect(JSON.stringify(diagnosis)).not.toContain('private 1');
   });
 
+  it('uses a count message when the viewer has no dislike comments', () => {
+    const data = response(totals({ feedbackCount: 5, dislikeCount: 3 }), {
+      recentDislikeComments: [
+        { userId: 'other', comment: 'private', at: '2026-12-08T01:00:00.000Z' },
+      ],
+    });
+    const diagnosis = buildDiagnostics(data, evaluateGoals(data.current), 'viewer');
+    expect(diagnosis.find(({ id }) => id === 'dislikes')).toMatchObject({
+      bodyKey: 'performance.diagnostics.dislikes.bodyNoComments',
+      bodyValues: { count: 3 },
+    });
+    expect(JSON.stringify(diagnosis)).not.toContain('private');
+  });
+
   it('adds the dictation diagnosis when the dictation goal is not good', () => {
     const data = response(totals({ dictationPartialP95Ms: 400 }));
     expect(

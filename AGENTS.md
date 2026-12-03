@@ -6,7 +6,7 @@ Guidelines for engineers and AI coding agents working in
 ## Plugin identity & compatibility
 
 - **Plugin ID**: `agent` (declared in [`plugin.json`](plugin.json))
-- **Current version**: `0.9.0`
+- **Current version**: `0.9.1`
 - **Host compatibility (`coreRange`)**: `since: "2.13.0"`, `before: "3.0.0"`
 - **Installed path inside RapidAuth**: `plugins/agent/`
 - **Dashboard route**: `/dashboard/extensions/agent`
@@ -195,6 +195,8 @@ the browser stream emits two guided-action events parsed by
 10. **`0.9.0`**: Adds an admin-only performance page using aggregate telemetry
     from gateway `0.6.0` or later. Review questions show chat text and feedback
     comments only for conversations owned by the signed-in admin.
+11. **`0.9.1`**: Matches the performance overview and chart to the Monitor, and
+    formats all displayed measurements with RapidAuth's localized formatters.
 
 ## Code & quality standards
 
@@ -224,8 +226,8 @@ Always validate changes by installing this plugin into a disposable RapidAuth
 checkout (`>=2.13.0 <3.0.0`) following the
 [local host test procedure](README.md#test-from-a-rapidauth-host):
 
-- Run `bun run plugin:install agent@0.9.0 --dry-run` and
-  `bun run plugin:install agent@0.9.0` (and `bun run plugin:update agent@0.9.0`
+- Run `bun run plugin:install agent@0.9.1 --dry-run` and
+  `bun run plugin:install agent@0.9.1` (and `bun run plugin:update agent@0.9.1`
   from `0.3.0` when verifying upgrade paths).
 - Run `bunx prisma validate`, `bunx prisma generate`, `bun run test plugins/agent`,
   `bun run typecheck`, `bun run lint`, `bun run i18n:validate`,
