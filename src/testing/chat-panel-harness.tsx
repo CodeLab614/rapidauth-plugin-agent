@@ -32,7 +32,7 @@ export interface ChatPanelCoverageOptions {
   initialPendingActions?: PendingActionSummary[];
   gatewayReady?: boolean;
   feedbackEnabled?: boolean;
-  gatewayFeatures?: { feedback: boolean; performance: boolean };
+  gatewayFeatures?: { feedback: boolean; performance: boolean; promptCache: boolean };
   keys?: ProviderKeySummary[];
 }
 
@@ -76,7 +76,11 @@ export async function mountChatPanel<TCallbacks extends ChatPanelCallbacks>(
     locale: 'en' as const,
     gatewayReady: options.gatewayReady ?? true,
     feedbackEnabled: options.feedbackEnabled ?? false,
-    gatewayFeatures: options.gatewayFeatures ?? { feedback: false, performance: false },
+    gatewayFeatures: options.gatewayFeatures ?? {
+      feedback: false,
+      performance: false,
+      promptCache: false,
+    },
     keys: options.keys ?? coverageKeys,
     conversationId: null,
     messages: [],

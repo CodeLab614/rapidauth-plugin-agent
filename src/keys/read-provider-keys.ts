@@ -26,7 +26,7 @@ export type GatewayConnectionStatus =
 export interface AgentKeysPageState {
   gatewayStatus: GatewayConnectionStatus;
   feedbackEnabled: boolean;
-  gatewayFeatures: { feedback: boolean; performance: boolean };
+  gatewayFeatures: { feedback: boolean; performance: boolean; promptCache: boolean };
   missingVariables: string[];
   gatewayVersion: string | null;
   keys: ProviderKeySummary[];
@@ -137,7 +137,7 @@ export async function readAgentKeysPageState(
     return {
       gatewayStatus,
       feedbackEnabled: false,
-      gatewayFeatures: { feedback: false, performance: false },
+      gatewayFeatures: { feedback: false, performance: false, promptCache: false },
       missingVariables: [...gatewayConfig.missing],
       gatewayVersion: null,
       keys: mapProviderKeyRows(rows, gatewayStatus, null),
@@ -165,6 +165,7 @@ export async function readAgentKeysPageState(
   const gatewayFeatures = {
     feedback: supportsGatewayVersion(gatewayVersion, 5),
     performance: supportsGatewayVersion(gatewayVersion, 6),
+    promptCache: supportsGatewayVersion(gatewayVersion, 7),
   };
 
   return {

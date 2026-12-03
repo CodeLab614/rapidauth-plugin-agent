@@ -15,7 +15,7 @@ export interface AgentWorkspaceState {
   dashboardView: DashboardViewMode;
   gatewayReady: boolean;
   feedbackEnabled: boolean;
-  gatewayFeatures: { feedback: boolean; performance: boolean };
+  gatewayFeatures: { feedback: boolean; performance: boolean; promptCache: boolean };
   keys: ProviderKeySummary[];
   conversations: ConversationSummary[];
   // The user has a credential account with a password (social-only accounts do not).

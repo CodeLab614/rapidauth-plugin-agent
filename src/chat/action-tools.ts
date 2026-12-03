@@ -134,7 +134,12 @@ export function getAgentToolCatalog(
   role: ActionRole,
   descriptors?: readonly ActionDescriptor[],
 ): AgentToolCatalog {
-  const source = descriptors ?? getActionCatalog(role);
+  const source = [...(descriptors ?? getActionCatalog(role))].sort((left, right) => {
+    if (left.name < right.name) {
+      return -1;
+    }
+    return left.name > right.name ? 1 : 0;
+  });
   const definitions: ChatToolDefinition[] = [];
   const byName = new Map<string, ActionDescriptor>();
 

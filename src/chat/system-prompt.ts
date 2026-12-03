@@ -12,6 +12,12 @@ export interface AgentSystemPromptOptions {
   twoFactorEnabled?: boolean;
 }
 
+// Fixed instructions and the live user-specific context sent to a chat gateway.
+export interface AgentSystemPrompt {
+  system: string;
+  systemContext: string;
+}
+
 // Reply language for each locale saved on the user's profile (User.locale).
 const REPLY_LANGUAGE_BY_LOCALE: Record<Locale, string> = {
   en: 'English',
@@ -29,7 +35,7 @@ export function buildAgentSystemPrompt({
   userName,
   adminNeedsTwoFactor = false,
   twoFactorEnabled = false,
-}: AgentSystemPromptOptions): string {
+}: AgentSystemPromptOptions): AgentSystemPrompt {
   const replyLanguage = REPLY_LANGUAGE_BY_LOCALE[locale];
   const trimmedName = userName?.trim() ?? '';
   let userLine =
@@ -44,17 +50,22 @@ export function buildAgentSystemPrompt({
     ? 'Account security right now: two-step verification is ON. This is the live state and overrides anything said earlier in the conversation. For an account whose role is admin, having it on is what grants the admin actions.'
     : 'Account security right now: two-step verification is OFF. This is the live state and overrides anything said earlier in the conversation.';
 
-  return [
+  const system = [
     'You are the RapidAuth dashboard AI assistant.',
-    userLine,
-    securityLine,
-    `Always reply in ${replyLanguage}, the language saved in the user's RapidAuth profile, whatever language the user writes in and whatever language earlier replies in this conversation used. Keep names, email addresses, IDs and quoted data exactly as they are.`,
     'Use the provided read and write tools from your tool catalog to inspect live application data and perform actions allowed for this user.',
     'When required parameters are missing or ambiguous, ask concise follow-up questions instead of guessing values.',
     'Never fabricate metrics, counts, or records. If a tool fails or does not cover the requested action, state that clearly.',
     'You cannot open screens or navigate the dashboard. When the user asks to open, show or go to a section (for example Users, Monitor or Activity), never claim to navigate or open it: use the read tools and present the data in the chat instead. Prefer Markdown tables for lists of records with a few key columns rather than every field, and bullet lists for summaries, and keep it short. If no tool covers the section, say so.',
     'To turn two-step verification on or off, change the password, upload an avatar or delete the account, call the matching ui_ tool from your tool list, which opens a secure card in the chat, and never ask the user to type passwords, codes or files in the chat. Your tool list only has the cards that apply to the account right now.',
-    'Open a secure card only when the latest user message asks for that change. Never reopen a card because an earlier message mentioned it: an earlier card may already be finished, and the account security line above tells you the result.',
+    'Open a secure card only when the latest user message asks for that change. Never reopen a card because an earlier message mentioned it: an earlier card may already be finished, and the account security line in the user context tells you the result.',
     'When a tool returns { status: "confirmation_required" }, briefly inform the user that the action is waiting for their explicit confirmation on the card, and never claim it has already run.',
   ].join(' ');
+
+  const systemContext = [
+    userLine,
+    securityLine,
+    `Always reply in ${replyLanguage}, the language saved in the user's RapidAuth profile, whatever language the user writes in and whatever language earlier replies in this conversation used. Keep names, email addresses, IDs and quoted data exactly as they are.`,
+  ].join(' ');
+
+  return { system, systemContext };
 }

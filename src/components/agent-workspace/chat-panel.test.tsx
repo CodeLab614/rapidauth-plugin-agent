@@ -119,7 +119,7 @@ describe('ChatPanel stream branches', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     const panel = await mountStatefulChatPanel({
-      gatewayFeatures: { feedback: true, performance: true },
+      gatewayFeatures: { feedback: true, performance: true, promptCache: true },
       initialPendingActions: [
         {
           id: 'pending-1',
@@ -169,7 +169,7 @@ describe('ChatPanel stream branches', () => {
       expect.objectContaining({ method: 'POST' }),
     );
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
-      gatewayFeatures: { feedback: true, performance: true },
+      gatewayFeatures: { feedback: true, performance: true, promptCache: true },
     });
   });
 
@@ -234,7 +234,7 @@ describe('ChatPanel stream branches', () => {
       locale: 'en' as const,
       gatewayReady: true,
       feedbackEnabled: false,
-      gatewayFeatures: { feedback: false, performance: false },
+      gatewayFeatures: { feedback: false, performance: false, promptCache: false },
       keys: coverageKeys,
       conversationId: 'conv-7',
       messages: [],

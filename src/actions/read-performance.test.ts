@@ -34,7 +34,7 @@ beforeEach(() => {
   mocks.getRole.mockResolvedValue('admin');
   mocks.readKeys.mockResolvedValue({
     gatewayStatus: 'ready',
-    gatewayFeatures: { feedback: true, performance: true },
+    gatewayFeatures: { feedback: true, performance: true, promptCache: true },
     gatewayVersion: '0.6.0',
   });
   mocks.readConfig.mockReturnValue({

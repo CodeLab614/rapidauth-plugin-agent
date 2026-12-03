@@ -23,7 +23,7 @@ const FALLBACK_WORKSPACE_STATE: AgentWorkspaceState = {
   dashboardView: 'agent',
   gatewayReady: false,
   feedbackEnabled: false,
-  gatewayFeatures: { feedback: false, performance: false },
+  gatewayFeatures: { feedback: false, performance: false, promptCache: false },
   keys: [],
   conversations: [],
   hasPassword: false,

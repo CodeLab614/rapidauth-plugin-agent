@@ -15,6 +15,7 @@ const baseRequest: ChatStreamRequest = {
   encryptedKey: 'ZW5jcnlwdGVkLXNlY3JldC1rZXktY2lwaGVydGV4dA==',
   model: 'claude-sonnet-4-5',
   system: 'You are a helpful read-only assistant.',
+  systemContext: 'Current user role: user.',
   messages: [{ role: 'user', content: 'How many users exist?' }],
   tools: [
     {

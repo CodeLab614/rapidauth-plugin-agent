@@ -40,7 +40,7 @@ vi.mock('./components/agent-keys-content', () => ({
 const sampleState: AgentKeysPageState = {
   gatewayStatus: 'ready',
   feedbackEnabled: true,
-  gatewayFeatures: { feedback: true, performance: true },
+  gatewayFeatures: { feedback: true, performance: true, promptCache: true },
   missingVariables: [],
   gatewayVersion: '1.0.0',
   keys: [

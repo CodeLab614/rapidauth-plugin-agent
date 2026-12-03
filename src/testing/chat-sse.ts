@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { expect } from 'vitest';
 import type { ActionDescriptor } from '@/lib/action-catalog/types';
 import type { ToolCallOutcome } from '../chat/action-tools';
-import type { ChatSseEvent } from '../gateway/chat-stream';
+import type { ChatSseEvent, ChatStreamRequest } from '../gateway/chat-stream';
 
 // Finish event that ends a mocked gateway stream normally.
 export const stopFinish: ChatSseEvent = {
@@ -20,7 +21,89 @@ export function makeRequest(body: unknown): Request {
 
 /** Builds a chat request advertising support for performance telemetry. */
 export function makePerformanceChatRequest(message: string): Request {
-  return makeRequest({ message, gatewayFeatures: { feedback: true, performance: true } });
+  return makeRequest({
+    message,
+    gatewayFeatures: { feedback: true, performance: true, promptCache: true },
+  });
+}
+
+/** Runs and asserts cache-capable and legacy gateway request shapes and stable tool order. */
+export async function expectPromptCacheCompatibility(
+  post: (body: unknown) => Promise<Response>,
+  getRequests: () => ChatStreamRequest[],
+): Promise<void> {
+  const cachedResponse = await post({
+    message: 'Question one',
+    gatewayFeatures: { feedback: true, performance: true, promptCache: true },
+  });
+  await cachedResponse.text();
+  const legacyResponse = await post({
+    message: 'Question two',
+    gatewayFeatures: { feedback: true, performance: true, promptCache: false },
+  });
+  await legacyResponse.text();
+
+  const [cachedRequest, legacyRequest] = getRequests();
+  expect(cachedRequest?.system).not.toContain('Current user');
+  expect(cachedRequest?.systemContext).toContain('Current user');
+  expect(legacyRequest?.system).toContain('Current user');
+  expect(legacyRequest?.system).toContain('You are the RapidAuth dashboard AI assistant.');
+  expect(legacyRequest).not.toHaveProperty('systemContext');
+  const cachedTools = cachedRequest?.tools?.map((tool) => tool.name);
+  expect(cachedTools).toEqual([
+    'users_list',
+    'users_add',
+    'ui_enable_two_factor',
+    'ui_change_password',
+    'ui_upload_avatar',
+    'ui_delete_account',
+  ]);
+  expect(legacyRequest?.tools?.map((tool) => tool.name)).toEqual(cachedTools);
+}
+
+/** Checks that confirmation tool results stay ordered, sanitized, and persisted safely. */
+export function expectConfirmationToolHistory(input: {
+  pendingCreate: unknown;
+  firstRoundMessages: unknown[];
+  secondRoundMessages: unknown[];
+  savedAssistant: {
+    data: { content: string; toolTraceJson: string; telemetryTurnId: string };
+  };
+}): void {
+  expect(input.pendingCreate).toEqual({
+    data: {
+      userId: 'user-1',
+      conversationId: 'conv-existing',
+      toolCallId: 'tc-1',
+      actionName: 'users.delete',
+      inputJson: JSON.stringify({ userId: 'u-9' }),
+      status: 'pending',
+      telemetryTurnId: expect.stringMatching(/^[a-f0-9]{32}$/),
+      expiresAt: expect.any(Date),
+    },
+    select: { id: true, expiresAt: true },
+  });
+
+  expect(input.secondRoundMessages.slice(0, input.firstRoundMessages.length)).toEqual(
+    input.firstRoundMessages,
+  );
+  expect(JSON.stringify(input.secondRoundMessages)).not.toContain('Secret#Pass99');
+  expect(input.secondRoundMessages).toContainEqual({
+    role: 'tool',
+    toolCallId: 'tc-1',
+    toolName: 'users.delete',
+    result: { status: 'confirmation_required', actionName: 'users.delete' },
+  });
+  expect(input.secondRoundMessages).toContainEqual({
+    role: 'tool',
+    toolCallId: 'tc-2',
+    toolName: 'users.add',
+    result: { response: 'success', data: { userId: 'u-2' } },
+  });
+  expect(input.savedAssistant.data.telemetryTurnId).toMatch(/^[a-f0-9]{32}$/);
+  expect(input.savedAssistant.data.content).not.toContain('Secret#Pass99');
+  expect(input.savedAssistant.data.toolTraceJson).not.toContain('Secret#Pass99');
+  expect(JSON.parse(input.savedAssistant.data.toolTraceJson)).toHaveLength(6);
 }
 
 /** Yields the given gateway events as an async stream. */

@@ -35,6 +35,7 @@ export interface ChatStreamRequest {
   model: string;
   reasoningEffort?: ReasoningEffort;
   system?: string;
+  systemContext?: string;
   messages: ChatMessage[];
   tools?: ChatToolDefinition[];
   telemetry?: ChatTelemetryContext;
