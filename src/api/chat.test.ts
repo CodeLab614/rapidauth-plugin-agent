@@ -196,7 +196,7 @@ describe('api/chat', () => {
       turnId: expect.stringMatching(/^[a-f0-9]{32}$/),
       sessionId: 'conv-new',
       userId: expect.stringMatching(/^[a-f0-9]{64}$/),
-      pluginVersion: '0.9.1',
+      pluginVersion: '0.10.0',
       locale: 'es',
       round: 0,
     });

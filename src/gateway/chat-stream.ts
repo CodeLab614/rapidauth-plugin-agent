@@ -49,6 +49,7 @@ export interface ChatUsage {
   inputTokens: number;
   outputTokens: number;
   cachedInputTokens?: number;
+  cacheWriteTokens?: number;
   reasoningTokens?: number;
 }
 
@@ -102,6 +103,7 @@ const finishDataSchema = z.object({
     inputTokens: z.number(),
     outputTokens: z.number(),
     cachedInputTokens: z.number().optional(),
+    cacheWriteTokens: z.number().optional(),
     reasoningTokens: z.number().optional(),
   }),
   timings: z

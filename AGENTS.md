@@ -6,7 +6,7 @@ Guidelines for engineers and AI coding agents working in
 ## Plugin identity & compatibility
 
 - **Plugin ID**: `agent` (declared in [`plugin.json`](plugin.json))
-- **Current version**: `0.9.1`
+- **Current version**: `0.10.0`
 - **Host compatibility (`coreRange`)**: `since: "2.13.0"`, `before: "3.0.0"`
 - **Installed path inside RapidAuth**: `plugins/agent/`
 - **Dashboard route**: `/dashboard/extensions/agent`
@@ -101,7 +101,10 @@ Both repositories must keep Contract v1 strictly aligned.
   - Success `200`: `{ ok: true, models: [{ id, name }] }`
   - Error: `{ ok: false, code, message }`
 - `POST /v1/chat/stream` (Bearer-protected):
-  - Request body: `{ provider, encryptedKey, model, system?, messages, tools? }`
+  - Request body: `{ provider, encryptedKey, model, system?, systemContext?, messages, tools? }`
+    - Plugin `0.10.0` sends `system` and `systemContext` separately when the
+      gateway is `0.7.0` or later; with older gateways it sends one combined
+      `system` string for compatibility.
     - `messages`: ordered array of `{ role: "user", content }`,
       `{ role: "assistant", content, toolCalls?: [{ toolCallId, toolName, input }] }`,
       and `{ role: "tool", toolCallId, toolName, result }` entries.
@@ -197,6 +200,11 @@ the browser stream emits two guided-action events parsed by
     comments only for conversations owned by the signed-in admin.
 11. **`0.9.1`**: Matches the performance overview and chart to the Monitor, and
     formats all displayed measurements with RapidAuth's localized formatters.
+12. **`0.10.0`**: Sends fixed instructions as `system` and per-user instructions
+    as `systemContext` when the gateway is `0.7.0` or later. With older gateways,
+    it sends the same instructions as one `system` string. The `finish.usage`
+    parser accepts optional `cacheWriteTokens`; the performance report continues
+    to show cached-read share and the gateway-reported average cost per turn.
 
 ## Code & quality standards
 
@@ -226,8 +234,8 @@ Always validate changes by installing this plugin into a disposable RapidAuth
 checkout (`>=2.13.0 <3.0.0`) following the
 [local host test procedure](README.md#test-from-a-rapidauth-host):
 
-- Run `bun run plugin:install agent@0.9.1 --dry-run` and
-  `bun run plugin:install agent@0.9.1` (and `bun run plugin:update agent@0.9.1`
+- Run `bun run plugin:install agent@0.10.0 --dry-run` and
+  `bun run plugin:install agent@0.10.0` (and `bun run plugin:update agent@0.10.0`
   from `0.3.0` when verifying upgrade paths).
 - Run `bunx prisma validate`, `bunx prisma generate`, `bun run test plugins/agent`,
   `bun run typecheck`, `bun run lint`, `bun run i18n:validate`,
