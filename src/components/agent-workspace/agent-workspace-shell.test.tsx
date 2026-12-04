@@ -63,7 +63,7 @@ const state: AgentWorkspaceState = {
   dashboardView: 'agent',
   gatewayReady: true,
   feedbackEnabled: true,
-  gatewayFeatures: { feedback: true, performance: true },
+  gatewayFeatures: { feedback: true, performance: true, promptCache: true },
   keys: [],
   conversations: [conversation],
   hasPassword: true,

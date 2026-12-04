@@ -86,7 +86,7 @@ describe('readAgentKeysPageState', () => {
     expect(state).toEqual({
       gatewayStatus: 'not_configured',
       feedbackEnabled: false,
-      gatewayFeatures: { feedback: false, performance: false },
+      gatewayFeatures: { feedback: false, performance: false, promptCache: false },
       missingVariables: ['AGENT_GATEWAY_TOKEN', 'AGENT_KEYS_PUBLIC_KEY'],
       gatewayVersion: null,
       keys: [
@@ -118,7 +118,7 @@ describe('readAgentKeysPageState', () => {
     expect(state).toEqual({
       gatewayStatus: 'invalid_config',
       feedbackEnabled: false,
-      gatewayFeatures: { feedback: false, performance: false },
+      gatewayFeatures: { feedback: false, performance: false, promptCache: false },
       missingVariables: [],
       gatewayVersion: null,
       keys: [],
@@ -171,7 +171,7 @@ describe('readAgentKeysPageState', () => {
     expect(state).toEqual({
       gatewayStatus: 'ready',
       feedbackEnabled: true,
-      gatewayFeatures: { feedback: true, performance: true },
+      gatewayFeatures: { feedback: true, performance: true, promptCache: true },
       missingVariables: [],
       gatewayVersion: '1.2.0',
       keys: [
@@ -227,7 +227,7 @@ describe('readAgentKeysPageState', () => {
     expect(state).toEqual({
       gatewayStatus: 'key_mismatch',
       feedbackEnabled: true,
-      gatewayFeatures: { feedback: true, performance: true },
+      gatewayFeatures: { feedback: true, performance: true, promptCache: true },
       missingVariables: [],
       gatewayVersion: '1.3.0',
       keys: [
@@ -255,7 +255,7 @@ describe('readAgentKeysPageState', () => {
     expect(state).toEqual({
       gatewayStatus: 'unreachable',
       feedbackEnabled: false,
-      gatewayFeatures: { feedback: false, performance: false },
+      gatewayFeatures: { feedback: false, performance: false, promptCache: false },
       missingVariables: [],
       gatewayVersion: null,
       keys: [],
@@ -290,18 +290,21 @@ describe('readAgentKeysPageState', () => {
   });
 
   it.each([
-    ['0.5.0-beta.1', false, false],
-    ['0.5.1', true, false],
-    ['0.6.0-beta.1', true, false],
-    ['0.6.0', true, true],
-    ['0.6.1', true, true],
-    ['0.7.0-beta.1', true, true],
-    ['1.0.0', true, true],
-    ['latest', false, false],
-    ['9007199254740993.0.0', false, false],
+    ['0.5.0-beta.1', false, false, false],
+    ['0.5.1', true, false, false],
+    ['0.6.0-beta.1', true, false, false],
+    ['0.6.0', true, true, false],
+    ['0.6.1', true, true, false],
+    ['0.6.9', true, true, false],
+    ['0.7.0-beta.1', true, true, false],
+    ['0.7.0', true, true, true],
+    ['0.7.2', true, true, true],
+    ['1.0.0', true, true, true],
+    ['latest', false, false, false],
+    ['9007199254740993.0.0', false, false, false],
   ])(
     'compares gateway release version %s safely',
-    async (version, expected, expectedPerformance) => {
+    async (version, expected, expectedPerformance, expectedPromptCache) => {
       const fetchFn = vi
         .fn<typeof fetch>()
         .mockResolvedValue(
@@ -312,6 +315,7 @@ describe('readAgentKeysPageState', () => {
 
       expect(state.feedbackEnabled).toBe(expected);
       expect(state.gatewayFeatures.performance).toBe(expectedPerformance);
+      expect(state.gatewayFeatures.promptCache).toBe(expectedPromptCache);
     },
   );
 });

@@ -56,7 +56,7 @@ const sampleWorkspaceState: AgentWorkspaceState = {
   dashboardView: 'agent',
   gatewayReady: true,
   feedbackEnabled: true,
-  gatewayFeatures: { feedback: true, performance: true },
+  gatewayFeatures: { feedback: true, performance: true, promptCache: true },
   keys: [],
   conversations: [
     {
@@ -163,7 +163,7 @@ it('falls back to empty workspace state and English locale when session is missi
         dashboardView: 'agent',
         gatewayReady: false,
         feedbackEnabled: false,
-        gatewayFeatures: { feedback: false, performance: false },
+        gatewayFeatures: { feedback: false, performance: false, promptCache: false },
         keys: [],
         conversations: [],
         hasPassword: false,

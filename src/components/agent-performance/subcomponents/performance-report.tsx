@@ -140,7 +140,10 @@ export function PerformanceReport({
             <span
               className={`mt-1.5 flex items-center gap-1.5 text-xs ${statusColorClass(overviewStatus)}`}
             >
-              <span aria-hidden="true" className={`size-1.5 rounded-full ${statusDotClass(overviewStatus)}`} />
+              <span
+                aria-hidden="true"
+                className={`size-1.5 rounded-full ${statusDotClass(overviewStatus)}`}
+              />
               {copy.overviewStatus[overviewStatus]}
             </span>
             <p className="mt-2 max-w-48 text-xs text-muted-foreground">
@@ -197,11 +200,11 @@ export function PerformanceReport({
               </h3>
               {shouldShowDiagnosisBody(diagnosis.bodyValues) ? (
                 <p className="mt-2 text-sm leading-5 text-muted-foreground">
-                {formatMessage(
-                  messages,
-                  diagnosis.bodyKey,
-                  readableValues(diagnosis.bodyValues, messages, locale),
-                )}
+                  {formatMessage(
+                    messages,
+                    diagnosis.bodyKey,
+                    readableValues(diagnosis.bodyValues, messages, locale),
+                  )}
                 </p>
               ) : null}
               <div className="mt-3 flex flex-wrap gap-2">
@@ -335,9 +338,11 @@ function buildGoalGaugeOption(
     },
     colors,
   );
-  const gauge = (option.series as {
-    detail: { formatter?: (value: number) => string };
-  }[])[0];
+  const gauge = (
+    option.series as {
+      detail: { formatter?: (value: number) => string };
+    }[]
+  )[0];
   gauge.detail.formatter = () =>
     formatMessage(messages, 'performance.overviewValue', {
       met: getFormatters(locale).number(met, 'integer'),
@@ -384,11 +389,7 @@ function statusDotClass(status: OverviewStatus) {
 }
 
 /** Chooses the overall rating from the evaluated goals. */
-function getOverviewStatus(
-  goals: GoalResult[],
-  met: number,
-  evaluated: number,
-): OverviewStatus {
+function getOverviewStatus(goals: GoalResult[], met: number, evaluated: number): OverviewStatus {
   if (evaluated === 0) {
     return 'empty';
   }

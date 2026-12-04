@@ -28,6 +28,16 @@ Version `0.9.1` aligns the performance page with the RapidAuth Monitor and
 formats its measurements, diagnostics, review reasons, goals, and chart axes
 with the app's localized formatters.
 
+## What `0.10.0` contributes
+
+Version `0.10.0` sends the fixed instructions in `system` and the per-user
+context in `systemContext` when connected to `rapidauth-agent-gateway` `0.7.0`
+or later. With older gateway versions, it sends those same instructions together
+in one `system` string. Chat usage parsing also preserves the optional
+`cacheWriteTokens` counter reported by gateway `0.7.0` or later. The performance
+report measures cached-read tokens as a share of input tokens and uses the
+gateway's reported cache-adjusted cost per turn.
+
 ## What `0.9.0` introduced
 
 Version `0.9.0` adds an admin-only performance page at
@@ -222,8 +232,8 @@ From your RapidAuth project (compatible with `>=2.13.0 <3.0.0`), preview the
 installation, apply it, install dependencies, and deploy the Prisma migrations:
 
 ```bash
-bun run plugin:install agent@0.9.1 --dry-run
-bun run plugin:install agent@0.9.1
+bun run plugin:install agent@0.10.0 --dry-run
+bun run plugin:install agent@0.10.0
 bun install
 bun run db:deploy
 ```
@@ -246,7 +256,7 @@ dashboard view to start a conversation.
 
 | File                                                                                                                                           | Purpose                                                                                                                                         |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`plugin.json`](plugin.json)                                                                                                                   | Plugin ID (`agent`), version (`0.9.1`), `coreRange`, required env vars, and contributions                                                       |
+| [`plugin.json`](plugin.json)                                                                                                                   | Plugin ID (`agent`), version (`0.10.0`), `coreRange`, required env vars, and contributions                                                      |
 | [`src/performance-page.tsx`](src/performance-page.tsx)                                                                                         | Admin-only performance page at `/dashboard/extensions/agent/performance`                                                                        |
 | [`src/actions/read-performance.ts`](src/actions/read-performance.ts)                                                                           | Reads gateway totals and filters review questions to conversations owned by the admin                                                           |
 | [`src/page.tsx`](src/page.tsx)                                                                                                                 | Server Component mounted at `/dashboard/extensions/agent` (provider keys and dashboard view toggle)                                             |
@@ -292,8 +302,8 @@ publishing details:
    disposable plugin clone using the version declared in `plugin.json`.
 
    ```bash
-   git tag v0.9.1
-   git show v0.9.1:plugin.json
+   git tag v0.10.0
+   git show v0.10.0:plugin.json
    ```
 
 2. In the disposable RapidAuth checkout, add `"agent"` to
@@ -305,8 +315,8 @@ publishing details:
    and host checks:
 
    ```bash
-   bun run plugin:install agent@0.9.1 --dry-run
-   bun run plugin:install agent@0.9.1
+   bun run plugin:install agent@0.10.0 --dry-run
+   bun run plugin:install agent@0.10.0
    bun install
    bunx prisma validate
    bunx prisma generate

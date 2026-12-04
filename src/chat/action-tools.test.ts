@@ -146,12 +146,29 @@ describe('chat/action-tools', () => {
       const catalog = getAgentToolCatalog('admin');
 
       expect(mocks.getActionCatalog).toHaveBeenCalledWith('admin');
-      expect(catalog.definitions.map((item) => item.name)).toEqual(['users_list', 'users_add']);
+      expect(catalog.definitions.map((item) => item.name)).toEqual(['users_add', 'users_list']);
       expect(catalog.byName.get('users_list')).toBe(readDescriptor);
       expect(catalog.byName.get('users_add')).toBe(writeDescriptor);
       expect(catalog.byName.has('account_changePassword')).toBe(false);
       // Provider-safe names only: Anthropic and OpenAI reject dots in tool names.
       catalog.definitions.forEach((item) => expect(item.name).toMatch(/^[a-zA-Z0-9_-]{1,64}$/));
+    });
+
+    it('orders definitions by canonical action name regardless of catalog source order', () => {
+      const zAction = createDescriptor({ name: 'users.zed', effect: 'read' });
+      const aAction = createDescriptor({ name: 'users.ada', effect: 'write' });
+
+      const first = getAgentToolCatalog('admin', [zAction, aAction]);
+      const second = getAgentToolCatalog('admin', [aAction, zAction]);
+
+      expect(first.definitions.map((tool) => tool.name)).toEqual(['users_ada', 'users_zed']);
+      expect(second.definitions).toEqual(first.definitions);
+
+      const duplicateNames = getAgentToolCatalog('admin', [aAction, aAction]);
+      expect(duplicateNames.definitions.map((tool) => tool.name)).toEqual([
+        'users_ada',
+        'users_ada_2',
+      ]);
     });
 
     it('uses explicit descriptors and falls back to an empty object schema when serialization fails', () => {

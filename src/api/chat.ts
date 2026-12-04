@@ -45,7 +45,13 @@ const chatRequestBodySchema = z
     provider: agentProviderSchema.optional(),
     model: z.string().trim().min(1).max(MAX_IDENTIFIER_LENGTH).optional(),
     reasoningEffort: reasoningEffortSchema.optional(),
-    gatewayFeatures: z.object({ feedback: z.boolean(), performance: z.boolean() }).optional(),
+    gatewayFeatures: z
+      .object({
+        feedback: z.boolean(),
+        performance: z.boolean(),
+        promptCache: z.boolean().optional(),
+      })
+      .optional(),
     message: z.string().trim().min(1).max(MAX_USER_MESSAGE_LENGTH),
   })
   .strict();
@@ -198,6 +204,7 @@ export async function POST(request: Request): Promise<Response> {
       adminNeedsTwoFactor: role === 'user' && session.user.role === 'admin',
       twoFactorEnabled: user.twoFactorEnabled === true,
     });
+    const promptCacheEnabled = parsedBody.data.gatewayFeatures?.promptCache === true;
     // Only the secure cards that apply to the account now; any other ui_ call is refused as unknown.
     const secureCards = getOfferedSecureCards({
       twoFactorEnabled: user.twoFactorEnabled === true,
@@ -248,7 +255,10 @@ export async function POST(request: Request): Promise<Response> {
                 ...(parsedBody.data.reasoningEffort
                   ? { reasoningEffort: parsedBody.data.reasoningEffort }
                   : {}),
-                system: systemPrompt,
+                system: promptCacheEnabled
+                  ? systemPrompt.system
+                  : `${systemPrompt.system} ${systemPrompt.systemContext}`,
+                ...(promptCacheEnabled ? { systemContext: systemPrompt.systemContext } : {}),
                 messages: turnMessages,
                 tools: [...toolCatalog.definitions, ...secureCards.definitions],
                 telemetry: turnTelemetry.nextRoundContext(),

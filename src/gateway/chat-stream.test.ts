@@ -15,6 +15,7 @@ const baseRequest: ChatStreamRequest = {
   encryptedKey: 'ZW5jcnlwdGVkLXNlY3JldC1rZXktY2lwaGVydGV4dA==',
   model: 'claude-sonnet-4-5',
   system: 'You are a helpful read-only assistant.',
+  systemContext: 'Current user role: user.',
   messages: [{ role: 'user', content: 'How many users exist?' }],
   tools: [
     {
@@ -185,7 +186,7 @@ describe('gateway/chat-stream', () => {
         new Response(
           createChunkedStream([
             encoder.encode(
-              'event: finish\ndata: {"finishReason":"stop","usage":{"inputTokens":10,"outputTokens":5,"cachedInputTokens":2,"reasoningTokens":3},"timings":{"firstTokenMs":90,"totalMs":240}}\n\n',
+              'event: finish\ndata: {"finishReason":"stop","usage":{"inputTokens":10,"outputTokens":5,"cachedInputTokens":2,"cacheWriteTokens":4,"reasoningTokens":3},"timings":{"firstTokenMs":90,"totalMs":240}}\n\n',
             ),
           ]),
           { status: 200 },
@@ -197,7 +198,13 @@ describe('gateway/chat-stream', () => {
         event: 'finish',
         data: {
           finishReason: 'stop',
-          usage: { inputTokens: 10, outputTokens: 5, cachedInputTokens: 2, reasoningTokens: 3 },
+          usage: {
+            inputTokens: 10,
+            outputTokens: 5,
+            cachedInputTokens: 2,
+            cacheWriteTokens: 4,
+            reasoningTokens: 3,
+          },
           timings: { firstTokenMs: 90, totalMs: 240 },
         },
       },

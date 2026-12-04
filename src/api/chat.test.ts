@@ -12,6 +12,8 @@ import {
   findTelemetryTurnEvent,
   makeUsersListCatalog,
   parseSseFrames,
+  expectPromptCacheCompatibility,
+  expectConfirmationToolHistory,
   stopFinish,
   yieldEvents,
 } from '../testing/chat-sse';
@@ -194,11 +196,34 @@ describe('api/chat', () => {
       turnId: expect.stringMatching(/^[a-f0-9]{32}$/),
       sessionId: 'conv-new',
       userId: expect.stringMatching(/^[a-f0-9]{64}$/),
-      pluginVersion: '0.9.1',
+      pluginVersion: '0.10.0',
       locale: 'es',
       round: 0,
     });
     expect(gatewayRequest.system).toContain('Their account role is admin');
+    expect(gatewayRequest).not.toHaveProperty('systemContext');
+  });
+
+  it('sends split prompts only to cache-capable gateways and preserves tool order for older gateways', async () => {
+    mocks.findFirstKey.mockResolvedValue(anthropicKeyRow);
+    mocks.createConversation
+      .mockResolvedValueOnce(makeConversationRow('conv-cache'))
+      .mockResolvedValueOnce(makeConversationRow('conv-legacy'));
+    mocks.createMessage.mockResolvedValue({ id: 'msg-cache' });
+    mocks.updateConversation.mockResolvedValue({});
+    mocks.getAgentToolCatalog.mockReturnValue({
+      definitions: [
+        { name: 'users_list', description: 'Lists users.', inputSchema: { type: 'object' } },
+        { name: 'users_add', description: 'Adds a user.', inputSchema: { type: 'object' } },
+      ],
+      byName: new Map(),
+    });
+    mocks.streamChatWithGateway.mockReturnValue(yieldEvents([stopFinish]));
+
+    await expectPromptCacheCompatibility(
+      (body) => POST(makeRequest(body)),
+      () => mocks.streamChatWithGateway.mock.calls.map(([, request]) => request),
+    );
   });
 
   it('gates confirmation-required actions, isolates sensitive outputs to browser SSE, and handles tool errors', async () => {
@@ -332,45 +357,14 @@ describe('api/chat', () => {
     expect(mocks.deleteManyPendingActions).toHaveBeenCalledWith({
       where: { userId: 'user-1', status: 'pending', expiresAt: { lte: expect.any(Date) } },
     });
-    const pendingCreateCall = mocks.createPendingAction.mock.calls[0]?.[0] as {
-      data: Record<string, unknown>;
-    };
-    expect(pendingCreateCall).toEqual({
-      data: {
-        userId: 'user-1',
-        conversationId: 'conv-existing',
-        toolCallId: 'tc-1',
-        actionName: 'users.delete',
-        inputJson: JSON.stringify({ userId: 'u-9' }),
-        status: 'pending',
-        telemetryTurnId: expect.stringMatching(/^[a-f0-9]{32}$/),
-        expiresAt: expect.any(Date),
+    expectConfirmationToolHistory({
+      pendingCreate: mocks.createPendingAction.mock.calls[0]?.[0],
+      firstRoundMessages: capturedTurns[0] as unknown[],
+      secondRoundMessages: capturedTurns[1] as unknown[],
+      savedAssistant: mocks.createMessage.mock.calls[1]?.[0] as {
+        data: { content: string; toolTraceJson: string; telemetryTurnId: string };
       },
-      select: { id: true, expiresAt: true },
     });
-
-    const gatewayMessagesJson = JSON.stringify(capturedTurns[1]);
-    expect(gatewayMessagesJson).not.toContain('Secret#Pass99');
-    expect(capturedTurns[1]).toContainEqual({
-      role: 'tool',
-      toolCallId: 'tc-1',
-      toolName: 'users.delete',
-      result: { status: 'confirmation_required', actionName: 'users.delete' },
-    });
-    expect(capturedTurns[1]).toContainEqual({
-      role: 'tool',
-      toolCallId: 'tc-2',
-      toolName: 'users.add',
-      result: { response: 'success', data: { userId: 'u-2' } },
-    });
-
-    const savedAssistantArg = mocks.createMessage.mock.calls[1]?.[0] as {
-      data: { content: string; toolTraceJson: string; telemetryTurnId: string };
-    };
-    expect(savedAssistantArg.data.telemetryTurnId).toMatch(/^[a-f0-9]{32}$/);
-    expect(savedAssistantArg.data.content).not.toContain('Secret#Pass99');
-    expect(savedAssistantArg.data.toolTraceJson).not.toContain('Secret#Pass99');
-    expect(JSON.parse(savedAssistantArg.data.toolTraceJson)).toHaveLength(6);
   });
 
   it('supports explicit provider/model overrides and fallback resolution when conversation key is missing or legacy', async () => {
@@ -494,7 +488,12 @@ describe('api/chat', () => {
     mocks.createConversation.mockResolvedValue(makeConversationRow('conv-card'));
     mocks.createMessage.mockResolvedValue({ id: 'msg-card' });
     mocks.prepareOrExecuteToolCall.mockResolvedValueOnce(makeToolNotAllowedOutcome());
-    const seen: { system: string; tools: { name: string }[]; messages: unknown[] }[] = [];
+    const seen: {
+      system: string;
+      systemContext?: string;
+      tools: { name: string }[];
+      messages: unknown[];
+    }[] = [];
     mocks.streamChatWithGateway.mockImplementation(
       captureToolCallRounds(seen, [
         { event: 'text-delta', data: { delta: '' } },
@@ -507,7 +506,7 @@ describe('api/chat', () => {
     const frames = parseSseFrames(await response.text());
 
     expect(seen[0].tools.map((tool) => tool.name)).not.toContain('ui_enable_two_factor');
-    expect(seen[0].system).toContain('two-step verification is ON');
+    expect(seen[0].systemContext).toContain('two-step verification is ON');
     expect(frames.filter((frame) => frame.event === 'secure-card')).toEqual([
       { event: 'secure-card', data: { toolCallId: 'tc-off', card: 'disableTwoFactor' } },
     ]);
